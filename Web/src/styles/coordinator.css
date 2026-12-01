@@ -1329,7 +1329,7 @@
   .co-setup-text small { font-size: 13px; }
 
   /* Composer */
-  .co-file-chip { min-height: 56px; max-width: 78vw; }
+  .co-file-chip { min-height: 56px; max-width: 58vw; }
   .co-file-name { font-size: 15px; }
   .co-file-meta { font-size: 12.5px; }
   .co-file-remove, .co-file-retry { width: 44px; height: 44px; }

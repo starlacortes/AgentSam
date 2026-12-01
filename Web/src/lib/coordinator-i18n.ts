@@ -467,6 +467,8 @@ export const coordinatorSpanish: Record<string, string> = {
   'Attached files': 'Archivos adjuntos',
   'Uploading…': 'Subiendo…',
   'Upload failed': 'No se pudo subir',
+  'Larger than 5 MB': 'Ocupa más de 5 MB',
+  'Empty file': 'Archivo vacío',
   'Try uploading {name} again': 'Volver a subir {name}',
   'Remove {name}': 'Quitar {name}',
   'Remove from message': 'Quitar del mensaje',

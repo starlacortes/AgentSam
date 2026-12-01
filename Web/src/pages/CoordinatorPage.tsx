@@ -486,7 +486,7 @@ export function CoordinatorPage() {
     if (files.length > room) setError(t('You can attach up to {count} files to a message.', { count: MAX_FILES }))
     const added: PendingFile[] = files.slice(0, Math.max(0, room)).map((file) => {
       const key = `${Date.now()}-${Math.random().toString(36).slice(2)}`
-      if (!file.size || file.size > MAX_FILE_BYTES) return { key, name: file.name, bytes: file.size, status: 'error', error: t('{name} must be non-empty and at most 5 MB.', { name: file.name }) }
+      if (!file.size || file.size > MAX_FILE_BYTES) return { key, name: file.name, bytes: file.size, status: 'error', error: file.size ? t('Larger than 5 MB') : t('Empty file') }
       return { key, name: file.name, bytes: file.size, status: conversation ? 'uploading' : 'waiting', file }
     })
     if (!added.length) return
