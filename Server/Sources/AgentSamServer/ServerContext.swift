@@ -248,6 +248,10 @@ struct ServerContext: Sendable {
         await access.actions.setNotifier { action in
             await push.notify(ownerID: action.ownerID)
         }
+        let conversations = self.conversations
+        await access.actions.setChangeListener { conversationID in
+            await conversations.actionsChanged(id: conversationID)
+        }
     }
 
     func seedIfEmpty() async {
