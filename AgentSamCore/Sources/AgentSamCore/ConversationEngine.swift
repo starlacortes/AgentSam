@@ -368,7 +368,8 @@ public actor ConversationEngine {
             let memoryText = workspaceMemory.promptText
             // Knowledge written in the last few minutes is used as it is; looking again reads every chat.
             let currentKnowledge = await knowledge?.refresh(ownerID: ownerID, freshFor: Self.knowledgeFreshSeconds)
-            let context = await promptContext(conversation: conversation, history: history, memory: memoryText, knowledge: currentKnowledge?.stablePromptSummary ?? "", activity: currentKnowledge?.activityPromptSummary ?? "", scheduled: userMessage.scheduled, spoken: userMessage.spoken, personName: userMessage.scheduled ? nil : launchedBy, event: userMessage.trigger)
+            var context = await promptContext(conversation: conversation, history: history, memory: memoryText, knowledge: currentKnowledge?.stablePromptSummary ?? "", activity: currentKnowledge?.activityPromptSummary ?? "", scheduled: userMessage.scheduled, spoken: userMessage.spoken, personName: userMessage.scheduled ? nil : launchedBy, event: userMessage.trigger)
+            if workspaceMemory.enabled { await addContinuity(to: &context, conversation: conversation, history: history, userMessage: userMessage) }
             // Photos: only Ada's direct reply looks at them. Routing, missions, and consolidation get a
             // note that they exist, which is enough to pick DIRECT and keeps those calls cheap.
             // Photos go to the configured vision model when there is one; otherwise Ada's own model looks.
@@ -1788,6 +1789,44 @@ public actor ConversationEngine {
         return message.text.isEmpty ? withFileNote("(The user sent \(photoWord) without a message. Say briefly what matters in it and what you can do with it.)", message) : text
     }
 
+    /// Adds the digest (as of the chat's start) and the coverage index's matches for this message.
+    /// The server looks these up itself on every message, so Ada never has to remember to.
+    private func addContinuity(to context: inout ConversationPromptContext, conversation: Conversation, history: [ConversationMessage], userMessage: ConversationMessage) async {
+        let ownerID = conversation.ownerID
+        context.digest = await memory.coverage.digest(ownerID: ownerID, asOf: conversation.createdAt).promptText(timeZone: context.timeZone)
+        // Scheduled and triggered runs are automations: no "as we covered" there.
+        guard !userMessage.scheduled, userMessage.trigger == nil else { return }
+        let query = userMessage.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard query.count >= 12 else { return }
+        // Replies still in the chat window are already in front of Ada.
+        let visible = Set(history.suffix(40).map(\.id))  // chatTurns sends the last 40
+        let matched = await memory.coverage.matches(ownerID: ownerID, query: query, excluding: visible)
+        context.coverage = CoverageIndex.promptBlock(matched, timeZone: context.timeZone)
+    }
+
+    /// The upkeep call for the coverage index and digest: one short call on the fast model after a
+    /// substantive reply. A failure only means this answer is not indexed.
+    private func runCoverageUpkeep(conversationID: UUID, ownerID: String, user: ConversationMessage, assistant: ConversationMessage, coordinator: AgentProfile) async {
+        guard CoverageIndex.isSubstantive(user: user, assistant: assistant) else { return }
+        let title = (try? await conversations.get(id: conversationID, ownerID: ownerID))?.title ?? ""
+        let known = await memory.coverage.upkeepContext(ownerID: ownerID)
+        let prompt = CoverageIndex.prompt(user: user.text, assistant: assistant.text, chatTitle: title, projects: known.projects, openLoops: known.openLoops)
+        let providers = await store.loadProviders()
+        let fast = Self.specialistProfile(for: coordinator, function: "coverage", providers: providers)
+        var reply: LLMReply?
+        do {
+            reply = try await complete(coordinator: fast, system: CoverageIndex.system, messages: [.user(prompt)], tools: nil, maxTokens: 700, purpose: "coverage")
+        } catch let error as LLMError where fast.model != coordinator.model && Self.mayBeModelRejection(error) {
+            reply = try? await complete(coordinator: coordinator, system: CoverageIndex.system, messages: [.user(prompt)], tools: nil, maxTokens: 700, purpose: "coverage")
+        } catch {
+            EngineLog.write(.info, "coverage upkeep skipped: \(error.localizedDescription)")
+        }
+        guard let text = reply?.message.content, let extraction = CoverageIndex.parse(text) else { return }
+        // Memory may have been turned off while the call ran.
+        guard await memory.state(ownerID: ownerID).enabled else { return }
+        _ = try? await memory.coverage.apply(extraction, ownerID: ownerID, conversationID: conversationID, conversationTitle: title, messageID: assistant.id, openLoops: known.openLoops)
+    }
+
     private func remember(conversationID: UUID, ownerID: String, user: ConversationMessage, assistant: ConversationMessage, coordinator: AgentProfile) {
         memoryJobs[assistant.id] = Task(priority: .utility) {
             defer { self.memoryJobs[assistant.id] = nil }
@@ -1797,6 +1836,9 @@ public actor ConversationEngine {
             let trace = ReplyTrace(conversationID: conversationID)
             await CostMeter.$current.withValue(meter) {
                 await ReplyTrace.$current.withValue(trace) {
+                    if await self.memory.state(ownerID: ownerID).enabled {
+                        await self.runCoverageUpkeep(conversationID: conversationID, ownerID: ownerID, user: user, assistant: assistant, coordinator: coordinator)
+                    }
                     await self.runMemoryUpkeep(conversationID: conversationID, ownerID: ownerID, user: user, assistant: assistant, coordinator: coordinator)
                 }
             }

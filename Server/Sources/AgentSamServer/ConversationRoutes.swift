@@ -225,6 +225,8 @@ func conversationRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
         let id = try req.conversationID
         try await ctx.conversations.delete(id: id, ownerID: owner)
         ConversationPhotoStore(root: ctx.store.root).removeAll(conversationID: id)
+        // What the chat covered goes with it.
+        try? await ctx.memory.coverage.removeConversation(ownerID: owner, conversationID: id)
         return try req.json(AckResult(ok: true, detail: nil))
     }
 
@@ -290,6 +292,40 @@ func conversationRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
         guard body.about.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3 else { throw Abort(.badRequest, reason: "Give at least 3 characters that identify what to forget.") }
         let result = try await ctx.memory.forget(ownerID: owner, matching: body.about)
         return try req.json(MemoryForgetView(result: result, memory: await ctx.memory.state(ownerID: owner)))
+    }
+
+    // The digest a new chat starts with, and the coverage index behind "as we covered".
+    // Both are per person and empty while memory is off.
+    api.get("workspace", "digest") { req async throws -> Response in
+        let owner = try req.requirePrincipal().conversationOwnerID
+        guard await ctx.memory.state(ownerID: owner).enabled else { return try req.json(ContextDigest(enabled: false)) }
+        return try req.json(await ctx.memory.coverage.digest(ownerID: owner))
+    }
+
+    api.post("workspace", "digest", "loops", ":itemID", "done") { req async throws -> Response in
+        let owner = try req.requirePrincipal().conversationOwnerID
+        guard let raw = req.parameters.get("itemID"), let id = UUID(uuidString: raw) else { throw Abort(.badRequest, reason: "Invalid item ID.") }
+        guard try await ctx.memory.coverage.closeLoop(ownerID: owner, id: id) else { throw Abort(.notFound, reason: "That open loop is already done or gone.") }
+        return try req.json(await ctx.memory.coverage.digest(ownerID: owner))
+    }
+
+    api.delete("workspace", "digest", "items", ":itemID") { req async throws -> Response in
+        let owner = try req.requirePrincipal().conversationOwnerID
+        guard let raw = req.parameters.get("itemID"), let id = UUID(uuidString: raw) else { throw Abort(.badRequest, reason: "Invalid item ID.") }
+        _ = try await ctx.memory.coverage.remove(ownerID: owner, id: id)
+        return try req.json(await ctx.memory.coverage.digest(ownerID: owner))
+    }
+
+    api.get("workspace", "coverage") { req async throws -> Response in
+        let owner = try req.requirePrincipal().conversationOwnerID
+        return try req.json(await ctx.memory.coverage.entries(ownerID: owner))
+    }
+
+    api.delete("workspace", "coverage", ":itemID") { req async throws -> Response in
+        let owner = try req.requirePrincipal().conversationOwnerID
+        guard let raw = req.parameters.get("itemID"), let id = UUID(uuidString: raw) else { throw Abort(.badRequest, reason: "Invalid item ID.") }
+        _ = try await ctx.memory.coverage.remove(ownerID: owner, id: id)
+        return try req.json(await ctx.memory.coverage.entries(ownerID: owner))
     }
 
     api.get("workspace", "memory", "export") { req async throws -> Response in

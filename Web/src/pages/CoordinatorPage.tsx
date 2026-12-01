@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { useDialogs } from '../components/ConfirmDialog'
 import { GettingStarted, type SetupStep } from '../components/coordinator/GettingStarted'
+import { ContextDigest, digestIsEmpty } from '../components/coordinator/ContextDigest'
 import { currentSubscription, pushSupported } from '../lib/push'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, errorMessage, uploadPhoto, uploadProjectFile } from '../api/client'
-import type { AgentActionRequest, ArchiveSettings, ConnectorStatus, Conversation, ConversationSummary, GuideState, MissionDetail, ProviderStatus, BrowserView, ChoiceReply } from '../api/types'
+import type { AgentActionRequest, ArchiveSettings, ConnectorStatus, ContextDigest as Digest, Conversation, ConversationSummary, GuideState, MissionDetail, ProviderStatus, BrowserView, ChoiceReply } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { AgentWorkroom } from '../components/coordinator/AgentWorkroom'
 import { CoordinatorSidebar } from '../components/coordinator/CoordinatorSidebar'
@@ -139,6 +140,14 @@ export function CoordinatorPage() {
   const emptyChat = !conversation || (conversation.messages.length === 0 && actions.length === 0)
   const showSetup = !loading && !setupHidden && setupSteps.some((step) => !step.done)
   const hideSetup = () => { setSetupHidden(true); writeStored(SETUP_HIDDEN_KEY, 'yes') }
+  // Where we left off: fetched fresh each time a new chat opens, the same digest Ada starts it with.
+  const [digest, setDigest] = useState<Digest | null>(null)
+  useEffect(() => {
+    if (!emptyChat) return
+    let live = true
+    void api<Digest>('workspace/digest').then((value) => { if (live) setDigest(value) }).catch(() => { if (live) setDigest(null) })
+    return () => { live = false }
+  }, [emptyChat, conversation?.id])
   const gmail = connectors.find((connector) => connector.id === 'gmail')
   useDocumentTitle(conversation ? chatTitle(conversation.title, t) : t('Chat'))
   // What Ada is doing right now (e.g. "Searching Gmail"), for the status box under the voice orb.
@@ -738,7 +747,7 @@ export function CoordinatorPage() {
       </header>
       <AgentWorkroom conversation={conversation} />
       <div className="co-chat-body">
-        {loading && id ? <div className="co-loading"><Spinner /></div> : <ConversationMessages conversation={conversation} busy={sending || running} handlers={handlers} actions={actions} onActions={setActions} promptCards={promptCards} setup={showSetup ? <GettingStarted steps={setupSteps} onDismiss={hideSetup} /> : null} />}
+        {loading && id ? <div className="co-loading"><Spinner /></div> : <ConversationMessages conversation={conversation} busy={sending || running} handlers={handlers} actions={actions} onActions={setActions} promptCards={promptCards} setup={showSetup ? <GettingStarted steps={setupSteps} onDismiss={hideSetup} /> : null} digest={!loading && digest && !digestIsEmpty(digest) ? <ContextDigest digest={digest} onChange={setDigest} onStarter={handlers.onStarter} onOpenChat={(chatID) => navigate(`/chats/${chatID}`)} /> : null} />}
       </div>
       <div className="co-composer-wrap">
         {!hasProvider && !loading && !(showSetup && emptyChat) ? <div className="co-provider-notice"><Icon name="info" size={16} /><p>{t('Add a model provider and API key before chatting with Ada.')}</p>{isAdmin ? <Link to="/settings/providers">{t('Set up providers')} →</Link> : null}</div> : null}

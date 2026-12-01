@@ -77,6 +77,7 @@ final class SpecialistModelTests: XCTestCase {
         for name in ["researchAda", "writeAda", "judgeAda"] where system.contains("You are \(name)") { return name }
         if system.contains("planning a") { return "plan" }
         if system.contains("Summarize only durable") { return "memory" }
+        if system.contains("coverage index and context digest") { return "coverage" }
         return "ada"
     }
 

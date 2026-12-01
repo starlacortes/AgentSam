@@ -1,4 +1,21 @@
 export const coordinatorSpanish: Record<string, string> = {
+  // Where we left off (context digest) and covered topics
+  'Where we left off': 'Donde lo dejamos',
+  'Updated {date}': 'Actualizado el {date}',
+  'Active projects': 'Proyectos activos',
+  'Ask where things stand': 'Preguntar cómo va',
+  'Where are we with {name}?': '¿Cómo vamos con {name}?',
+  'Open loops': 'Pendientes',
+  'Recent decisions': 'Decisiones recientes',
+  'since {date}': 'desde el {date}',
+  'Let’s pick up: {text}': 'Retomemos: {text}',
+  'Pick up': 'Retomar',
+  'Mark done': 'Marcar como hecho',
+  'Show {count} more': 'Mostrar {count} más',
+  'Covered topics': 'Temas ya tratados',
+  'One line per substantive answer, so Ada can point back to it in a new chat instead of explaining it again.': 'Una línea por cada respuesta importante, para que Ada pueda remitirse a ella en un chat nuevo en lugar de explicarlo otra vez.',
+  'Nothing covered yet.': 'Aún no hay temas tratados.',
+  'Show all {count}': 'Mostrar los {count}',
   // The work bar above the chat: who is working on the reply.
   'Last reply': 'Última respuesta',
   'with {names}': 'con {names}',

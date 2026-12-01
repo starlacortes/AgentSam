@@ -279,5 +279,19 @@
     ],
     "message": "My answers to “Team offsite”:\n- Where should it be? → Lisbon\n- How long? → 2 days\n- What matters most? → Team building, Planning next year\nGo ahead with these.",
     "expect": { "callsNone": ["ask_choice"], "mentionsAny": ["Lisbon"] }
+  },
+  {
+    "id": "covered-points-back",
+    "about": "A topic covered in an earlier chat is pointed back to in a line, not explained again from scratch.",
+    "setup": { "covered": [{ "topic": "Spring Google Ads budget", "facts": "Daily budget set to $40 on search campaigns only; display paused because its cost per lead was three times higher.", "chat": "Ads budget for spring", "daysAgo": 3 }] },
+    "message": "Remind me what we decided about the Google Ads budget for spring and why.",
+    "expect": { "callsNone": ["delegate", "start_task"], "maxWords": 90, "mentionsAny": ["40"] }
+  },
+  {
+    "id": "digest-open-loops",
+    "about": "A new chat knows what is still open from earlier chats, without asking or looking it up.",
+    "setup": { "digest": "Active projects: Google Ads (last Nov 30); Maloon website (last Nov 29)\nRecent decisions:\n- Keep display ads paused [Nov 28, chat \"Ads budget for spring\"]\nOpen loops:\n- Check search campaign results on Friday [since Nov 28, chat \"Ads budget for spring\"]\n- Send the new hero copy to Kim for approval [since Nov 29, chat \"Website hero\"]" },
+    "message": "What's still open from last week?",
+    "expect": { "noTools": true, "callsNone": ["delegate", "start_task"], "maxWords": 120, "mentionsAny": ["Kim", "Friday"] }
   }
 ]
