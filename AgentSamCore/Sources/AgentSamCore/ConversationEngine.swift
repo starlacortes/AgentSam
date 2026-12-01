@@ -345,10 +345,9 @@ public actor ConversationEngine {
                 }
                 return
             }
-            let allTeams = await store.loadTeams()
-            // Any team saved on disk (for example through the API) becomes a skill the first time it
-            // is seen. The solo team is Ada's own roster and is never a skill.
-            await skills.migrate(teams: allTeams, skipping: [Self.soloTeamID])
+            // Any saved team becomes a skill the first time it is seen; the teams are only read
+            // again after one changes. The solo team is Ada's own roster and is never a skill.
+            await skills.migrateTeams(from: store, skipping: [Self.soloTeamID])
             let providers = await store.loadProviders()
             let coordinator = try coordinator(providers: providers)
             // Voice: say a few words right away while the real answer is worked out. It runs beside

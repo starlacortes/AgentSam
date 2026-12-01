@@ -143,7 +143,12 @@ public actor MissionStore {
             .sorted { $0.createdAt < $1.createdAt }
     }
 
+    /// Counts team saves and deletes, so callers can skip work when no team changed.
+    private var teamChanges = 0
+    public func teamChangeCount() -> Int { teamChanges }
+
     public func saveTeam(_ team: Team) {
+        teamChanges += 1
         let url = teamsDirectory.appendingPathComponent("\(team.id.uuidString).json")
         if let data = try? Self.encoder.encode(team) {
             try? data.write(to: url, options: .atomic)
@@ -151,6 +156,7 @@ public actor MissionStore {
     }
 
     public func deleteTeam(id: UUID) {
+        teamChanges += 1
         try? FileManager.default.removeItem(at: teamsDirectory.appendingPathComponent("\(id.uuidString).json"))
     }
 
