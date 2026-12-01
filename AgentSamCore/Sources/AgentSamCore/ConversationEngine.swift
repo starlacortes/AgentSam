@@ -714,6 +714,8 @@ public actor ConversationEngine {
         let summaries = ConversationCompactor.SummaryState()
         let replyCap = await replySpendCap(ownerID: ref?.ownerID)
         var overCap = false
+        // Where each finished round's tool results sit in `messages`, so old ones can be shortened.
+        var toolRounds: [[Int]] = []
         for round in 0..<Self.maxToolRounds {
             try Task.checkCancellation()
             let stream = streamer(for: ref)
@@ -725,6 +727,7 @@ public actor ConversationEngine {
             // Closing the stream keeps a late flush from bringing the preamble back over a tool's step.
             stream?.close()
             if stream != nil { await publishPartial("", in: ref) }
+            var roundResults: [Int] = []
             for asked in calls {
                 // A file or terminal call for the project runs as its project tool.
                 let call = offeredTools.resolved(asked)
@@ -734,12 +737,16 @@ public actor ConversationEngine {
                 state.writtenFiles = []
                 let shown = Self.workstationFallback(toolName: call.function.name, outcome: outcome, hasWorkstation: workstation != nil)
                 messages.append(.tool(id: call.id, content: String(shown.resultText.prefix(32_000)), isError: !shown.succeeded))
+                roundResults.append(messages.count - 1)
                 if toolLog.count < Self.maxToolLogEntries { toolLog.append(Self.toolLogLine(call: call, outcome: shown)) }
                 // Once Ada uses her browser, the tools that act on a page are sent from the next call on.
                 if offeredTools.family(of: call.function.name) == .browser, offeredTools.holds(.browser) {
                     offeredTools = offeredTools.revealing(.browser)
                 }
             }
+            // Old results are shortened a block of rounds at a time, so the cached prefix holds in between.
+            toolRounds.append(roundResults)
+            ToolResultTrim.apply(to: &messages, rounds: toolRounds)
             // A choice card ends the reply: the person answers next. Its lead-in text, if any, is the reply.
             if state.choice != nil { return DSMLToolCalls.strip(reply.message.content ?? "") }
             // Once Ada has used a tool she may have data worth a card, so show_card is sent from the next call.
