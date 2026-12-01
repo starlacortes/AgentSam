@@ -18,9 +18,6 @@ public actor ConversationEngine {
     private let helpers: HelperStore
     /// Every person's automations. Ada's chat tools for schedules and triggers write here.
     public nonisolated let automations: AutomationStore
-    /// Whether a routing call decides DIRECT, SOLO, USE_SKILL or CLARIFY before Ada answers. Off: Ada
-    /// answers in one loop and hands work on with `delegate` and `start_task` when it needs more.
-    private let routing: Bool
     /// Output cap for spoken replies written without tools (team summaries, the last answer after the tool
     /// budget). A backstop only: voice replies are shown and read in full, however long, so this is
     /// high enough for a long answer the user asked for (a story, a full report read out).
@@ -32,7 +29,7 @@ public actor ConversationEngine {
     /// Running helper tasks: mission ID to the reply they run in, so a task can be stopped from its page.
     private var taskReplies: [UUID: (conversationID: UUID, ownerID: String)] = [:]
 
-    public init(store: MissionStore, conversations: ConversationStore, memory: WorkspaceMemoryStore, workspace: ChatWorkspaceStore? = nil, keyRing: KeyRing, client: LLMClient = LLMClient(), connectors: ConnectorHub? = nil, promptStore: PromptStore? = nil, access: ConversationAccess? = nil, knowledge: WorkspaceKnowledgeStore? = nil, photos: ConversationPhotoStore? = nil, skills: SkillStore? = nil, helpers: HelperStore? = nil, automations: AutomationStore? = nil, routing: Bool = true) {
+    public init(store: MissionStore, conversations: ConversationStore, memory: WorkspaceMemoryStore, workspace: ChatWorkspaceStore? = nil, keyRing: KeyRing, client: LLMClient = LLMClient(), connectors: ConnectorHub? = nil, promptStore: PromptStore? = nil, access: ConversationAccess? = nil, knowledge: WorkspaceKnowledgeStore? = nil, photos: ConversationPhotoStore? = nil, skills: SkillStore? = nil, helpers: HelperStore? = nil, automations: AutomationStore? = nil) {
         self.store = store
         self.conversations = conversations
         self.memory = memory
@@ -47,11 +44,10 @@ public actor ConversationEngine {
         self.skills = skills ?? SkillStore(root: store.root)
         self.helpers = helpers ?? HelperStore(root: store.root)
         self.automations = automations ?? AutomationStore(root: store.root)
-        self.routing = routing
         self.completionOverride = nil
     }
 
-    init(store: MissionStore, conversations: ConversationStore, memory: WorkspaceMemoryStore, workspace: ChatWorkspaceStore? = nil, keyRing: KeyRing, connectors: ConnectorHub? = nil, promptStore: PromptStore? = nil, access: ConversationAccess? = nil, knowledge: WorkspaceKnowledgeStore? = nil, photos: ConversationPhotoStore? = nil, skills: SkillStore? = nil, helpers: HelperStore? = nil, automations: AutomationStore? = nil, routing: Bool = true, completion: @escaping Completion) {
+    init(store: MissionStore, conversations: ConversationStore, memory: WorkspaceMemoryStore, workspace: ChatWorkspaceStore? = nil, keyRing: KeyRing, connectors: ConnectorHub? = nil, promptStore: PromptStore? = nil, access: ConversationAccess? = nil, knowledge: WorkspaceKnowledgeStore? = nil, photos: ConversationPhotoStore? = nil, skills: SkillStore? = nil, helpers: HelperStore? = nil, automations: AutomationStore? = nil, completion: @escaping Completion) {
         self.store = store
         self.conversations = conversations
         self.memory = memory
@@ -66,7 +62,6 @@ public actor ConversationEngine {
         self.skills = skills ?? SkillStore(root: store.root)
         self.helpers = helpers ?? HelperStore(root: store.root)
         self.automations = automations ?? AutomationStore(root: store.root)
-        self.routing = routing
         self.completionOverride = completion
     }
 
@@ -114,8 +109,8 @@ public actor ConversationEngine {
             }
         }
         let userMessage = ConversationMessage(role: .user, text: text, fileIDs: files, scheduled: scheduled || trigger != nil, photos: photos, spoken: spoken, trigger: trigger, choiceReply: choiceReply)
-        let choosing = routing ? StepLabel.choosing(lang) : StepLabel.thinking(lang)
-        let pending = ConversationMessage(role: .assistant, text: "", status: .running, activity: [AgentActivity(agentID: UUID(), agentName: "Ada", summary: choosing, state: "working")], steps: [MessageStep(label: choosing)])
+        let thinking = StepLabel.thinking(lang)
+        let pending = ConversationMessage(role: .assistant, text: "", status: .running, activity: [AgentActivity(agentID: UUID(), agentName: "Ada", summary: thinking, state: "working")], steps: [MessageStep(label: thinking)])
         _ = try await conversations.append(id: conversationID, ownerID: ownerID, message: userMessage)
         let result = try await conversations.append(id: conversationID, ownerID: ownerID, message: pending)
         running[conversationID] = Task {
@@ -286,7 +281,6 @@ public actor ConversationEngine {
         static func reviewing(_ language: String) -> String { language == "es" ? "Revisando lo que encontré" : "Reviewing what I found" }
         static func nextStep(_ language: String) -> String { language == "es" ? "Decidiendo el siguiente paso" : "Working out the next step" }
         static func writing(_ language: String) -> String { language == "es" ? "Redactando la respuesta" : "Writing the answer" }
-        static func choosing(_ language: String) -> String { language == "es" ? "Eligiendo la mejor forma de ayudar" : "Choosing how to help" }
 
         /// The step after a round of tools: reading what came back, or deciding what to do after a change.
         static func afterTools(_ names: [String], language: String) -> String {
@@ -296,7 +290,7 @@ public actor ConversationEngine {
         /// True while the model is still working out what to do, so the first streamed words can
         /// turn the step into "Writing the answer". A tool's step is never replaced this way.
         static func isWaiting(_ label: String) -> Bool {
-            ["en", "es"].contains { label == thinking($0) || label == reviewing($0) || label == nextStep($0) || label == choosing($0) }
+            ["en", "es"].contains { label == thinking($0) || label == reviewing($0) || label == nextStep($0) }
         }
     }
 
@@ -339,8 +333,6 @@ public actor ConversationEngine {
     private func drive(conversationID: UUID, ownerID: String, userMessage: ConversationMessage, responseID: UUID, launchedBy: String, language: String) async {
         defer { running[conversationID] = nil }
         let ref = ResponseRef(conversationID: conversationID, ownerID: ownerID, responseID: responseID, spoken: userMessage.spoken, launchedBy: launchedBy, language: language == "es" ? "es" : "en", answeredChoice: userMessage.choiceReply != nil)
-        let es = language == "es"
-        let writing = es ? "Redactando la respuesta" : "Writing the answer"
         do {
             guard let conversation = try await conversations.get(id: conversationID, ownerID: ownerID) else { return }
             if let notice = await dailyCapNotice(ownerID: ownerID, language: language) {
@@ -357,7 +349,6 @@ public actor ConversationEngine {
             // Any team saved on disk (for example through the API) becomes a skill the first time it
             // is seen. The solo team is Ada's own roster and is never a skill.
             await skills.migrate(teams: allTeams, skipping: [Self.soloTeamID])
-            let skillList = await skills.enabled(for: ownerID)
             let providers = await store.loadProviders()
             let coordinator = try coordinator(providers: providers)
             // Voice: say a few words right away while the real answer is worked out. It runs beside
@@ -366,7 +357,6 @@ public actor ConversationEngine {
                 ? Task { await self.acknowledge(userMessage, previous: conversation.messages, coordinator: coordinator, providers: providers, language: language, ref: ref) }
                 : nil
             defer { acknowledgement?.cancel() }
-            let catalog = SkillTeams.catalog(skillList)
             let history = conversation.messages.filter { $0.status != .running && (!$0.text.isEmpty || !$0.photos.isEmpty || !$0.fileIDs.isEmpty) }
             let workspaceMemory = await memory.state(ownerID: ownerID)
             let memoryText = workspaceMemory.promptText
@@ -374,83 +364,26 @@ public actor ConversationEngine {
             let currentKnowledge = await knowledge?.refresh(ownerID: ownerID, freshFor: Self.knowledgeFreshSeconds)
             var context = await promptContext(conversation: conversation, history: history, memory: memoryText, knowledge: currentKnowledge?.stablePromptSummary ?? "", activity: currentKnowledge?.activityPromptSummary ?? "", scheduled: userMessage.scheduled, spoken: userMessage.spoken, personName: userMessage.scheduled ? nil : launchedBy, event: userMessage.trigger)
             if workspaceMemory.enabled { await addContinuity(to: &context, conversation: conversation, history: history, userMessage: userMessage) }
-            // Photos: only Ada's direct reply looks at them. Routing, missions, and consolidation get a
-            // note that they exist, which is enough to pick DIRECT and keeps those calls cheap.
+            // Photos: only Ada's direct reply looks at them; specialists and jobs get a note that they exist.
             // Photos go to the configured vision model when there is one; otherwise Ada's own model looks.
             let replyCoordinator = await visionCoordinator(for: coordinator, providers: providers, hasPhotos: !userMessage.photos.isEmpty)
             // A model chosen as the vision model is trusted to see, whatever its family name suggests.
             let canSee = replyCoordinator != coordinator || providers.first(where: { $0.id == replyCoordinator.providerID }).map { VisionSupport.accepts(provider: $0, model: replyCoordinator.model) } ?? true
-            let userText = Self.textWithPhotoNote(userMessage)
             let photoInput = canSee ? photoInputs(conversationID: conversationID, current: userMessage, history: history) : PhotoInputs()
             let directText = Self.directText(for: userMessage, canSee: canSee, model: replyCoordinator.model, language: language)
-            // Without routing, and on the voice fast path (a quick spoken question), Ada answers directly:
-            // one loop, where she can still delegate to helpers or start a task.
-            var decision: ConversationDecision?
-            if !routing || Self.isQuickSpokenQuestion(userMessage, history: history) {
-                decision = ConversationDecision(action: .direct)
-            } else {
-                decision = try await route(userText: userText, coordinator: coordinator, skills: catalog, context: context, history: history, language: language)
-            }
-            if decision == nil {
-                let retrySystem = ConversationPrompts.routingSystem(coordinator: coordinator, skills: catalog, context: context, store: promptStore, language: language) + "\nYour previous response was not valid. Return exactly one JSON object matching the contract, with a valid action."
-                let retry = try await complete(coordinator: coordinator, system: retrySystem, messages: Self.chatTurns(from: history.dropLast()) + [.user(context.userTurn(userText))], tools: nil, purpose: "route")
-                decision = ConversationDecision.parse(retry.message.content ?? "")
-            }
-
-            var responseText: String
+            // Ada answers in one loop. When the work needs more, she asks a question herself, hands
+            // parts to specialists with `delegate`, or starts a job with `start_task`.
             var activity = [AgentActivity(agentID: coordinator.id, agentName: "Ada", summary: language == "es" ? "Respondiendo directamente" : "Answering directly", state: "working")]
             var quickReplies: [String] = []
             var writtenFiles: [String] = []
             var toolLog: [String] = []
-
-            switch decision?.action {
-            case .solo, .useSkill, .routeTeam:
-                // The older routing call (AGENTSAM_ROUTING=1) still picks SOLO or a skill; both now run
-                // as helper tasks, exactly like start_task: planned steps, a helper per step, judgeAda's check.
-                let chosen: [Skill?] = decision?.action == .solo ? [nil] : routedSkills(for: decision, skills: skillList)
-                if chosen.isEmpty {
-                    await beginStep(StepLabel.thinking(language), in: ref)
-                    responseText = try await directAnswer(userText: directText, photos: photoInput, coordinator: replyCoordinator, context: context, history: history, language: language, ref: ref, conversationID: conversationID, writtenFiles: &writtenFiles, toolLog: &toolLog)
-                } else {
-                    activity[0].summary = shortSummary(decision?.rationale ?? decision?.message, fallback: es ? "Trabajando con mis especialistas" : "Working with my specialists")
-                    _ = try await conversations.updateMessage(id: conversationID, ownerID: ownerID, messageID: responseID) { message in
-                        message.activity = activity
-                    }
-                    let tools = await directTools(ref: ref, context: context)
-                    let state = ToolRunState()
-                    var finished: [Mission] = []
-                    for skill in chosen {
-                        var arguments: [(String, JSONValue)] = [("objective", .string(String(userText.prefix(8_000))))]
-                        if let skill { arguments.append(("skill", .string(skill.id))) }
-                        let call = APIToolCall(id: UUID().uuidString, function: .init(name: TaskTools.startToolName, arguments: TaskTools.json(.object(arguments))))
-                        let run = await runTask(call: call, parent: tools.offered, state: state, coordinator: coordinator, context: context, language: language, ref: ref, conversationID: conversationID, workstation: tools.workstation)
-                        if let mission = run.mission { finished.append(mission) }
-                        try Task.checkCancellation()
-                    }
-                    writtenFiles.append(contentsOf: state.writtenFiles)
-                    await beginStep(chosen.count > 1 ? (es ? "Combinando los resultados" : "Combining the results") : writing, in: ref)
-                    responseText = try await consolidate(userText: userText, missions: finished, coordinator: coordinator, context: context, history: history, language: language)
-                    activity[0].summary = es ? "Respuesta consolidada" : "Response consolidated"
-                }
-            case .clarify:
-                responseText = decision?.message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                if responseText.isEmpty { responseText = language == "es" ? "¿Qué resultado te gustaría conseguir?" : "What outcome would you like to achieve?" }
-                activity[0].summary = language == "es" ? "Una pregunta antes de continuar" : "One question before continuing"
-                quickReplies = ConversationMessage.cleanQuickReplies(decision?.options ?? [])
-            case .direct, .proposeTeam, nil:
-                // Teams are no longer proposed to people; an older stored prompt that still asks to
-                // propose one gets a direct answer instead.
-                await beginStep(StepLabel.thinking(language), in: ref)
-                responseText = try await directAnswer(userText: directText, photos: photoInput, coordinator: replyCoordinator, context: context, history: history, language: language, ref: ref, conversationID: conversationID, writtenFiles: &writtenFiles, toolLog: &toolLog)
-            }
-
-            if decision?.action != .clarify {
-                // Split even in voice mode, so a stray block never reaches the speaker.
-                let split = ConversationPrompts.extractSuggestions(responseText)
-                if !split.text.isEmpty {
-                    responseText = split.text
-                    quickReplies = split.suggestions
-                }
+            await beginStep(StepLabel.thinking(language), in: ref)
+            var responseText = try await directAnswer(userText: directText, photos: photoInput, coordinator: replyCoordinator, context: context, history: history, language: language, ref: ref, conversationID: conversationID, writtenFiles: &writtenFiles, toolLog: &toolLog)
+            // Split even in voice mode, so a stray block never reaches the speaker.
+            let split = ConversationPrompts.extractSuggestions(responseText)
+            if !split.text.isEmpty {
+                responseText = split.text
+                quickReplies = split.suggestions
             }
             // A spoken reply is shown and read the same: what Ada says matches the chat word for word.
             var speech: String? = nil
@@ -507,20 +440,6 @@ public actor ConversationEngine {
                 message.completedAt = Date()
             }
         }
-    }
-
-    /// The skills to run for a USE_SKILL decision, at most three. Skills are matched by ID or name;
-    /// an older ROUTE_TEAM decision is matched by the team each skill was migrated from.
-    private func routedSkills(for decision: ConversationDecision?, skills: [Skill]) -> [Skill] {
-        var chosen: [Skill] = []
-        for id in decision?.skillIDs ?? [] {
-            let key = id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            if let skill = skills.first(where: { $0.id == key || $0.name.lowercased() == key }), !chosen.contains(skill) { chosen.append(skill) }
-        }
-        for id in decision?.teamIDs ?? [] {
-            if let skill = skills.first(where: { $0.teamID == id }), !chosen.contains(skill) { chosen.append(skill) }
-        }
-        return Array(chosen.prefix(3))
     }
 
     /// Ada's profile for a reply that carries photos: the vision model chosen in settings, or the
@@ -635,12 +554,6 @@ public actor ConversationEngine {
         while turns.first?.role == "assistant" { turns.removeFirst() }
         if turns.last?.role == "user" { turns.removeLast() }
         return turns
-    }
-
-    private func route(userText: String, coordinator: AgentProfile, skills catalog: String, context: ConversationPromptContext, history: [ConversationMessage], language: String) async throws -> ConversationDecision? {
-        let system = ConversationPrompts.routingSystem(coordinator: coordinator, skills: catalog, context: context, store: promptStore, language: language)
-        let reply = try await complete(coordinator: coordinator, system: system, messages: Self.chatTurns(from: history.dropLast()) + [.user(context.userTurn(userText))], tools: nil, purpose: "route")
-        return ConversationDecision.parse(reply.message.content ?? "")
     }
 
     /// Model calls with tools in one direct reply before Ada must answer without them.
@@ -1049,9 +962,12 @@ public actor ConversationEngine {
         var line = AgentActivity(agentID: UUID(), agentName: request.name, summary: HelperTools.firstLine(request.task, limit: 160), state: "working", teamName: HelperTools.activityLabel)
         await showHelper(line, in: ref)
         await access?.audit.record(ownerID: ref.ownerID, action: "delegate", detail: "\(request.name) [\(request.groups.map(\.rawValue).sorted().joined(separator: ","))]: \(request.task.prefix(200))")
-        let system = HelperTools.systemPrompt(request: request, language: language, tools: offeredTools.definitions.map(\.function.name).sorted())
+        let system = HelperTools.systemPrompt(request: request, language: language, tools: offeredTools.definitions.map(\.function.name).sorted(), background: Self.helperBackground(context))
         var messages: [APIMessage] = [.user(request.task)]
         let helperState = ToolRunState()
+        // The same trimming as Ada's own reply: old rounds are summed up when the run outgrows the
+        // model's window, and a context overflow is retried smaller instead of failing the specialist.
+        let summaries = ConversationCompactor.SummaryState()
         var toolLog: [String] = []
         var rounds = 0
         var stopped = false
@@ -1065,13 +981,13 @@ public actor ConversationEngine {
                 try Task.checkCancellation()
                 let reply: LLMReply
                 do {
-                    reply = try await complete(coordinator: profile, system: system, messages: messages, tools: offeredTools.definitions.isEmpty ? nil : offeredTools.definitions, purpose: "helper")
+                    reply = try await completeDirect(coordinator: profile, system: system, messages: messages, tools: offeredTools.definitions.isEmpty ? nil : offeredTools.definitions, purpose: "helper", summaries: summaries)
                 } catch let error as LLMError where rounds == 0 && profile.model != coordinator.model && Self.mayBeModelRejection(error) {
                     // The provider does not know the fast model (an older account, a proxy with other
                     // names). Do the work on Ada's own model rather than fail the specialist.
                     await access?.audit.record(ownerID: ref.ownerID, action: "delegate.model_fallback", detail: "\(request.name): \(profile.model) refused (\(error.message.prefix(160))); using \(coordinator.model)")
                     profile = coordinator
-                    reply = try await complete(coordinator: profile, system: system, messages: messages, tools: offeredTools.definitions.isEmpty ? nil : offeredTools.definitions, purpose: "helper")
+                    reply = try await completeDirect(coordinator: profile, system: system, messages: messages, tools: offeredTools.definitions.isEmpty ? nil : offeredTools.definitions, purpose: "helper", summaries: summaries)
                 }
                 rounds += 1
                 messages.append(reply.message)
@@ -1094,7 +1010,7 @@ public actor ConversationEngine {
             if !finished {
                 stopped = true
                 messages.append(.user("No tool steps are left. Report now with what you have, without calling tools, and say what is missing."))
-                report = try await complete(coordinator: profile, system: system, messages: messages, tools: nil, purpose: "helper").message.content ?? ""
+                report = try await completeDirect(coordinator: profile, system: system, messages: messages, tools: nil, purpose: "helper", summaries: summaries).message.content ?? ""
                 rounds += 1
             }
             line.state = report.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "failed" : "done"
@@ -1112,6 +1028,14 @@ public actor ConversationEngine {
             await showHelper(line, in: ref)
             return .failure("\(request.name) could not finish: \(error.localizedDescription)")
         }
+    }
+
+    /// The time, person, language and remembered preferences a specialist works with.
+    static func helperBackground(_ context: ConversationPromptContext) -> HelperTools.Background {
+        let zone = context.timeZone
+        let known = context.timeZoneID.flatMap(TimeZone.init(identifier:)) != nil
+        let time = "Current time for the person: \(ConversationPromptContext.describe(context.now, in: zone))" + (known ? "." : " (their time zone is unknown, so this is UTC).")
+        return HelperTools.Background(time: time, person: context.personName, preferences: context.memory)
     }
 
     /// Adds or updates a helper's line in the running reply's activity.
@@ -1387,9 +1311,16 @@ public actor ConversationEngine {
             let hasBrowser = parent.definitions.contains { parent.family(of: $0.function.name) == .browser }
             let planTool = TaskTools.planDefinition(hasWorkstation: workstation != nil, hasMCP: hasMCP, hasBrowser: hasBrowser)
             var plan: [TaskTools.Step]?
-            let planMessages: [APIMessage] = [.user("OBJECTIVE:\n\(request.objective)\(context.missionHandoff.isEmpty ? "" : "\n\nCONTEXT FROM THE CONVERSATION:\n\(context.missionHandoff.prefix(6_000))")")]
-            if let reply = try? await complete(coordinator: coordinator, system: TaskTools.planSystemPrompt(language: language, procedure: procedure), messages: planMessages, tools: [planTool], purpose: "plan") {
-                plan = reply.message.tool_calls?.lazy.compactMap { TaskTools.steps(from: $0) }.first
+            // A skill whose procedure names a specialist per step already is the plan.
+            let fixed = skill.flatMap(TaskTools.fixedPlan(for:))
+            if let fixed, let skill {
+                plan = fixed.steps
+                await store.appendEvent(mission.id, kind: .notice, text: "The skill \(skill.name) sets the steps, so no planning call was made.")
+            } else {
+                let planMessages: [APIMessage] = [.user("OBJECTIVE:\n\(request.objective)\(context.missionHandoff.isEmpty ? "" : "\n\nCONTEXT FROM THE CONVERSATION:\n\(context.missionHandoff.prefix(6_000))")")]
+                if let reply = try? await completeSide(coordinator: coordinator, system: TaskTools.planSystemPrompt(language: language, procedure: procedure), messages: planMessages, tools: [planTool], purpose: "plan") {
+                    plan = reply.message.tool_calls?.lazy.compactMap { TaskTools.steps(from: $0) }.first
+                }
             }
             try Task.checkCancellation()
             if plan == nil { await store.appendEvent(mission.id, kind: .notice, text: "No usable plan came back, so one specialist does the whole objective.") }
@@ -1433,7 +1364,8 @@ public actor ConversationEngine {
             try Task.checkCancellation()
             var verdict: VerificationReport.Verdict?
             var check = ""
-            if TaskTools.needsJudge(planned: plan != nil, steps: steps.count) {
+            // A skill that names Judge in its procedure always gets the check.
+            if TaskTools.needsJudge(planned: plan != nil, steps: steps.count) || fixed?.judge == true {
                 await store.appendEvent(mission.id, kind: .phase, text: MissionPhase.verifying.rawValue)
                 await beginStep(es ? "judgeAda está revisando el resultado" : "judgeAda is checking the result", in: ref)
                 let judgeArguments = TaskTools.json(.object([
@@ -1546,6 +1478,22 @@ public actor ConversationEngine {
         return reply
     }
 
+    /// Side calls run on the fast model of Ada's provider: summaries of old turns, memory upkeep,
+    /// job planning and the coverage index. They are short and shaped by their prompts, so the
+    /// stronger model buys little there. `AGENTSAM_SPECIALIST_MODEL` steers them as it does
+    /// specialists. A provider that does not know the fast model gets the call on Ada's own model.
+    private func completeSide(coordinator: AgentProfile, system: String, messages: [APIMessage], tools: [APIToolDef]? = nil, maxTokens: Int? = nil, purpose: String) async throws -> LLMReply {
+        let fast = Self.specialistProfile(for: coordinator, function: purpose, providers: await store.loadProviders())
+        guard fast.model != coordinator.model else {
+            return try await complete(coordinator: coordinator, system: system, messages: messages, tools: tools, maxTokens: maxTokens, purpose: purpose)
+        }
+        do {
+            return try await complete(coordinator: fast, system: system, messages: messages, tools: tools, maxTokens: maxTokens, purpose: purpose)
+        } catch let error as LLMError where Self.mayBeModelRejection(error) {
+            return try await complete(coordinator: coordinator, system: system, messages: messages, tools: tools, maxTokens: maxTokens, purpose: purpose)
+        }
+    }
+
     private func completeDirect(coordinator: AgentProfile, system: String, messages: [APIMessage], tools: [APIToolDef]?, maxTokens: Int? = nil, purpose: String = "reply", contextAllowance: Int = 0, summaries: ConversationCompactor.SummaryState = .init(), onDelta: TextDeltaHandler? = nil) async throws -> LLMReply {
         var budget = ModelLimits.conversationBudget(model: coordinator.model) + contextAllowance
         var overflowRetries = 0
@@ -1553,7 +1501,7 @@ public actor ConversationEngine {
         while true {
             let compacted = await ConversationCompactor.compact(messages: messages, budgetTokens: budget, summarizer: { previous, transcript in
                 let request = ConversationCompactor.summaryRequest(previous: previous, transcript: transcript)
-                let reply = try? await self.complete(coordinator: coordinator, system: ConversationCompactor.summarySystem, messages: [.user(request)], tools: nil, maxTokens: 900, purpose: "summary")
+                let reply = try? await self.completeSide(coordinator: coordinator, system: ConversationCompactor.summarySystem, messages: [.user(request)], maxTokens: 900, purpose: "summary")
                 return reply?.message.content
             }, state: summaries)
             do {
@@ -1608,16 +1556,6 @@ public actor ConversationEngine {
         }
         return inputs
     }
-
-    /// Words that suggest real work (a deliverable, a team, a schedule, an external action). A spoken
-    /// message with one of these still goes through routing so it can become a SOLO or team run.
-    static let workWords: [String] = [
-        "build", "create", "make", "write", "draft", "design", "develop", "code", "fix", "deploy", "research",
-        "analy", "report", "plan", "team", "mission", "agent", "website", "page", "app", "document", "spreadsheet",
-        "schedule", "every ", "remind", "send", "email", "post", "publish", "change", "update", "delete", "pause",
-        "launch", "set up", "setup", "compare", "summar", "list of", "file",
-        "crea", "haz", "escrib", "diseñ", "investig", "informe", "equipo", "envía", "envia", "programa", "cada ", "cambia", "borra", "archivo",
-    ]
 
     // MARK: - Spoken acknowledgement
 
@@ -1738,24 +1676,7 @@ public actor ConversationEngine {
         }
     }
 
-    /// True for a short spoken message that is a question or a chat turn, not a request for work.
-    /// It also stays false right after Ada asked something, because the answer may complete a
-    /// clarification that routing needs to see.
-    static func isQuickSpokenQuestion(_ message: ConversationMessage, history: [ConversationMessage]) -> Bool {
-        guard message.spoken, message.photos.isEmpty, !message.scheduled else { return false }
-        let text = message.text.lowercased()
-        let words = text.split(whereSeparator: { $0.isWhitespace }).count
-        guard words > 0, words <= 25 else { return false }
-        if workWords.contains(where: { text.contains($0) }) { return false }
-        let previous = history.dropLast().last(where: { $0.role == .assistant })
-        if let previous {
-            if previous.proposal?.status == .pending { return false }
-            if previous.text.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?") { return false }
-        }
-        return true
-    }
-
-    /// The user's words plus a note about attached photos, for routing, missions, and consolidation,
+    /// The user's words plus a note about attached photos, for jobs and consolidation,
     /// none of which look at the images themselves.
     static func textWithPhotoNote(_ message: ConversationMessage) -> String {
         let text = withFileNote(message.text, message)
@@ -1821,13 +1742,9 @@ public actor ConversationEngine {
         let title = (try? await conversations.get(id: conversationID, ownerID: ownerID))?.title ?? ""
         let known = await memory.coverage.upkeepContext(ownerID: ownerID)
         let prompt = CoverageIndex.prompt(user: user.text, assistant: assistant.text, chatTitle: title, projects: known.projects, openLoops: known.openLoops)
-        let providers = await store.loadProviders()
-        let fast = Self.specialistProfile(for: coordinator, function: "coverage", providers: providers)
         var reply: LLMReply?
         do {
-            reply = try await complete(coordinator: fast, system: CoverageIndex.system, messages: [.user(prompt)], tools: nil, maxTokens: 700, purpose: "coverage")
-        } catch let error as LLMError where fast.model != coordinator.model && Self.mayBeModelRejection(error) {
-            reply = try? await complete(coordinator: coordinator, system: CoverageIndex.system, messages: [.user(prompt)], tools: nil, maxTokens: 700, purpose: "coverage")
+            reply = try await completeSide(coordinator: coordinator, system: CoverageIndex.system, messages: [.user(prompt)], maxTokens: 700, purpose: "coverage")
         } catch {
             EngineLog.write(.info, "coverage upkeep skipped: \(error.localizedDescription)")
         }
@@ -1863,7 +1780,7 @@ public actor ConversationEngine {
             while let compaction = job, attempts < 3, !Task.isCancelled {
                 attempts += 1
                 do {
-                    let reply = try await complete(coordinator: coordinator, system: ConversationPrompts.memorySystem(store: promptStore), messages: [.user(compaction.prompt)], tools: nil, purpose: "memory")
+                    let reply = try await completeSide(coordinator: coordinator, system: ConversationPrompts.memorySystem(store: promptStore), messages: [.user(compaction.prompt)], purpose: "memory")
                     _ = try await memory.finishCompaction(compaction, markdown: reply.message.content ?? "")
                 } catch {
                     await memory.compactionFailed(ownerID: ownerID)

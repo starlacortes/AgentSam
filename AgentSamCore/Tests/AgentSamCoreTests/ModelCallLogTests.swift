@@ -64,7 +64,7 @@ final class ModelCallLogTests: XCTestCase {
         let keys = FileKeyRing(url: directory.appendingPathComponent("keys.json"))
         try keys.set("test-key", for: provider.keyAccount)
         let conversations = ConversationStore(root: directory)
-        let engine = ConversationEngine(store: store, conversations: conversations, memory: WorkspaceMemoryStore(root: directory), keyRing: keys, routing: false, completion: { _, _, _, _, _, _ in
+        let engine = ConversationEngine(store: store, conversations: conversations, memory: WorkspaceMemoryStore(root: directory), keyRing: keys, completion: { _, _, _, _, _, _ in
             LLMReply(message: .assistant("Hello there."), inputTokens: 1000, outputTokens: 50, model: "claude-sonnet-4-5", cachedInputTokens: 400)
         })
         let conversation = try await conversations.create(ownerID: "owner")
@@ -101,7 +101,7 @@ final class ModelCallLogTests: XCTestCase {
         let conversations = ConversationStore(root: directory)
         let access = ConversationAccess(root: directory)
         // Each call costs $3: one million fresh input tokens of claude-sonnet-4-5.
-        let engine = ConversationEngine(store: store, conversations: conversations, memory: WorkspaceMemoryStore(root: directory), keyRing: keys, access: access, routing: false, completion: { _, _, _, _, _, _ in
+        let engine = ConversationEngine(store: store, conversations: conversations, memory: WorkspaceMemoryStore(root: directory), keyRing: keys, access: access, completion: { _, _, _, _, _, _ in
             LLMReply(message: .assistant("Noted."), inputTokens: 1_000_000, outputTokens: 0, model: "claude-sonnet-4-5")
         })
         let conversation = try await conversations.create(ownerID: "owner")

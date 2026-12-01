@@ -244,22 +244,9 @@ final class PhotosAndVoiceTests: XCTestCase {
         await engine.shutdown()
     }
 
-    func testQuickSpokenQuestionsSkipRouting() {
-        let question = ConversationMessage(role: .user, text: "How did yesterday's campaign do?", spoken: true)
-        XCTAssertTrue(ConversationEngine.isQuickSpokenQuestion(question, history: [question]))
-        // Typed, work requests, long messages, and answers to Ada's question still route.
-        XCTAssertFalse(ConversationEngine.isQuickSpokenQuestion(ConversationMessage(role: .user, text: "How did it do?"), history: []))
-        XCTAssertFalse(ConversationEngine.isQuickSpokenQuestion(ConversationMessage(role: .user, text: "Build me a landing page", spoken: true), history: []))
-        XCTAssertFalse(ConversationEngine.isQuickSpokenQuestion(ConversationMessage(role: .user, text: String(repeating: "word ", count: 30), spoken: true), history: []))
-        let asked = ConversationMessage(role: .assistant, text: "Which account do you mean?")
-        let answer = ConversationMessage(role: .user, text: "The main one", spoken: true)
-        XCTAssertFalse(ConversationEngine.isQuickSpokenQuestion(answer, history: [asked, answer]))
-    }
-
-    func testFastPathAnswersWithoutARoutingCall() async throws {
+    func testSpokenQuestionsAreAnsweredDirectly() async throws {
         let (engine, conversations) = try await makeEngine(model: "stub") { _, _, _, system, _, _ in
             if system.contains("spoken acknowledgement") { return LLMReply(message: .assistant("On it."), inputTokens: 0, outputTokens: 0, model: "stub") }
-            XCTAssertFalse(system.contains("Decide how to handle"), "A quick spoken question should not be routed.")
             if system.contains("workspace Markdown memory") { return LLMReply(message: .assistant("# Memory"), inputTokens: 0, outputTokens: 0, model: "stub") }
             return LLMReply(message: .assistant("It's sunny."), inputTokens: 0, outputTokens: 0, model: "stub")
         }

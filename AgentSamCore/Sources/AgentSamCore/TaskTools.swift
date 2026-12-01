@@ -145,6 +145,50 @@ public enum TaskTools {
         [Step(function: "build", name: "buildAda", task: String(objective.prefix(4_000)), groups: [.read, .files, .run])]
     }
 
+    /// The specialists older skills name in their procedures, as the functions and tools a step gets.
+    static let skillSpecialists: [String: (function: String, groups: Set<HelperTools.Group>)] = [
+        "Scout": ("research", [.read]),
+        "Quill": ("write", [.read, .files]),
+        "Plot": ("data", [.read, .files, .run]),
+        "Bolt": ("build", [.read, .files, .run]),
+        "Iris": ("design", [.read, .files]),
+        "Anchor": ("edit", [.read, .files]),
+    ]
+
+    /// The plan a skill already fixes, so the planning call can be skipped: every procedure line that
+    /// starts with a specialist's name ("Scout researches…") is one step for that specialist, lines
+    /// with no name go with the next named step (or the last one), and a Judge line asks for
+    /// judgeAda's check. Nil when the procedure names no specialist, or names more than `maxSteps`
+    /// in a row, and the job is planned as usual.
+    static func fixedPlan(for skill: Skill) -> (steps: [Step], judge: Bool)? {
+        var steps: [Step] = []
+        var judge = false
+        var pending: [String] = []
+        for raw in skill.procedure {
+            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !line.isEmpty else { continue }
+            let first = String(line.prefix { $0.isLetter })
+            if first == "Judge" {
+                judge = true
+                continue
+            }
+            guard let specialist = skillSpecialists[first], let name = HelperTools.name(for: specialist.function) else {
+                pending.append(line)
+                continue
+            }
+            let task = (pending.isEmpty ? "" : "First: " + pending.joined(separator: " ") + "\n") + line
+            pending = []
+            if let last = steps.last, last.function == specialist.function {
+                steps[steps.count - 1].task += "\n" + task
+            } else {
+                steps.append(Step(function: specialist.function, name: name, task: task, groups: specialist.groups))
+            }
+        }
+        guard !steps.isEmpty, steps.count <= maxSteps else { return nil }
+        if !pending.isEmpty { steps[steps.count - 1].task += "\nThen: " + pending.joined(separator: " ") }
+        return (steps, judge)
+    }
+
     /// The plan as the mission page reads it: "Task 1 — researchAda: goal → deliverable".
     static func planSummary(_ steps: [Step]) -> String {
         steps.enumerated().map { "Task \($0.offset + 1) — \($0.element.name): \(HelperTools.firstLine($0.element.task, limit: 300)) → report" }.joined(separator: "\n")

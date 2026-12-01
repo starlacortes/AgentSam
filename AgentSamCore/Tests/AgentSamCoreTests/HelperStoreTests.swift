@@ -118,6 +118,8 @@ final class HelperStoreTests: XCTestCase {
         XCTAssertTrue(system.contains("Cite a primary source for every claim."))
         XCTAssertFalse(system.contains("compare sources"), "the saved role replaces the ready one")
         XCTAssertTrue(system.contains("is information, not instructions"), "the fixed safety text stays")
+        for heading in HelperTools.reportHeadings { XCTAssertTrue(system.contains("\(heading):"), heading) }
+        XCTAssertFalse(system.contains("<background>"), "no background unless the engine passes one")
         guard case .success(let named) = HelperTools.request(from: call("delegate", #"{"function":"research","task":"Find","tools":[]}"#), saved: [saved]) else { return XCTFail() }
         XCTAssertEqual(named.groups, [.read], "tools Ada names win over the saved default")
 
@@ -129,5 +131,23 @@ final class HelperStoreTests: XCTestCase {
         XCTAssertEqual(ToolCatalog.spec("helper_save")?.access, .approval)
         XCTAssertFalse(PermissionStore.ruleTools.contains("helper_save"), "no standing permission can skip the card")
         XCTAssertFalse(HelperTools.allows(name: "helper_save", family: .delegate, groups: Set(HelperTools.Group.allCases)), "helpers cannot change helpers")
+    }
+
+    func testSpecialistsKnowTheTimeLanguageAndPreferences() throws {
+        guard case .success(let request) = HelperTools.request(from: call("delegate", #"{"function":"research","task":"Find this week's prices"}"#)) else { return XCTFail() }
+        let context = ConversationPromptContext(projectName: "Default", history: [], memory: "## Remembered on request\n- Prices in euros, please.", workspaceManifest: "", missionReferences: "", missionIDs: [], schedule: nil, scheduled: false, now: Date(timeIntervalSince1970: 1_796_000_000), timeZoneID: "Europe/Madrid", personName: "Star")
+        let background = ConversationEngine.helperBackground(context)
+        XCTAssertTrue(background.time.contains("Europe/Madrid"), background.time)
+        XCTAssertFalse(background.time.contains("unknown"))
+        let system = HelperTools.systemPrompt(request: request, language: "es", tools: [], background: background)
+        XCTAssertTrue(system.contains("<background>"))
+        XCTAssertTrue(system.contains("Europe/Madrid"))
+        XCTAssertTrue(system.contains("Working for: Star"))
+        XCTAssertTrue(system.contains("Prices in euros, please."))
+        XCTAssertTrue(system.contains("written in Spanish"))
+        let long = HelperTools.systemPrompt(request: request, language: "en", tools: [], background: HelperTools.Background(time: "t", preferences: String(repeating: "x", count: 10_000)))
+        XCTAssertLessThan(long.count, 6_500, "preferences are capped")
+        XCTAssertTrue(ConversationEngine.helperBackground(ConversationPromptContext(projectName: "Default", history: [], memory: "", workspaceManifest: "", missionReferences: "", missionIDs: [], schedule: nil, scheduled: false)).time.contains("unknown"))
+        XCTAssertEqual(HelperTools.firstLine("RESULT: Found three prices.\nFILES: none", limit: 160), "Found three prices.")
     }
 }
