@@ -67,6 +67,8 @@ struct GuidePatchBody: Content {
 }
 
 func conversationRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
+    liveChatRoutes(api, ctx: ctx)
+
     conversationVoiceRoutes(api, ctx: ctx)
 
     api.get("conversations") { req async throws -> Response in

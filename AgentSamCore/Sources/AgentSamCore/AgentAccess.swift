@@ -510,6 +510,18 @@ public actor AgentActionCenter {
         guard let data = try? Self.encoder.encode(action) else { return }
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? data.write(to: directory.appendingPathComponent("\(action.id.uuidString).json"), options: .atomic)
+        if let changeListener {
+            let conversationID = action.conversationID
+            Task { await changeListener(conversationID) }
+        }
+    }
+
+    /// Called with the chat's ID whenever one of its approval requests is saved, so an open chat
+    /// can show the change at once. Set by the server.
+    private var changeListener: (@Sendable (UUID) async -> Void)?
+
+    public func setChangeListener(_ listener: (@Sendable (UUID) async -> Void)?) {
+        changeListener = listener
     }
 
     private func saveLinks() {
