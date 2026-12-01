@@ -29,6 +29,9 @@ struct ConversationMessageBody: Content {
     var language: String?
     /// Photos uploaded first with `POST conversations/:id/photos`.
     var photoIDs: [String]?
+    /// Project files uploaded first with `POST conversations/:id/project/uploads`, as the
+    /// `project:<path>` the upload returned. Shown on the message and named to Ada.
+    var fileIDs: [String]?
     /// True when the user spoke this message in voice mode.
     var spoken: Bool?
     /// The browser's IANA time zone, e.g. "America/Los_Angeles".
@@ -130,6 +133,22 @@ func conversationRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
             }
             return photo
         }
+        let fileIDs = body.fileIDs ?? []
+        guard fileIDs.count <= ConversationEngine.maxAttachedFiles else {
+            throw Abort(.badRequest, reason: "Attach at most \(ConversationEngine.maxAttachedFiles) files to one message.")
+        }
+        var files: [String] = []
+        if !fileIDs.isEmpty {
+            guard let conversation = try await ctx.conversations.get(id: id, ownerID: principal.conversationOwnerID) else { throw ConversationError.notFound }
+            let folder = ctx.chatWorkspace.projectDirectory(ProjectScope(ownerID: conversation.ownerID, projectName: conversation.projectName))
+            for fileID in fileIDs {
+                guard fileID.hasPrefix("project:"), let url = ScopedFiles.resolve(String(fileID.dropFirst("project:".count)), in: folder),
+                      FileManager.default.fileExists(atPath: url.path) else {
+                    throw Abort(.badRequest, reason: "An attached file is missing. Remove it and upload it again.")
+                }
+                if !files.contains(fileID) { files.append(fileID) }
+            }
+        }
         let conversation = try await ctx.conversationEngine.send(
             conversationID: id,
             ownerID: principal.conversationOwnerID,
@@ -137,6 +156,7 @@ func conversationRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
             launchedBy: principal.name,
             language: body.language ?? SrvL10n.lang(for: req),
             photos: photos,
+            files: files,
             spoken: body.spoken ?? false,
             timeZone: body.timeZone.map { String($0.prefix(64)) },
             choice: body.choice

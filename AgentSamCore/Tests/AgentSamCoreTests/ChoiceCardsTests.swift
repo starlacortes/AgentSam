@@ -177,7 +177,7 @@ final class ChoiceCardsTests: XCTestCase {
             let last = messages.last?.content ?? ""
             calls.append(last)
             if messages.last?.role == "tool" { return LLMReply(message: .assistant("Going ahead."), inputTokens: 0, outputTokens: 0, model: "stub") }
-            // Only the person's words: the workspace data before them names today's weekday.
+            // Only the person's words count: the workspace block above them names today's weekday.
             let said = last.components(separatedBy: "<user_message>").last ?? last
             if (said.contains("My answers") && !said.contains("again")) || said.contains("Tuesday") {
                 return LLMReply(message: .assistant("Booked for your pick."), inputTokens: 0, outputTokens: 0, model: "stub")

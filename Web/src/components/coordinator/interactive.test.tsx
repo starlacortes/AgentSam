@@ -87,6 +87,18 @@ describe('interactive chat', () => {
     expect(h.onOpenCanvas).toHaveBeenCalledWith(expect.objectContaining({ tab: 'files', source: { kind: 'project', conversationID: 'chat-1', entry: undefined } }))
   })
 
+  it('shows the files a person attached on their sent message and opens them in project files', () => {
+    const h = handlers()
+    renderUI(<ConversationMessages conversation={chat([
+      { ...assistant(), id: 'u1', role: 'user', text: '', fileIDs: ['project:docs/Lease 2026.pdf'] },
+      assistant(),
+    ])} handlers={h} />)
+    expect(screen.getByRole('list', { name: 'Attached files' })).toBeTruthy()
+    expect(screen.getByText('PDF')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Lease 2026\.pdf/ }))
+    expect(h.onOpenCanvas).toHaveBeenCalledWith({ tab: 'files', source: { kind: 'project', conversationID: 'chat-1', entry: 'docs/Lease 2026.pdf' } })
+  })
+
   it('opens an HTML code block in the preview panel', () => {
     const h = handlers()
     renderUI(<ConversationMessages conversation={chat([assistant({ text: '```html\n<h1>Hi</h1>\n```' })])} handlers={h} />)
