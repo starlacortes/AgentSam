@@ -212,6 +212,7 @@ final class CoverageIndexTests: XCTestCase {
         let engine = ConversationEngine(store: store, conversations: conversations, memory: memory, keyRing: keys, routing: false) { _, _, profile, system, messages, _ in
             let turn = messages.last?.content ?? ""
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if isRecallCall(system) { return LLMReply(message: .assistant("NONE"), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("coverage index and context digest") {
                 calls.add("coverage", profile.model, system, turn)
                 return LLMReply(message: .assistant(#"{"covered": true, "topic": "Spring Google Ads budget", "facts": "Daily budget $40 on search only; display paused (3x cost per lead).", "keywords": ["google", "ads", "budget", "display"], "project": "Google Ads", "decision": "Pause display ads", "open_loop": "Check search results on Friday", "closed_loops": []}"#), inputTokens: 0, outputTokens: 0, model: "stub")

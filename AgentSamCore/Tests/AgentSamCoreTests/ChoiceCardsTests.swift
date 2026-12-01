@@ -174,6 +174,7 @@ final class ChoiceCardsTests: XCTestCase {
         let engine = ConversationEngine(store: store, conversations: conversations, memory: memory, keyRing: keys, routing: false, completion: { _, _, _, system, messages, tools in
             guard tools != nil else { return LLMReply(message: .assistant("Done."), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if isRecallCall(system) { return LLMReply(message: .assistant("NONE"), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             let last = messages.last?.content ?? ""
             calls.append(last)

@@ -75,6 +75,12 @@ public struct ConversationMessage: Codable, Identifiable, Hashable, Sendable {
     /// For a user message that answers a choice card: the answers, drawn as a compact answered card.
     /// `text` holds the same answers as words, for Ada and for apps that do not draw it.
     public var choiceReply: ChoiceAnswer?
+    /// For Ada's replies that used tools: a short note of what the tools found, written after the
+    /// reply by a small model call, so later turns in this chat still know it. Not shown in the chat.
+    public var findings: String?
+    /// A summary of the chat up to and including this message, written once it leaves the window of
+    /// recent messages each reply carries. Later replies get the newest one in place of those messages.
+    public var earlierSummary: String?
 
     public init(
         id: UUID = UUID(),
@@ -100,7 +106,9 @@ public struct ConversationMessage: Codable, Identifiable, Hashable, Sendable {
         usedBrowser: Bool = false,
         cards: [InfoCard] = [],
         choice: ChoiceCard? = nil,
-        choiceReply: ChoiceAnswer? = nil
+        choiceReply: ChoiceAnswer? = nil,
+        findings: String? = nil,
+        earlierSummary: String? = nil
     ) {
         self.id = id
         self.role = role
@@ -126,10 +134,12 @@ public struct ConversationMessage: Codable, Identifiable, Hashable, Sendable {
         self.cards = cards
         self.choice = choice
         self.choiceReply = choiceReply
+        self.findings = findings
+        self.earlierSummary = earlierSummary
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, role, text, createdAt, status, missionIDs, teamIDs, proposal, activity, steps, quickReplies, fileIDs, scheduled, photos, spoken, speech, acknowledgement, completedAt, toolLog, trigger, usedBrowser, cards, choice, choiceReply
+        case id, role, text, createdAt, status, missionIDs, teamIDs, proposal, activity, steps, quickReplies, fileIDs, scheduled, photos, spoken, speech, acknowledgement, completedAt, toolLog, trigger, usedBrowser, cards, choice, choiceReply, findings, earlierSummary
     }
 
     /// Older conversations on disk predate `steps`, `quickReplies`, and `completedAt`.
@@ -159,6 +169,8 @@ public struct ConversationMessage: Codable, Identifiable, Hashable, Sendable {
         cards = try c.decodeIfPresent([InfoCard].self, forKey: .cards) ?? []
         choice = try? c.decodeIfPresent(ChoiceCard.self, forKey: .choice)
         choiceReply = try? c.decodeIfPresent(ChoiceAnswer.self, forKey: .choiceReply)
+        findings = try c.decodeIfPresent(String.self, forKey: .findings)
+        earlierSummary = try c.decodeIfPresent(String.self, forKey: .earlierSummary)
     }
 
     /// Trims, de-duplicates, and caps quick replies so model output can't flood the UI.
