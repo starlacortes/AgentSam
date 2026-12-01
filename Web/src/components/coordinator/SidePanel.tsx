@@ -129,6 +129,9 @@ export function SidePanel({ state, missionIDs, onChange, onClose, onResize }: {
     setSelectedFile(null)
     setWorkspaceList(null)
   }, [missionID, workspaceConversationID])
+  // A file chip on a sent message opens the project files with that file picked.
+  const wantedFile = state.tab === 'files' && state.source?.kind === 'project' ? state.source.entry : undefined
+  useEffect(() => { if (wantedFile) setSelectedFile(wantedFile) }, [wantedFile])
 
   const deliverables = useMemo(() => (detail?.mission.id === missionID ? detail?.deliverables ?? [] : []), [detail, missionID])
   // The file list the panel shows: a mission's deliverables, or Ada's chat workspace files.

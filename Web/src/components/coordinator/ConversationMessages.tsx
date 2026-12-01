@@ -15,6 +15,7 @@ import { ChoiceCardView, ChoiceReplyCard } from './ChoiceCard'
 import type { CanvasState } from './SidePanel'
 import { ThinkingIndicator, WorkSummary } from './ThinkingIndicator'
 import { photoURL } from '../../lib/photos'
+import { attachedFileName, fileBadge } from '../../lib/files'
 
 export function formatActionArguments(action: AgentActionRequest): string {
   const raw = action.arguments.raw
@@ -163,13 +164,18 @@ export function QuickReplies({ replies, onPick, disabled }: { replies: string[];
   return <div className="co-quick-replies" role="group" aria-label={t('Suggested replies')}>{replies.map((reply) => <button key={reply} type="button" disabled={disabled} onClick={() => onPick(reply)}>{reply}</button>)}</div>
 }
 
-function UserMessage({ conversationID, message, onEdit, onSave }: { conversationID: string; message: ConversationMessage; onEdit: (text: string) => void; onSave?: (text: string) => void }) {
+function UserMessage({ conversationID, message, onEdit, onSave, onOpenCanvas }: { conversationID: string; message: ConversationMessage; onEdit: (text: string) => void; onSave?: (text: string) => void; onOpenCanvas: MessageHandlers['onOpenCanvas'] }) {
   const { t } = useI18n()
   const [copied, copy] = useCopy()
   const photos = message.photos ?? []
+  const files = (message.fileIDs ?? []).filter((id) => id.startsWith('project:'))
   return <div className="co-user-message" title={timeLabel(message.createdAt)}>
     {photos.length ? <div className={`co-message-photos count-${Math.min(photos.length, 4)}`}>{photos.map((photo) => <a key={photo.id} href={photoURL(conversationID, photo.id)} target="_blank" rel="noreferrer" aria-label={t('Open photo')}><img src={photoURL(conversationID, photo.id)} alt={t('Attached photo')} loading="lazy" /></a>)}</div> : null}
-    {message.choiceReply ? <ChoiceReplyCard answer={message.choiceReply} /> : message.scheduled ? <p className="co-scheduled-message"><span className="co-scheduled-tag"><Icon name="refresh" size={11} />{message.trigger ? t(message.trigger.kind === 'gmail' ? 'Started by a new email' : 'Started by a webhook call') : t('Scheduled run')}</span>{message.text}</p> : message.text || !photos.length ? <p>{message.text}</p> : null}
+    {files.length ? <ul className="co-message-files" aria-label={t('Attached files')}>{files.map((id) => {
+      const name = attachedFileName(id)
+      return <li key={id}><button type="button" className="co-file-chip sent" onClick={() => onOpenCanvas({ tab: 'files', source: { kind: 'project', conversationID, entry: id.replace(/^project:/, '') } })} title={t('Open in project files')}><span className="co-file-badge" aria-hidden="true">{fileBadge(name)}</span><span className="co-file-text"><span className="co-file-name">{name}</span></span></button></li>
+    })}</ul> : null}
+    {message.choiceReply ? <ChoiceReplyCard answer={message.choiceReply} /> : message.scheduled ? <p className="co-scheduled-message"><span className="co-scheduled-tag"><Icon name="refresh" size={11} />{message.trigger ? t(message.trigger.kind === 'gmail' ? 'Started by a new email' : 'Started by a webhook call') : t('Scheduled run')}</span>{message.text}</p> : message.text || (!photos.length && !files.length) ? <p>{message.text}</p> : null}
     <div className="co-user-actions"><button type="button" onClick={() => copy(message.text)} aria-label={t('Copy')}><Icon name={copied ? 'check' : 'copy'} size={11} /></button>{message.choiceReply ? null : <button type="button" onClick={() => onEdit(message.text)} aria-label={t('Edit and resend')} title={t('Edit and resend')}><Icon name="edit" size={11} /></button>}{onSave && message.text.trim() && !message.scheduled && !message.choiceReply ? <button type="button" onClick={() => onSave(message.text)} aria-label={t('Save as prompt card')} title={t('Save as prompt card')}><Icon name="spark" size={11} /></button> : null}</div>
   </div>
 }
@@ -186,7 +192,7 @@ function Message({ conversationID, message, latest, busy, handlers, retry, readA
     canPreview: isPreviewableLanguage,
     onPreview: (language, code) => onOpenCanvas({ tab: 'preview', source: { kind: 'code', title: language === 'svg' ? t('SVG from Ada') : t('Page from Ada'), language, code } }),
   }), [t, onOpenCanvas])
-  if (message.role === 'user') return <UserMessage conversationID={conversationID} message={message} onEdit={handlers.onEdit} onSave={handlers.onPromptCards} />
+  if (message.role === 'user') return <UserMessage conversationID={conversationID} message={message} onEdit={handlers.onEdit} onSave={handlers.onPromptCards} onOpenCanvas={onOpenCanvas} />
   const running = message.status === 'running'
   // Without a lead-in, a choice reply's text is its first question, which the card already shows.
   const showText = !(message.choice && message.text.trim() === message.choice.questions[0]?.question)

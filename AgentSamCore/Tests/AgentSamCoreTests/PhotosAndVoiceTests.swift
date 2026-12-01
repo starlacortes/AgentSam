@@ -122,6 +122,21 @@ final class PhotosAndVoiceTests: XCTestCase {
         XCTAssertEqual(turns[2].images, [image])
     }
 
+    func testAttachedFilesAreNamedToAda() {
+        let message = ConversationMessage(role: .user, text: "Summarize this", fileIDs: ["project:report.pdf"])
+        let direct = ConversationEngine.directText(for: message, canSee: true, model: "m", language: "en")
+        XCTAssertTrue(direct.hasPrefix("Summarize this"))
+        XCTAssertTrue(direct.contains("\"report.pdf\""))
+        XCTAssertTrue(direct.contains("location \"project\""))
+        XCTAssertTrue(ConversationEngine.textWithPhotoNote(message).contains("report.pdf"))
+        let bare = ConversationMessage(role: .user, text: "", fileIDs: ["project:a.csv", "project:b.csv"])
+        XCTAssertTrue(ConversationEngine.directText(for: bare, canSee: true, model: "m", language: "en").contains("only the file"))
+        let turns = ConversationEngine.chatTurns(from: [bare, ConversationMessage(role: .assistant, text: "Done", fileIDs: ["project:out.md"])])
+        XCTAssertTrue(turns[0].content?.contains("these files: \"a.csv\", \"b.csv\"") == true)
+        // Files Ada wrote are not described as the user's attachments.
+        XCTAssertEqual(turns[1].content, "Done")
+    }
+
     func testPhotoNotesForRoutingAndNonVisionModels() {
         let photo = PhotoAttachment(id: UUID().uuidString.lowercased(), mediaType: "image/jpeg", bytes: 10)
         let message = ConversationMessage(role: .user, text: "Fix this", photos: [photo, photo])
