@@ -1292,7 +1292,8 @@ public actor ConversationEngine {
         // A spoken reply is read in full, so it has no separate spoken part. A stray ```details line
         // from an older prompt is folded into the text, and read with the rest.
         if ref.spoken { visible = ConversationPrompts.extractDetails(visible).screen }
-        _ = try? await conversations.updateMessage(id: ref.conversationID, ownerID: ref.ownerID, messageID: ref.responseID) { message in
+        // Streamed text stays in memory; the chat file is written on the next step change and at the end.
+        _ = try? await conversations.updateMessage(id: ref.conversationID, ownerID: ref.ownerID, messageID: ref.responseID, persist: false) { message in
             guard message.status == .running else { return }
             message.text = visible
             message.speech = nil

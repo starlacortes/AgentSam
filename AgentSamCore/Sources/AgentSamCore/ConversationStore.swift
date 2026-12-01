@@ -1,5 +1,15 @@
 import Foundation
 
+/// A change to a chat, sent to whoever is watching it live.
+public enum LiveChatEvent: Sendable, Equatable {
+    /// A message was added or changed; carries the whole message.
+    case message(ConversationMessage)
+    /// A running reply finished (complete or failed); carries the final message.
+    case done(ConversationMessage)
+    /// The chat's approval requests changed; fetch them again.
+    case actions
+}
+
 public actor ConversationStore {
     public nonisolated let root: URL
     private nonisolated var directory: URL { root.appendingPathComponent("conversations", isDirectory: true) }
@@ -26,7 +36,56 @@ public actor ConversationStore {
 
     private func url(_ id: UUID) -> URL { directory.appendingPathComponent("\(id.uuidString).json") }
 
-    private func save(_ conversation: Conversation) throws {
+    // MARK: Live replies
+
+    /// Chats with a reply still running. Their newest state lives here, so streamed text does not
+    /// rewrite the chat file several times a second; the file is written on every other change and
+    /// when the reply ends. A restart loses only the in-progress text of a reply that is marked
+    /// interrupted anyway (see `reconcileInterrupted`).
+    private var live: [UUID: Conversation] = [:]
+    private var watchers: [UUID: [UUID: AsyncStream<LiveChatEvent>.Continuation]] = [:]
+
+    /// Starts watching a chat: its current state, and a stream of changes to its messages from now on.
+    /// Nil when the chat is missing or belongs to someone else. Call `unwatch` with the token when done.
+    public func watch(id: UUID, ownerID: String) throws -> (conversation: Conversation, events: AsyncStream<LiveChatEvent>, token: UUID)? {
+        guard let conversation = try get(id: id, ownerID: ownerID) else { return nil }
+        let token = UUID()
+        let (events, continuation) = AsyncStream<LiveChatEvent>.makeStream(bufferingPolicy: .bufferingNewest(256))
+        watchers[id, default: [:]][token] = continuation
+        return (conversation, events, token)
+    }
+
+    public func unwatch(id: UUID, token: UUID) {
+        watchers[id]?.removeValue(forKey: token)?.finish()
+        if watchers[id]?.isEmpty == true { watchers[id] = nil }
+    }
+
+    /// How many streams are watching a chat (for tests).
+    public func watcherCount(id: UUID) -> Int { watchers[id]?.count ?? 0 }
+
+    /// Tells anyone watching the chat that its approval requests changed.
+    public func actionsChanged(id: UUID) {
+        publish(.actions, to: id)
+    }
+
+    private func publish(_ event: LiveChatEvent, to id: UUID) {
+        guard let continuations = watchers[id] else { return }
+        for continuation in continuations.values { continuation.yield(event) }
+    }
+
+    /// Keeps the in-memory copy current and, unless `persist` is false, writes the chat file.
+    /// A chat with no running reply is always written and leaves memory.
+    private func save(_ conversation: Conversation, persist: Bool = true) throws {
+        if conversation.messages.contains(where: { $0.status == .running }) {
+            live[conversation.id] = conversation
+            if !persist { return }
+        } else {
+            live[conversation.id] = nil
+        }
+        try write(conversation)
+    }
+
+    private func write(_ conversation: Conversation) throws {
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try Self.encoder.encode(conversation).write(to: url(conversation.id), options: .atomic)
@@ -46,6 +105,7 @@ public actor ConversationStore {
     }
 
     public func get(id: UUID, ownerID: String) throws -> Conversation? {
+        if let running = live[id] { return running.ownerID == ownerID ? running : nil }
         guard let data = try? Data(contentsOf: url(id)),
               let conversation = try? Self.decoder.decode(Conversation.self, from: data),
               conversation.ownerID == ownerID else { return nil }
@@ -89,15 +149,26 @@ public actor ConversationStore {
             if !title.isEmpty { conversation.title = String(title.prefix(72)) }
         }
         try save(conversation)
+        publish(.message(message), to: id)
         return conversation
     }
 
-    public func updateMessage(id: UUID, ownerID: String, messageID: UUID, _ update: (inout ConversationMessage) -> Void) throws -> Conversation {
+    /// Changes one message. `persist: false` keeps the change in memory only while a reply is
+    /// running (used for streamed text); every change reaches anyone watching the chat.
+    public func updateMessage(id: UUID, ownerID: String, messageID: UUID, persist: Bool = true, _ update: (inout ConversationMessage) -> Void) throws -> Conversation {
         guard var conversation = try get(id: id, ownerID: ownerID),
               let index = conversation.messages.firstIndex(where: { $0.id == messageID }) else { throw ConversationError.notFound }
+        let before = conversation.messages[index]
         update(&conversation.messages[index])
+        let after = conversation.messages[index]
+        guard after != before else { return conversation }
         conversation.updatedAt = Date()
-        try save(conversation)
+        // Only a change to the streamed text may skip the disk; a new step, card or anything else is written.
+        var textAside = after
+        textAside.text = before.text
+        textAside.speech = before.speech
+        try save(conversation, persist: persist || textAside != before)
+        publish(before.status == .running && after.status != .running ? .done(after) : .message(after), to: id)
         return conversation
     }
 
@@ -112,7 +183,7 @@ public actor ConversationStore {
                 conversation.messages[index].activity = []
                 changed = true
             }
-            if changed { try save(conversation) }
+            if changed { try write(conversation) }
         }
     }
 
@@ -120,6 +191,8 @@ public actor ConversationStore {
         guard let conversation = try get(id: id, ownerID: ownerID) else { throw ConversationError.notFound }
         guard !conversation.messages.contains(where: { $0.status == .running }) else { throw ConversationError.alreadyRunning }
         try FileManager.default.removeItem(at: url(id))
+        live[id] = nil
+        if let gone = watchers.removeValue(forKey: id) { for continuation in gone.values { continuation.finish() } }
     }
 
     /// Records the person's time zone when it is a valid IANA identifier and has changed.

@@ -21,6 +21,7 @@ import { PopMenu, type PopMenuItem } from '../components/coordinator/PopMenu'
 import { BrowserWindow } from '../components/coordinator/BrowserWindow'
 import { ErrorBanner, Spinner } from '../components/ui'
 import { useI18n } from '../i18n'
+import { useLiveChat, upsertMessage } from '../lib/liveChat'
 import { canvasForFinishedFiles, chatTitle, connectorLabel, pollDelay, shouldPoll, workspaceFileSource, wroteFreshFiles, browserTimeZone } from '../lib/coordinator'
 import { pickEntry } from '../lib/preview'
 import { isPhotoFile, MAX_PHOTOS, preparePhoto, type PendingPhoto } from '../lib/photos'
@@ -320,17 +321,48 @@ export function CoordinatorPage() {
     return () => { active = false }
   }, [id])
 
+  // Live updates: while a reply runs, the server streams it; polling below only runs while the stream is not connected.
+  const conversationRef = useRef<Conversation | null>(null)
+  conversationRef.current = conversation
+  const live = useLiveChat(conversation?.id ?? null, running, {
+    onSnapshot: (next) => { if (mounted.current) replaceConversation(next) },
+    onMessage: (message) => {
+      if (!mounted.current) return
+      setConversation((current) => current ? upsertMessage(current, message) : current)
+    },
+    onActions: () => {
+      const currentID = conversationRef.current?.id
+      if (currentID) void api<AgentActionRequest[]>(`conversations/${currentID}/actions`).then((result) => { if (mounted.current) setActions(result) }).catch(() => undefined)
+    },
+    onDone: (message) => {
+      const currentID = conversationRef.current?.id
+      if (!currentID) return
+      if (message && mounted.current) setConversation((current) => current ? upsertMessage(current, message) : current)
+      // The finished chat, once, for what the reply left behind (files, title) and the sidebar.
+      void api<Conversation>(`conversations/${currentID}`).then((result) => {
+        if (!mounted.current) return
+        replaceConversation(result)
+        void refreshWorkspace().catch((err) => setError(errorMessage(err)))
+        void api<AgentActionRequest[]>(`conversations/${currentID}/actions`).then(setActions).catch(() => undefined)
+      }).catch((err) => { if (mounted.current) setError(errorMessage(err)) })
+    },
+  })
+
+  const liveRef = useRef(false)
+  liveRef.current = live
+
   useEffect(() => {
     const currentID = conversation?.id
+    if (live) return
     if (!currentID || (!running && !actions.some((action) => ['pending', 'approved', 'executing'].includes(action.status)))) return
     const timer = window.setTimeout(() => {
       void api<AgentActionRequest[]>(`conversations/${currentID}/actions`).then(setActions).catch((err) => { if (mounted.current) setError(errorMessage(err)) })
     }, 900)
     return () => window.clearTimeout(timer)
-  }, [conversation?.id, running, actions])
+  }, [conversation?.id, running, actions, live])
 
   useEffect(() => {
-    if (!running || !conversation || !shouldPoll(conversation)) return
+    if (live || !running || !conversation || !shouldPoll(conversation)) return
     const currentID = conversation.id
     const timer = window.setTimeout(() => {
       void api<Conversation>(`conversations/${currentID}`).then((result) => {
@@ -342,7 +374,7 @@ export function CoordinatorPage() {
       })
     }, pollDelay(conversation))
     return () => window.clearTimeout(timer)
-  }, [conversation, running, replaceConversation, refreshWorkspace])
+  }, [conversation, running, live, replaceConversation, refreshWorkspace])
 
   useEffect(() => {
     const shortcut = (event: globalThis.KeyboardEvent) => {
@@ -431,8 +463,10 @@ export function CoordinatorPage() {
       for (let attempt = 0; attempt < 700; attempt += 1) {
         await new Promise((resolve) => window.setTimeout(resolve, attempt === 0 ? 150 : 200))
         if (!mounted.current) return null
-        const next = await api<Conversation>(`conversations/${current.id}`)
-        replaceConversation(next)
+        // While the live stream is connected the chat on screen is current, so read it instead of fetching.
+        const shown = liveRef.current && conversationRef.current?.id === current.id ? conversationRef.current : null
+        const next = shown ?? await api<Conversation>(`conversations/${current.id}`)
+        if (!shown) replaceConversation(next)
         const answer = next.messages.at(-1)
         if (answer && answer.role === 'assistant' && onPartial) {
           onPartial({ text: answer.text, speech: answer.speech, ack: answer.acknowledgement, final: answer.status === 'complete', speechPath: `/api/conversations/${current.id}/speech?lang=${lang}` })
