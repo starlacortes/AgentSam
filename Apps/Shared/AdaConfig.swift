@@ -47,6 +47,11 @@ enum AdaConfig {
         return url.scheme?.lowercased() == "http" ? 80 : 443
     }
 
+    /// Google's sign-in page, which Ada opens in the system browser because Google refuses embedded web views.
+    static func isGoogleSignIn(_ url: URL) -> Bool {
+        url.host?.lowercased() == "accounts.google.com"
+    }
+
     /// The address baked in at build time (`ADA_SERVER_URL`), if any.
     static var bundledServerURL: URL? {
         guard let text = Bundle.main.object(forInfoDictionaryKey: "AdaServerURL") as? String,

@@ -11,8 +11,17 @@ final class AdaWebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
     private let model: AdaModel
     private var loadedURL: URL?
     private var downloadFiles: [ObjectIdentifier: URL] = [:]
+    private var progressObservation: NSKeyValueObservation?
 
     init(model: AdaModel) { self.model = model }
+
+    /// Reports how far the page has loaded, for the thin bar at the top.
+    func observeProgress(of webView: WKWebView) {
+        progressObservation = webView.observe(\.estimatedProgress, options: [.new]) { [weak self] web, _ in
+            let value = web.estimatedProgress
+            Task { @MainActor in self?.model.progress = value }
+        }
+    }
 
     /// Loads the server's address the first time, and again whenever it changes.
     func loadIfNeeded(into webView: WKWebView) {
@@ -37,6 +46,7 @@ final class AdaWebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
             }
         }
         // Another site (Google's sign-in page refuses embedded web views), a mail or phone link, or a store link.
+        if AdaConfig.isGoogleSignIn(url) { model.reloadOnReturn = true }
         AdaPlatform.openExternally(url)
         decisionHandler(.cancel)
     }
@@ -55,8 +65,13 @@ final class AdaWebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
         model.isLoading = true
     }
 
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        model.hasLoaded = true
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         model.isLoading = false
+        model.hasLoaded = true
         model.loadError = nil
     }
 
@@ -185,6 +200,7 @@ enum AdaWebViewFactory {
         #endif
 
         model.webView = webView
+        coordinator.observeProgress(of: webView)
         return webView
     }
 }

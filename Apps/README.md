@@ -8,9 +8,11 @@ What the shells add over a browser tab or the home-screen web app:
 - Files Ada makes download and then open the share sheet (iPhone) or a Save panel (Mac). Attaching files and photos works.
 - The page runs under the notch and home bar, using the safe-area CSS the web app already has.
 - Links to other sites open in the system browser. Google's sign-in refuses embedded web views, so **Connect Gmail / Google Ads** opens Safari and you come back to the app afterwards.
+- A gold logo while Ada first loads, and a thin gold line at the top while a page loads.
+- After you sign in to Google in Safari (Connect Gmail / Google Ads), coming back to the app refreshes the page so the new connection shows.
 - Dark only, English and Spanish, signed in for 14 days like the web app (the session cookie is kept).
 
-Not in the shells yet: push notifications (Web Push does not run inside an app web view; this needs APNs and a server change) and a Settings screen. On iPhone the server address can be changed from the "Can't reach Ada" screen; on Mac, from the View menu → Change Server…
+Not in the shells yet: push notifications (Web Push does not run inside an app web view; this needs APNs and a server change). To change the server address: on iPhone, open the Settings app → Ada → Address (or tap "Change server" on the "Can't reach Ada" screen); on Mac, View menu → Change Server…
 
 The old native apps (a full SwiftUI client of the missions API) were retired and are not used here. The shells do not link `AgentSamCore`.
 
@@ -20,7 +22,7 @@ The old native apps (a full SwiftUI client of the missions API) were retired and
 project.yml          XcodeGen spec: AdaiOS and AdaMac apps, plus AdaTests (server-address rules)
 Config/Base.xcconfig bundle IDs, team, version, server address (no secrets)
 Shared/              the web view, setup and error screens, icons (Assets.xcassets), en/es strings
-iOS/  macOS/         the two app entry points; macOS/Ada.entitlements (sandbox, network, microphone, files)
+iOS/  macOS/         the two app entry points; iOS/Settings.bundle (the Address field in iOS Settings); macOS/Ada.entitlements (sandbox, network, microphone, files)
 scripts/             build-check.sh (CI), testflight.sh (archive, sign, upload), make-icons.cjs
 ```
 
