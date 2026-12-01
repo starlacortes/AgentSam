@@ -209,7 +209,7 @@ final class CoverageIndexTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let calls = Calls()
         let longAnswer = "For the spring campaign we set the Google Ads daily budget to $40, on search campaigns only, and paused display because its cost per lead was three times higher. " + String(repeating: "More detail on bids and keywords. ", count: 6)
-        let engine = ConversationEngine(store: store, conversations: conversations, memory: memory, keyRing: keys, routing: false) { _, _, profile, system, messages, _ in
+        let engine = ConversationEngine(store: store, conversations: conversations, memory: memory, keyRing: keys) { _, _, profile, system, messages, _ in
             let turn = messages.last?.content ?? ""
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("coverage index and context digest") {

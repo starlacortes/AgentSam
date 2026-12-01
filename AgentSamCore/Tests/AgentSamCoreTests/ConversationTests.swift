@@ -25,8 +25,8 @@ final class ConversationTests: XCTestCase {
         Team(name: name, goal: "Research and write", agents: [agent("Ada", role: .coordinator), agent("Scout", role: .worker), agent("Judge", role: .verifier)])
     }
 
-    private func engine(_ store: MissionStore, _ conversations: ConversationStore, _ memory: WorkspaceMemoryStore, keys: FileKeyRing, routing: Bool = true, completion: @escaping ConversationEngine.Completion) -> ConversationEngine {
-        return ConversationEngine(store: store, conversations: conversations, memory: memory, keyRing: keys, routing: routing, completion: completion)
+    private func engine(_ store: MissionStore, _ conversations: ConversationStore, _ memory: WorkspaceMemoryStore, keys: FileKeyRing, completion: @escaping ConversationEngine.Completion) -> ConversationEngine {
+        return ConversationEngine(store: store, conversations: conversations, memory: memory, keyRing: keys, completion: completion)
     }
 
     private func finishedConversation(_ conversations: ConversationStore, id: UUID, owner: String = "owner") async throws -> Conversation {
@@ -485,14 +485,6 @@ final class ConversationTests: XCTestCase {
         await engine.shutdown()
     }
 
-    func testDecisionParserRequiresStructuredContract() throws {
-        let decision = try XCTUnwrap(ConversationDecision.parse("```json\n{\"action\":\"ROUTE_TEAM\",\"teamIDs\":[\"B556E20F-6A57-4661-9DD8-624E193382B7\"]}\n```"))
-        XCTAssertEqual(decision.action, .routeTeam)
-        XCTAssertEqual(decision.teamIDs?.count, 1)
-        XCTAssertNil(ConversationDecision.parse("I will use a team."))
-        XCTAssertNil(ConversationDecision.parse("{\"action\":\"DELETE_EVERYTHING\"}"))
-    }
-
     func testAdaAnswersDirectlyWithoutLaunchingAgents() async throws {
         let store = MissionStore(root: directory)
         await store.saveProviders([provider])
@@ -542,46 +534,6 @@ final class ConversationTests: XCTestCase {
         XCTAssertTrue(stopped?.messages.last?.activity.isEmpty == true)
         let memoryState = await memory.state(ownerID: "owner")
         XCTAssertTrue(memoryState.sources.isEmpty)
-        await engine.shutdown()
-    }
-
-    func testRoutedTeamsRunAsHelperTasksAndProduceOneConsolidatedMessage() async throws {
-        let store = MissionStore(root: directory)
-        await store.saveProviders([provider])
-        let teams = [team("Research"), team("Writing")]
-        for team in teams { await store.saveTeam(team) }
-        let keys = FileKeyRing(url: directory.appendingPathComponent("keys.json"))
-        try keys.set("test-key", for: provider.keyAccount)
-        let conversations = ConversationStore(root: directory)
-        let memory = WorkspaceMemoryStore(root: directory)
-        let ids = teams.map(\.id)
-        let engine = engine(store, conversations, memory, keys: keys, completion: { _, _, _, system, _, _ in
-            if system.contains("Decide how to handle") {
-                let json = "{\"action\":\"ROUTE_TEAM\",\"teamIDs\":[\"\(ids[0].uuidString)\",\"\(ids[1].uuidString)\"]}"
-                return LLMReply(message: .assistant(json), inputTokens: 0, outputTokens: 0, model: "stub")
-            }
-            if system.contains("compacted workspace Markdown memory") {
-                return LLMReply(message: .assistant("## Projects\n- A shared project."), inputTokens: 0, outputTokens: 0, model: "stub")
-            }
-            return LLMReply(message: .assistant("One answer from Ada."), inputTokens: 0, outputTokens: 0, model: "stub")
-        })
-        let conversation = try await conversations.create(ownerID: "owner")
-        _ = try await engine.send(conversationID: conversation.id, ownerID: "owner", text: "Research and summarize this", launchedBy: "Owner", language: "en")
-        let result = try await finishedConversation(conversations, id: conversation.id)
-        XCTAssertEqual(result.messages.filter { $0.role == .assistant }.count, 1)
-        XCTAssertEqual(result.messages.last?.text, "One answer from Ada.")
-        // Each saved team became a skill, and each skill ran as its own helper task.
-        let missionIDs = result.messages.last?.missionIDs ?? []
-        XCTAssertEqual(missionIDs.count, 2)
-        var names: [String] = []
-        for id in missionIDs {
-            let loaded = await store.mission(id: id)
-            let mission = try XCTUnwrap(loaded)
-            XCTAssertEqual(mission.teamID, TaskTools.teamID)
-            names.append(mission.teamName)
-        }
-        XCTAssertEqual(names, ["Research", "Writing"])
-        XCTAssertEqual(result.messages.last?.teamIDs, [])
         await engine.shutdown()
     }
 
@@ -718,31 +670,6 @@ final class ConversationTests: XCTestCase {
         XCTAssertEqual(cleaned, ["Yes", "No", "Maybe", "Later"])
     }
 
-    func testClarifyOptionsBecomeQuickRepliesAndStepsSettle() async throws {
-        let store = MissionStore(root: directory)
-        await store.saveProviders([provider])
-        let keys = FileKeyRing(url: directory.appendingPathComponent("keys.json"))
-        try keys.set("test-key", for: provider.keyAccount)
-        let conversations = ConversationStore(root: directory)
-        let memory = WorkspaceMemoryStore(root: directory)
-        let engine = engine(store, conversations, memory, keys: keys) { _, _, _, system, _, _ in
-            if system.contains("Decide how to handle") {
-                return LLMReply(message: .assistant(#"{"action":"CLARIFY","message":"Which audience?","options":["Customers","Investors","Customers"]}"#), inputTokens: 0, outputTokens: 0, model: "stub")
-            }
-            return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub")
-        }
-        let conversation = try await conversations.create(ownerID: "owner")
-        _ = try await engine.send(conversationID: conversation.id, ownerID: "owner", text: "Write a pitch", launchedBy: "Owner", language: "en")
-        let result = try await finishedConversation(conversations, id: conversation.id)
-        let answer = try XCTUnwrap(result.messages.last)
-        XCTAssertEqual(answer.text, "Which audience?")
-        XCTAssertEqual(answer.quickReplies, ["Customers", "Investors"])
-        XCTAssertFalse(answer.steps.isEmpty)
-        XCTAssertTrue(answer.steps.allSatisfy { $0.state == "done" && $0.finishedAt != nil })
-        XCTAssertNotNil(answer.completedAt)
-        await engine.shutdown()
-    }
-
     func testDirectAnswerRecordsStepsAndSuggestions() async throws {
         let store = MissionStore(root: directory)
         await store.saveProviders([provider])
@@ -765,7 +692,7 @@ final class ConversationTests: XCTestCase {
         XCTAssertEqual(answer.text, "A page.")
         XCTAssertEqual(answer.quickReplies, ["Add a contact form"])
         // The stub does not stream, so no words arrive early and "Writing the answer" is never claimed.
-        XCTAssertEqual(answer.steps.map(\.label), ["Choosing how to help", "Thinking it through"])
+        XCTAssertEqual(answer.steps.map(\.label), ["Thinking it through"])
         await engine.shutdown()
     }
 
@@ -1013,14 +940,14 @@ final class ConversationTests: XCTestCase {
         await engine.shutdown()
     }
 
-    func testWithoutRoutingAdaAnswersInOneLoopWithDelegateAndTasksOffered() async throws {
+    func testAdaAnswersInOneLoopWithDelegateAndTasksOffered() async throws {
         let store = MissionStore(root: directory)
         await store.saveProviders([provider])
         let keys = FileKeyRing(url: directory.appendingPathComponent("keys.json"))
         try keys.set("test-key", for: provider.keyAccount)
         let conversations = ConversationStore(root: directory)
         let memory = WorkspaceMemoryStore(root: directory)
-        let engine = engine(store, conversations, memory, keys: keys, routing: false) { _, _, _, system, _, tools in
+        let engine = engine(store, conversations, memory, keys: keys) { _, _, _, system, _, tools in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             XCTAssertFalse(system.contains("Decide how to handle"), "no routing call")
@@ -1058,73 +985,6 @@ final class ConversationTests: XCTestCase {
         for family in [ToolFamily.task, .trigger, .skill, .memory, .selfReview, .delegate] {
             XCTAssertFalse(HelperTools.allows(name: "anything", family: family, groups: Set(HelperTools.Group.allCases)), "\(family)")
         }
-    }
-
-    func testSoloRunsAsAHelperTaskWithoutTheSoloTeam() async throws {
-        let store = MissionStore(root: directory)
-        await store.saveProviders([provider])
-        let keys = FileKeyRing(url: directory.appendingPathComponent("keys.json"))
-        try keys.set("test-key", for: provider.keyAccount)
-        let conversations = ConversationStore(root: directory)
-        let memory = WorkspaceMemoryStore(root: directory)
-        let engine = engine(store, conversations, memory, keys: keys, completion: { _, _, _, system, messages, _ in
-            if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
-            if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
-            if system.contains("Decide how to handle") {
-                return LLMReply(message: .assistant(#"{"action":"SOLO"}"#), inputTokens: 0, outputTokens: 0, model: "stub")
-            }
-            if messages.contains(where: { ($0.content ?? "").contains("Produce one unified response") }) {
-                return LLMReply(message: .assistant("Here is what I made."), inputTokens: 0, outputTokens: 0, model: "stub")
-            }
-            if system.contains("You are judgeAda") {
-                return LLMReply(message: .assistant("VERDICT: PASS\nThe page is there."), inputTokens: 0, outputTokens: 0, model: "stub")
-            }
-            return LLMReply(message: .assistant("Built the page."), inputTokens: 0, outputTokens: 0, model: "stub")
-        })
-        let conversation = try await conversations.create(ownerID: "owner")
-        _ = try await engine.send(conversationID: conversation.id, ownerID: "owner", text: "Build and verify a page yourself", launchedBy: "Owner", language: "en")
-        let result = try await finishedConversation(conversations, id: conversation.id)
-        let answer = try XCTUnwrap(result.messages.last)
-        XCTAssertEqual(answer.text, "Here is what I made.")
-        XCTAssertEqual(answer.missionIDs.count, 1)
-        XCTAssertTrue(answer.teamIDs.isEmpty)
-        let loaded = await store.mission(id: answer.missionIDs[0])
-        let mission = try XCTUnwrap(loaded)
-        XCTAssertEqual(mission.teamID, TaskTools.teamID)
-        XCTAssertEqual(mission.status, .completed)
-        XCTAssertTrue(mission.finalReport?.contains("Built the page.") == true)
-        // No solo team is saved any more, and the helpers who worked stay on the reply.
-        let solo = await store.team(id: ConversationEngine.soloTeamID)
-        XCTAssertNil(solo)
-        XCTAssertTrue(answer.activity.contains { $0.teamName == HelperTools.activityLabel })
-        await engine.shutdown()
-    }
-
-    func testSoloTeamIsExcludedFromRoutingRoster() async throws {
-        let store = MissionStore(root: directory)
-        await store.saveProviders([provider])
-        let keys = FileKeyRing(url: directory.appendingPathComponent("keys.json"))
-        try keys.set("test-key", for: provider.keyAccount)
-        let conversations = ConversationStore(root: directory)
-        let memory = WorkspaceMemoryStore(root: directory)
-        // Seed the solo team, as a previous SOLO run would have.
-        let ada = AgentProfile.rosterTemplates[0]
-        await store.saveTeam(Team(id: ConversationEngine.soloTeamID, name: "Ada (solo)", agents: [ada, { var worker = ada; worker.id = UUID(); worker.role = .worker; return worker }()]))
-        var seenRoster = false
-        let engine = engine(store, conversations, memory, keys: keys, completion: { _, _, _, system, _, _ in
-            if system.contains("Decide how to handle") {
-                seenRoster = true
-                // The roster section lists teams by ID; the solo team must not appear.
-                XCTAssertFalse(system.contains(ConversationEngine.soloTeamID.uuidString))
-                return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub")
-            }
-            return LLMReply(message: .assistant("ok"), inputTokens: 0, outputTokens: 0, model: "stub")
-        })
-        let conversation = try await conversations.create(ownerID: "owner")
-        _ = try await engine.send(conversationID: conversation.id, ownerID: "owner", text: "Hello", launchedBy: "Owner", language: "en")
-        _ = try await finishedConversation(conversations, id: conversation.id)
-        XCTAssertTrue(seenRoster)
-        await engine.shutdown()
     }
 
     func testDirectAnswerCanWriteWorkspaceFiles() async throws {
@@ -1275,10 +1135,6 @@ final class ConversationTests: XCTestCase {
         }
         XCTAssertEqual(direct(first), direct(second))
         XCTAssertEqual(
-            ConversationPrompts.routingSystem(coordinator: ada, skills: "- research: use when", context: first, store: prompts, language: "en"),
-            ConversationPrompts.routingSystem(coordinator: ada, skills: "- research: use when", context: second, store: prompts, language: "en")
-        )
-        XCTAssertEqual(
             ConversationPrompts.consolidationSystem(coordinator: ada, context: first, store: prompts, language: "en"),
             ConversationPrompts.consolidationSystem(coordinator: ada, context: second, store: prompts, language: "en")
         )
@@ -1375,8 +1231,8 @@ final class ConversationTests: XCTestCase {
         let ada = AgentProfile.rosterTemplates[0]
         // Chat calls already send the history as real messages, so the system prompt must not repeat it.
         let direct = ConversationPrompts.directResponseSystem(coordinator: ada, context: context, connectorTools: [], hasLinkedMissions: false, store: prompts, language: "en")
-        let routing = ConversationPrompts.routingSystem(coordinator: ada, skills: "", context: context, store: prompts, language: "en")
-        for system in [direct, routing] {
+        let consolidation = ConversationPrompts.consolidationSystem(coordinator: ada, context: context, store: prompts, language: "en")
+        for system in [direct, consolidation] {
             XCTAssertFalse(system.contains("Plan the alpaca newsletter"))
             XCTAssertFalse(system.contains("Recent conversation"))
         }

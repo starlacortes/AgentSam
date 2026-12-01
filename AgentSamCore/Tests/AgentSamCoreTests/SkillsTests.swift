@@ -172,7 +172,7 @@ final class SkillsTests: XCTestCase {
         XCTAssertEqual(adminAfter?.ownerID, "admin")
     }
 
-    func testUseSkillRunsTheSkillAsAHelperTaskWithoutAnyTeam() async throws {
+    func testASkillThatNamesItsSpecialistsSetsTheStepsWithoutAPlanningCall() async throws {
         let store = MissionStore(root: directory)
         await store.saveProviders([provider])
         let keys = FileKeyRing(url: directory.appendingPathComponent("keys.json"))
@@ -181,19 +181,24 @@ final class SkillsTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let research = try XCTUnwrap(Skill.builtIns.first { $0.id == "research" })
         actor Seen {
-            var routing = ""
-            var plan = ""
-            func set(routing: String) { self.routing = routing }
-            func set(plan: String) { self.plan = plan }
+            var planned = false
+            var specialists: [String] = []
+            func plan() { planned = true }
+            func add(_ name: String) { specialists.append(name) }
         }
         let seen = Seen()
-        let engine = ConversationEngine(store: store, conversations: conversations, memory: memory, keyRing: keys, completion: { _, _, _, system, _, _ in
-            if system.contains("Decide how to handle") {
-                await seen.set(routing: system)
-                return LLMReply(message: .assistant(#"{"action":"USE_SKILL","skillIDs":["research"],"rationale":"Looking into it"}"#), inputTokens: 0, outputTokens: 0, model: "stub")
+        let engine = ConversationEngine(store: store, conversations: conversations, memory: memory, keyRing: keys, completion: { _, _, _, system, messages, _ in
+            if system.contains("planning a job that your specialists") {
+                await seen.plan()
+                return LLMReply(message: .assistant("no plan"), inputTokens: 0, outputTokens: 0, model: "stub")
             }
-            if system.contains("planning a job that your specialists") { await seen.set(plan: system) }
-            return LLMReply(message: .assistant("Here is what I found."), inputTokens: 0, outputTokens: 0, model: "stub")
+            for name in ["researchAda", "writeAda", "judgeAda"] where system.contains("You are \(name)") {
+                await seen.add(name)
+                if name != "judgeAda" { XCTAssertTrue(system.contains("SKILL: Research"), "each step follows the skill's procedure") }
+                return LLMReply(message: .assistant(name == "judgeAda" ? "RESULT: fine\nVERDICT: PASS" : "RESULT: done by \(name)"), inputTokens: 0, outputTokens: 0, model: "stub")
+            }
+            if messages.contains(where: { $0.role == "tool" }) { return LLMReply(message: .assistant("Here is what I found."), inputTokens: 0, outputTokens: 0, model: "stub") }
+            return LLMReply(message: APIMessage(role: "assistant", content: nil, tool_calls: [APIToolCall(id: "t1", function: .init(name: "start_task", arguments: #"{"objective":"What's new in solid-state batteries?","skill":"research"}"#))]), inputTokens: 0, outputTokens: 0, model: "stub")
         })
         let conversation = try await conversations.create(ownerID: "owner")
         _ = try await engine.send(conversationID: conversation.id, ownerID: "owner", text: "What's new in solid-state batteries?", launchedBy: "Owner", language: "en")
@@ -205,22 +210,42 @@ final class SkillsTests: XCTestCase {
         let last = try XCTUnwrap(result?.messages.last)
         XCTAssertEqual(last.text, "Here is what I found.")
         XCTAssertEqual(last.missionIDs.count, 1)
-        XCTAssertTrue(last.teamIDs.isEmpty)
-        let routing = await seen.routing
-        XCTAssertTrue(routing.contains("- research (Research): use when the user wants facts found"))
-        XCTAssertFalse(routing.contains("SKILL: Research"))
-        XCTAssertTrue(routing.contains("USE_SKILL"))
-        XCTAssertFalse(routing.contains("PROPOSE_TEAM"))
-        // The skill's steps guide the plan, and the run is a helper task, not a team mission.
-        let plan = await seen.plan
-        XCTAssertTrue(plan.contains(research.name))
+        let planned = await seen.planned
+        XCTAssertFalse(planned, "the skill's procedure is the plan")
+        let specialists = await seen.specialists
+        XCTAssertEqual(specialists, ["researchAda", "writeAda", "judgeAda"])
         let loaded = await store.mission(id: last.missionIDs[0])
         let mission = try XCTUnwrap(loaded)
         XCTAssertEqual(mission.teamID, TaskTools.teamID)
         XCTAssertEqual(mission.teamName, research.name)
         XCTAssertEqual(mission.status, .completed)
+        let events = await store.events(missionID: mission.id, afterSeq: 0)
+        XCTAssertTrue(events.contains { $0.kind == .notice && $0.text?.contains("sets the steps") == true })
+        XCTAssertEqual(events.first { $0.kind == .verifyVerdict }?.text, "CLEAN")
         let stored = await store.team(id: research.teamID)
         XCTAssertNil(stored)
         await engine.shutdown()
+    }
+
+    func testFixedPlansFollowTheNamedSpecialists() throws {
+        func skill(_ id: String) throws -> Skill { try XCTUnwrap(Skill.builtIns.first { $0.id == id }) }
+        let research = try XCTUnwrap(TaskTools.fixedPlan(for: try skill("research")))
+        XCTAssertEqual(research.steps.map(\.name), ["researchAda", "writeAda"])
+        XCTAssertTrue(research.judge)
+        XCTAssertTrue(research.steps[0].task.hasPrefix("First: Turn the question into two to four concrete sub-questions."), research.steps[0].task)
+        XCTAssertEqual(research.steps[0].groups, [.read])
+        XCTAssertEqual(research.steps[1].groups, [.read, .files])
+        let content = try XCTUnwrap(TaskTools.fixedPlan(for: try skill("content")))
+        XCTAssertEqual(content.steps.map(\.name), ["writeAda", "designAda", "editAda"])
+        XCTAssertFalse(content.judge)
+        let briefing = try XCTUnwrap(TaskTools.fixedPlan(for: try skill("briefing")))
+        XCTAssertEqual(briefing.steps.map(\.name), ["researchAda", "editAda"])
+        XCTAssertTrue(briefing.steps[1].task.contains("Rank the items"))
+        let data = try XCTUnwrap(TaskTools.fixedPlan(for: try skill("data-analysis")))
+        XCTAssertEqual(data.steps.map(\.name), ["dataAda", "buildAda"])
+        XCTAssertTrue(data.steps[0].task.contains("Load the data"))
+        // A procedure in Ada's own words names no specialist, so the job is planned as usual.
+        XCTAssertNil(TaskTools.fixedPlan(for: Skill(id: "weekly", name: "Weekly", whenToUse: "w", procedure: ["Read the numbers.", "Write the summary."], origin: .ada)))
+        XCTAssertNil(TaskTools.fixedPlan(for: Skill(id: "many", name: "Many", whenToUse: "w", procedure: ["Scout a.", "Quill b.", "Scout c.", "Quill d.", "Scout e."], origin: .ada)))
     }
 }
