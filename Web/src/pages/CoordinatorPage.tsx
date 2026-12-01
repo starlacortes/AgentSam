@@ -24,6 +24,7 @@ import { useI18n } from '../i18n'
 import { canvasForFinishedFiles, chatTitle, connectorLabel, pollDelay, shouldPoll, workspaceFileSource, wroteFreshFiles, browserTimeZone } from '../lib/coordinator'
 import { pickEntry } from '../lib/preview'
 import { isPhotoFile, MAX_PHOTOS, preparePhoto, type PendingPhoto } from '../lib/photos'
+import { fileBadge, fileSize, MAX_FILE_BYTES, MAX_FILES, type PendingFile } from '../lib/files'
 import { transcribeConversation } from '../lib/voice'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 
@@ -100,13 +101,15 @@ export function CoordinatorPage() {
   const [archivedNotice, setArchivedNotice] = useState<{ id: string; title: string } | null>(null)
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
-  const [uploading, setUploading] = useState(false)
   const [actions, setActions] = useState<AgentActionRequest[]>([])
   const [error, setError] = useState<string | null>(null)
   const [canvas, setCanvas] = useState<CanvasState | null>(null)
   const [canvasWidth, setCanvasWidth] = useState(() => Number(readStored(CANVAS_WIDTH_KEY)) || 520)
   const [dragging, setDragging] = useState(false)
   const [photos, setPhotos] = useState<PendingPhoto[]>([])
+  // Files picked for the next message. They stay in the composer as chips; the chat stays put.
+  const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([])
+  const filesRef = useRef<PendingFile[]>([])
   const [preparing, setPreparing] = useState(0)
   const input = useRef<HTMLTextAreaElement>(null)
   const uploadInput = useRef<HTMLInputElement>(null)
@@ -379,7 +382,9 @@ export function CoordinatorPage() {
     const text = raw.trim()
     // The composer and voice mode send the photos waiting in the composer; quick replies and retries don't.
     const attached = includePhotos ? photosRef.current : []
-    if ((!text && !attached.length) || sendLock.current || (conversation && shouldPoll(conversation))) return null
+    const attachedFiles = includePhotos ? filesRef.current.filter((file) => file.status !== 'error') : []
+    if ((!text && !attached.length && !attachedFiles.length) || sendLock.current || (conversation && shouldPoll(conversation))) return null
+    if (attachedFiles.some((file) => file.status === 'uploading')) return null
     sendLock.current = true
     setSending(true)
     setError(null)
@@ -387,7 +392,14 @@ export function CoordinatorPage() {
       const current = await ensureConversation()
       const photoIDs: string[] = []
       for (const photo of attached) photoIDs.push((await uploadPhoto(current.id, photo.blob)).id)
-      const body = { text, language: lang, timeZone: browserTimeZone(), ...(photoIDs.length ? { photoIDs } : {}), ...(waitForCompletion ? { spoken: true } : {}), ...(choice ? { choice } : {}) }
+      // Files picked before the chat was saved upload now; a failed one stops the send and shows its error.
+      const fileIDs: string[] = []
+      for (const file of attachedFiles) {
+        const id = file.id ?? (await uploadPendingFile(current.id, file))
+        if (!id) return null
+        fileIDs.push(id)
+      }
+      const body = { text, language: lang, timeZone: browserTimeZone(), ...(photoIDs.length ? { photoIDs } : {}), ...(fileIDs.length ? { fileIDs } : {}), ...(waitForCompletion ? { spoken: true } : {}), ...(choice ? { choice } : {}) }
       const result = await api<Conversation>(`conversations/${current.id}/messages`, { method: 'POST', body })
       if (!mounted.current) return null
       replaceConversation(result)
@@ -395,6 +407,10 @@ export function CoordinatorPage() {
       if (attached.length) {
         for (const photo of attached) URL.revokeObjectURL(photo.url)
         setPhotos((list) => list.filter((photo) => !attached.includes(photo)))
+      }
+      if (attachedFiles.length) {
+        const sent = new Set(attachedFiles.map((file) => file.key))
+        setFileList(filesRef.current.filter((file) => !sent.has(file.key)))
       }
       if (!waitForCompletion) return null
       for (let attempt = 0; attempt < 700; attempt += 1) {
@@ -438,17 +454,54 @@ export function CoordinatorPage() {
     }
   }
 
-  const upload = async (files: File[]) => {
-    if (!files.length || uploading) return
-    setUploading(true); setError(null)
+  const setFileList = (next: PendingFile[]) => {
+    filesRef.current = next
+    setPendingFiles(next)
+  }
+  const patchFile = (key: string, change: Partial<PendingFile>) => {
+    if (!mounted.current) return
+    setFileList(filesRef.current.map((file) => file.key === key ? { ...file, ...change } : file))
+  }
+
+  /** Uploads one picked file into the project; returns its `project:<path>`, or null after marking it failed. */
+  const uploadPendingFile = async (conversationID: string, pending: PendingFile): Promise<string | null> => {
+    if (!pending.file) return pending.id ?? null
+    patchFile(pending.key, { status: 'uploading', error: undefined })
     try {
-      const current = await ensureConversation()
-      for (const file of files.slice(0, 5)) {
-        if (!file.size || file.size > 5_000_000) throw new Error(t('{name} must be non-empty and at most 5 MB.', { name: file.name }))
-        await uploadProjectFile(current.id, file, file.name)
-      }
-      openCanvas({ tab: 'files', source: { kind: 'project', conversationID: current.id } })
-    } catch (err) { setError(errorMessage(err)) } finally { setUploading(false) }
+      const result = await uploadProjectFile(conversationID, pending.file, pending.name)
+      patchFile(pending.key, { status: 'ready', id: result.path, file: undefined })
+      return result.path
+    } catch (err) {
+      patchFile(pending.key, { status: 'error', error: errorMessage(err) })
+      return null
+    }
+  }
+
+  // Picked files become chips in the composer and go with the next message. Ada sees their names;
+  // the files themselves land in the project files. The chat stays where it is.
+  const upload = async (files: File[]) => {
+    if (!files.length) return
+    setError(null)
+    const room = MAX_FILES - filesRef.current.length
+    if (files.length > room) setError(t('You can attach up to {count} files to a message.', { count: MAX_FILES }))
+    const added: PendingFile[] = files.slice(0, Math.max(0, room)).map((file) => {
+      const key = `${Date.now()}-${Math.random().toString(36).slice(2)}`
+      if (!file.size || file.size > MAX_FILE_BYTES) return { key, name: file.name, bytes: file.size, status: 'error', error: t('{name} must be non-empty and at most 5 MB.', { name: file.name }) }
+      return { key, name: file.name, bytes: file.size, status: conversation ? 'uploading' : 'waiting', file }
+    })
+    if (!added.length) return
+    setFileList([...filesRef.current, ...added])
+    // In a chat that isn't saved yet, the files wait and upload with the first message.
+    if (!conversation) return
+    for (const pending of added) if (pending.status === 'uploading') await uploadPendingFile(conversation.id, pending)
+  }
+
+  const removeFile = (key: string) => setFileList(filesRef.current.filter((file) => file.key !== key))
+  const retryFile = (key: string) => {
+    const pending = filesRef.current.find((file) => file.key === key)
+    if (!pending?.file) return
+    if (conversation) void uploadPendingFile(conversation.id, pending)
+    else patchFile(key, { status: 'waiting', error: undefined })
   }
 
   const addPhotos = async (files: File[]) => {
@@ -491,15 +544,17 @@ export function CoordinatorPage() {
     void addPhotos(all.filter(isPhotoFile))
     const list = all.filter((file) => !isPhotoFile(file))
     const blocks: string[] = []
+    const uploads: File[] = []
     for (const file of list.slice(0, 5)) {
-      if (!(file.type.startsWith('text/') || file.type === 'application/json' || TEXT_ATTACHMENT.test(file.name))) { setError(t('Only text files can be added to a message.')); continue }
-      if (file.size > MAX_ATTACHMENT_BYTES) { setError(t('{name} is larger than 200 KB.', { name: file.name })); continue }
+      // Other documents (a PDF, a spreadsheet) and big text files are attached as files instead.
+      if (!(file.type.startsWith('text/') || file.type === 'application/json' || TEXT_ATTACHMENT.test(file.name)) || file.size > MAX_ATTACHMENT_BYTES) { uploads.push(file); continue }
       blocks.push(attachmentBlock(file.name, await file.text()))
     }
     if (blocks.length) {
       setDraft((current) => `${current}${current && !current.endsWith('\n') ? '\n\n' : ''}${blocks.join('\n')}`.slice(0, 20000))
       input.current?.focus()
     }
+    if (uploads.length) void upload(uploads)
     return true
   }
 
@@ -655,10 +710,12 @@ export function CoordinatorPage() {
   ]
   // One "+" for everything you can add: photos (camera on phones) and files for the project.
   const photosFull = running || photos.length + preparing >= MAX_PHOTOS
+  const filesBusy = pendingFiles.some((file) => file.status === 'uploading')
+  const sendableFiles = pendingFiles.some((file) => file.status !== 'error')
   const addMenu: PopMenuItem[] = [
     ...(touch ? [{ label: t('Take a photo'), icon: 'camera' as const, disabled: photosFull, onSelect: () => cameraInput.current?.click() }] : []),
     { label: touch ? t('Photo library') : t('Add photos'), icon: 'image', disabled: photosFull, onSelect: () => libraryInput.current?.click() },
-    { label: t('Upload files to project'), icon: 'file', disabled: uploading, onSelect: () => uploadInput.current?.click() },
+    { label: t('Attach files'), icon: 'file', disabled: running || pendingFiles.length >= MAX_FILES, onSelect: () => uploadInput.current?.click() },
     { label: t('Prompt cards'), icon: 'spark', note: promptCards.length ? String(promptCards.length) : undefined, onSelect: () => setPromptCardsOpen({}) },
   ]
 
@@ -687,16 +744,24 @@ export function CoordinatorPage() {
         {!hasProvider && !loading && !(showSetup && emptyChat) ? <div className="co-provider-notice"><Icon name="info" size={16} /><p>{t('Add a model provider and API key before chatting with Ada.')}</p>{isAdmin ? <Link to="/settings/providers">{t('Set up providers')} →</Link> : null}</div> : null}
         <ErrorBanner message={error} />
         <form className={`co-composer ${dragging ? 'dragging' : ''}`} onSubmit={submit} onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true) } }} onDragLeave={() => setDragging(false)} onDrop={drop}>
-          <input ref={uploadInput} type="file" multiple hidden aria-label={t('Choose project files')} onChange={(event) => { const files = [...(event.currentTarget.files ?? [])]; event.currentTarget.value = ''; void upload(files) }} />
+          <input ref={uploadInput} type="file" multiple hidden aria-label={t('Choose files to attach')} onChange={(event) => { const files = [...(event.currentTarget.files ?? [])]; event.currentTarget.value = ''; void upload(files) }} />
           <input ref={cameraInput} type="file" accept="image/*" capture="environment" hidden aria-label={t('Take a photo')} onChange={(event) => { const files = event.currentTarget.files; choosePhotos(files); event.currentTarget.value = '' }} />
           <input ref={libraryInput} type="file" accept="image/*" multiple hidden aria-label={t('Choose photos')} onChange={(event) => { const files = event.currentTarget.files; choosePhotos(files); event.currentTarget.value = '' }} />
-          {dragging ? <div className="co-drop-hint"><Icon name="file" size={16} />{t('Drop photos or text files to add them to your message')}</div> : null}
+          {dragging ? <div className="co-drop-hint"><Icon name="file" size={16} />{t('Drop photos or files to add them to your message')}</div> : null}
           {photos.length || preparing ? <div className="co-photo-strip" role="group" aria-label={t('Attached photos')}>
             {photos.map((photo) => <div className="co-photo-thumb" key={photo.key}><img src={photo.url} alt={photo.name} /><button type="button" aria-label={t('Remove photo')} title={t('Remove photo')} onClick={() => removePhoto(photo.key)}><Icon name="close" size={11} /></button></div>)}
             {Array.from({ length: preparing }, (_, index) => <div className="co-photo-thumb preparing" key={`preparing-${index}`} role="status" aria-label={t('Preparing photo')}><span className="co-photo-spinner" /></div>)}
           </div> : null}
+          {pendingFiles.length ? <ul className="co-file-strip" aria-label={t('Attached files')}>
+            {pendingFiles.map((file) => <li key={file.key} className={`co-file-chip ${file.status}`} title={file.error ?? file.name}>
+              <span className="co-file-badge" aria-hidden="true">{file.status === 'uploading' ? <span className="co-photo-spinner" /> : file.status === 'error' ? '!' : fileBadge(file.name)}</span>
+              <span className="co-file-text"><span className="co-file-name">{file.name}</span><span className="co-file-meta" role={file.status === 'error' ? 'alert' : undefined}>{file.status === 'uploading' ? t('Uploading…') : file.status === 'error' ? (file.file ? t('Upload failed') : file.error) : fileSize(file.bytes)}</span></span>
+              {file.status === 'error' && file.file ? <button type="button" className="co-file-retry" onClick={() => retryFile(file.key)} aria-label={t('Try uploading {name} again', { name: file.name })} title={file.error}><Icon name="retry" size={13} /></button> : null}
+              <button type="button" className="co-file-remove" onClick={() => removeFile(file.key)} aria-label={t('Remove {name}', { name: file.name })} title={t('Remove from message')}><Icon name="close" size={12} /></button>
+            </li>)}
+          </ul> : null}
           <textarea ref={input} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={composeKey} onPaste={paste} aria-label={t('Message Ada')} placeholder={t('Ask a question, or describe an outcome…')} rows={1} maxLength={20000} disabled={running} />
-          <div className="co-composer-foot"><PopMenu label={t('Add photos or files')} icon={uploading ? 'refresh' : 'plus'} align="left" up className="co-add-menu" items={addMenu} /><span className="co-composer-spacer" />{running ? <button className="co-stop-button" type="button" onClick={() => void stop()} title={t('Stop (Esc)')}><Icon name="stop" size={12} />{t('Stop')}</button> : <button className="co-send-button" type="submit" aria-label={t('Send message')} disabled={sending || preparing > 0 || (!draft.trim() && !photos.length) || !hasProvider}><Icon name="arrow" size={18} /></button>}</div>
+          <div className="co-composer-foot"><PopMenu label={t('Add photos or files')} icon="plus" align="left" up className="co-add-menu" items={addMenu} /><span className="co-composer-spacer" />{running ? <button className="co-stop-button" type="button" onClick={() => void stop()} title={t('Stop (Esc)')}><Icon name="stop" size={12} />{t('Stop')}</button> : <button className="co-send-button" type="submit" aria-label={t('Send message')} disabled={sending || preparing > 0 || filesBusy || (!draft.trim() && !photos.length && !sendableFiles) || !hasProvider}><Icon name="arrow" size={18} /></button>}</div>
         </form>
       </div>
     </main>

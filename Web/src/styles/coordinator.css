@@ -605,6 +605,24 @@
 .co-message-photos a { display: block; border: 1px solid rgba(148,190,156,.17); border-radius: 12px; overflow: hidden; background: #0c1410; }
 .co-message-photos img { display: block; width: 100%; height: 100%; max-height: 320px; aspect-ratio: 1; object-fit: cover; }
 .co-message-photos.count-1 img { aspect-ratio: auto; object-fit: contain; }
+/* Files attached to a message: chips in the composer while they upload, then on the sent message */
+.co-file-strip { display: flex; gap: 8px; margin: 0; padding: 11px 13px 0; list-style: none; overflow-x: auto; scrollbar-width: thin; }
+.co-file-chip { position: relative; flex: none; display: flex; align-items: center; gap: 9px; max-width: 240px; min-height: 50px; padding: 6px 4px 6px 7px; border: 1px solid var(--line2); border-radius: 11px; background: #0c1410; color: var(--ink); font: inherit; text-align: left; }
+.co-file-chip.uploading, .co-file-chip.waiting { border-color: rgba(74,217,158,.28); }
+.co-file-chip.uploading .co-file-meta { color: var(--em2); }
+.co-file-chip.error { border-color: rgba(229,99,91,.45); background: var(--danger-bg); }
+.co-file-chip.error .co-file-badge { border-color: rgba(229,99,91,.45); color: var(--danger); font-size: 14px; }
+.co-file-chip.error .co-file-meta { color: #f3b1ac; }
+.co-file-badge { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid rgba(74,217,158,.3); border-radius: 8px; background: rgba(74,217,158,.07); color: var(--em2); font-family: var(--mono); font-size: 9px; font-weight: 700; letter-spacing: .04em; }
+.co-file-badge .co-photo-spinner { width: 16px; height: 16px; }
+.co-file-text { display: grid; min-width: 0; gap: 1px; }
+.co-file-name { overflow: hidden; color: var(--ink); font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.co-file-meta { overflow: hidden; color: var(--dim); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.co-file-remove, .co-file-retry { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--dim); }
+.co-file-remove:hover, .co-file-retry:hover { background: rgba(148,190,156,.08); color: var(--ink); }
+.co-message-files { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 78%; margin: 0 0 6px; padding: 0; list-style: none; }
+.co-file-chip.sent { min-height: 46px; padding-right: 12px; border-color: rgba(148,190,156,.17); background: #17241c; cursor: pointer; }
+.co-file-chip.sent:hover { border-color: rgba(74,217,158,.35); }
 @media (max-width: 640px) {
   .co-message-photos { width: min(280px, 88%); }
   .co-photo-thumb { width: 58px; height: 58px; }
@@ -1311,6 +1329,12 @@
   .co-setup-text small { font-size: 13px; }
 
   /* Composer */
+  .co-file-chip { min-height: 56px; max-width: 78vw; }
+  .co-file-name { font-size: 15px; }
+  .co-file-meta { font-size: 12.5px; }
+  .co-file-remove, .co-file-retry { width: 44px; height: 44px; }
+  .co-message-files { max-width: 88%; }
+  .co-file-chip.sent { min-height: 52px; }
   .co-composer-foot { padding: 2px 6px 6px; gap: 4px; }
   .co-send-button { width: 44px; height: 44px; border-radius: 12px; }
   .co-stop-button { min-height: 44px; padding: 0 14px; font-size: 14px; }
