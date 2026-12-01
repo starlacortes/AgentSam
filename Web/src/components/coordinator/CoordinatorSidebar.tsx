@@ -103,7 +103,8 @@ export function CoordinatorSidebar({ conversations, selectedID, open, onClose, o
 </section>
       </div>
       <div className="co-sidebar-foot">
-        {/* Everything that isn't a chat lives in three places: past work, archived chats, and Settings. */}
+        {/* Everything that isn't a chat lives in four places: automations, past work, archived chats, and Settings. */}
+        <NavLink to="/automations" className={({ isActive }) => `co-side-item ${isActive ? 'active' : ''}`} onClick={onClose}><Icon name="refresh" size={15} /><span>{t('Automations')}</span></NavLink>
         <NavLink to="/missions" className={({ isActive }) => `co-side-item ${isActive ? 'active' : ''}`} onClick={onClose}><Icon name="activity" size={15} /><span>{t('History')}</span></NavLink>
         <button className="co-side-item co-archived-link" onClick={() => { onShowArchived(); onClose() }}><Icon name="archive" size={15} /><span>{t('Archived chats')}</span></button>
         <NavLink to="/settings" className={({ isActive }) => `co-profile ${isActive ? 'active' : ''}`} aria-label={t('Settings')} onClick={onClose}><span className="co-profile-avatar">{(me?.name.trim()[0] ?? 'A').toUpperCase()}</span><span><b>{me?.name}</b><small>{me?.role ? t(me.role) : ''}</small></span><Icon name="settings" size={16} /></NavLink>

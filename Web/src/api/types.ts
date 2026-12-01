@@ -316,9 +316,53 @@ export interface Conversation extends ConversationSummary {
   ownerID: string
   createdAt: string
   messages: ConversationMessage[]
-  schedule?: ConversationSchedule
-  triggers?: ConversationTrigger[]
   timeZone?: string
+  /** Set on a chat that only one automation's runs use. */
+  automationID?: string
+}
+
+/** One run of an automation, newest first in its history. */
+export interface AutomationRun {
+  id: string
+  reason: 'manual' | 'schedule' | 'trigger'
+  status: 'running' | 'complete' | 'failed' | 'skipped'
+  startedAt: string
+  finishedAt?: string
+  chatID?: string
+  responseID?: string
+  /** Ada's answer; shortened in the list, whole when one automation is fetched. */
+  output?: string
+  files: string[]
+  event?: string
+  note?: string
+}
+
+/** Work Ada does without being asked: a prompt, when it runs, and where it runs. */
+export interface Automation {
+  id: string
+  ownerID: string
+  name: string
+  prompt: string
+  language: string
+  schedule?: ConversationSchedule
+  trigger?: ConversationTrigger
+  /** own: a chat only it uses; chat: one of the person's chats. */
+  workspace: 'own' | 'chat'
+  chatID?: string
+  projectName: string
+  timeZone?: string
+  createdAt: string
+  updatedAt: string
+  offAt?: string
+  origin: 'panel' | 'chat' | 'migrated'
+  runs: AutomationRun[]
+}
+
+export interface AutomationView {
+  automation: Automation
+  chat?: { id: string; title: string; projectName: string; archived: boolean; own: boolean }
+  /** Approval cards its runs are waiting on. */
+  pending: AgentActionRequest[]
 }
 
 export interface HostFolderGrant {

@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './auth/AuthContext'
 import { Layout } from './components/Layout'
 import { Spinner } from './components/ui'
+import { AutomationsPage } from './pages/AutomationsPage'
 import { CoordinatorPage } from './pages/CoordinatorPage'
 import { MissionPage } from './pages/MissionPage'
 import { MissionsPage } from './pages/MissionsPage'
@@ -36,6 +37,7 @@ export function App() {
             <Route index element={<CoordinatorPage />} />
             <Route path="chats/:id" element={<CoordinatorPage />} />
             <Route path="coordinator" element={<Navigate to="/" replace />} />
+            <Route path="automations" element={<AutomationsPage />} />
             <Route path="missions" element={<MissionsPage />} />
             {/* Teams and templates are now Ada's skills, run behind the scenes. Old links go to chat. */}
             <Route path="missions/new" element={<Navigate to="/" replace />} />

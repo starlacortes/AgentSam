@@ -1240,6 +1240,81 @@
 .co-choice-reply-head { display: flex; align-items: center; gap: 6px; color: var(--em2); font-family: var(--mono); font-size: var(--t-label); letter-spacing: .06em; text-transform: uppercase; }
 @media (prefers-reduced-motion: reduce) { .co-choice, .co-choice-option, .co-choice-steps i { animation: none; transition: none; } }
 
+/* ---------- Automations page ---------- */
+.au-intro { margin: -8px 0 18px; max-width: 680px; color: var(--mut); font-size: var(--t-body); line-height: 1.6; }
+.au-waiting { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; color: #E8B860; border-color: rgba(240,180,80,.35); background: rgba(240,180,80,.08); }
+.au-filter { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; color: var(--mut); font-size: var(--t-small); }
+.au-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: var(--mut); }
+.au-empty > svg { color: var(--em); }
+.au-list { display: flex; flex-direction: column; gap: 16px; }
+.au-list .card + .card { margin-top: 0; }
+.au-card { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; }
+.au-card.state-approval { border-color: rgba(240,180,80,.35); }
+.au-card.state-off { opacity: .82; }
+.au-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.au-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.au-title h2 { margin: 0; font-size: var(--t-title); font-weight: 650; overflow-wrap: anywhere; }
+.au-state.on { color: var(--em2); border-color: rgba(74,217,158,.4); background: rgba(74,217,158,.08); }
+.au-state.running { color: var(--em); border-color: rgba(74,217,158,.45); background: rgba(74,217,158,.1); }
+.au-state.approval, .au-state.paused { color: #E8B860; border-color: rgba(240,180,80,.4); background: rgba(240,180,80,.08); }
+.au-state.off { color: var(--dim); }
+.au-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--em); animation: au-pulse 1.4s ease-in-out infinite; }
+@keyframes au-pulse { 50% { opacity: .3; } }
+.au-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.au-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
+.au-delete:hover { color: var(--danger); border-color: rgba(229,99,91,.45); }
+.au-prompt { margin: 0; padding: 10px 12px; border-left: 2px solid rgba(74,217,158,.35); background: var(--panel2); border-radius: 0 8px 8px 0; color: var(--ink); font-size: var(--t-body); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.au-facts { display: grid; gap: 6px; margin: 0; }
+.au-facts > div { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: baseline; }
+.au-facts dt { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); font-size: var(--t-label); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.au-facts dd { margin: 0; color: var(--mut); font-size: var(--t-small); line-height: 1.5; overflow-wrap: anywhere; }
+.au-next { color: var(--dim); }
+.au-hook { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
+.au-approvals { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid rgba(240,180,80,.3); border-radius: 12px; background: rgba(240,180,80,.05); }
+.au-approvals h3, .au-history h3 { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--ink); font-size: var(--t-small); font-weight: 650; }
+.au-approvals h3 { color: #E8B860; }
+.au-approvals .co-action-card { margin: 0; max-width: none; }
+.au-history { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 12px; }
+.au-history ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.au-none { margin: 0; color: var(--dim); font-size: var(--t-small); }
+.au-run { border: 1px solid transparent; border-radius: 10px; }
+.au-run.open { border-color: var(--line); background: var(--panel2); }
+.au-run-row { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.au-run-row:hover { background: rgba(148,190,156,.05); }
+.au-run-row > svg { flex: none; margin-top: 3px; color: var(--dim); transition: transform .15s; }
+.au-run.open .au-run-row > svg { transform: rotate(90deg); }
+.au-run-status { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--em); }
+.au-run-status.failed { background: var(--danger); }
+.au-run-status.skipped { background: var(--dim); }
+.au-run-status.running { animation: au-pulse 1.4s ease-in-out infinite; }
+.au-run-main { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.au-run-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--dim); font-size: var(--t-label); }
+.au-run-meta b { color: var(--mut); font-weight: 600; font-size: var(--t-small); }
+.au-run-chip { padding: 1px 6px; border: 1px solid var(--line2); border-radius: 5px; }
+.au-run-chip.failed { color: var(--danger); border-color: rgba(229,99,91,.4); }
+.au-run-chip.complete { color: var(--em2); border-color: rgba(74,217,158,.3); }
+.au-run-preview { color: var(--mut); font-size: var(--t-small); line-height: 1.45; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.au-run-body { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px 28px; }
+.au-run-event { margin: 0; color: var(--dim); font-size: var(--t-label); line-height: 1.5; overflow-wrap: anywhere; }
+.au-run-event b { color: var(--mut); }
+.au-run-output { font-size: var(--t-body); max-width: none; }
+.au-run-files { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--mut); font-size: var(--t-small); overflow-wrap: anywhere; }
+.au-open { align-self: flex-start; font-size: var(--t-small); }
+.au-more { align-self: flex-start; padding: 4px 0; border: 0; background: none; color: var(--em2); font-size: var(--t-small); cursor: pointer; }
+.au-form select.co-schedule-input { appearance: auto; }
+@media (max-width: 760px) {
+  .au-card { padding: 16px 14px; }
+  .au-head { flex-direction: column; }
+  .au-actions { width: 100%; }
+  .au-actions .btn { min-height: 44px; }
+  .au-actions .btn:first-child { flex: 1; justify-content: center; }
+  .au-label { display: none; }
+  .au-facts > div { grid-template-columns: 1fr; gap: 2px; }
+  .au-run-row { min-height: 44px; }
+  .au-run-body { padding-left: 12px; }
+  .au-more, .au-open { min-height: 44px; display: inline-flex; align-items: center; }
+}
+
 /* ---------- Phone comfort ----------
    Everything you tap is at least 44 points in both directions (Apple's guideline), and the text you
    read is 15 to 16px. Kept in one block at the end so it wins over the denser rules above. */
