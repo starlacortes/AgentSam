@@ -387,7 +387,7 @@ public enum SkillTeams {
         "\n\nSKILL: \(skill.name)\nFollow this procedure, adapting it to the objective:\n\(skill.procedureText)"
     }
 
-    /// The skill catalog as Ada sees it in her routing prompt: one "use when" line per skill. The
+    /// The skill catalog as Ada sees it in her `start_task` tool: one "use when" line per skill. The
     /// procedure is not included; it goes to the coordinating agent when the skill runs. Kept out of
     /// the per-message conversation context so the prompt prefix stays stable.
     public static func catalog(_ skills: [Skill]) -> String {
