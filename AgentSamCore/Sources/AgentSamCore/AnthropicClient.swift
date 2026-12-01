@@ -13,6 +13,7 @@ public struct AnthropicClient: Sendable {
         var system: [SystemBlock]?
         var messages: [WireMessage]
         var tools: [WireTool]?
+        var tool_choice: ToolChoice?
         var max_tokens: Int
         var temperature: Double?
         var stream: Bool?
@@ -21,6 +22,11 @@ public struct AnthropicClient: Sendable {
     struct WireMessage: Encodable {
         var role: String
         var content: [ContentBlock]
+    }
+
+    /// `none` keeps the tool list in the request (and so in the cached prefix) while forbidding calls.
+    struct ToolChoice: Encodable, Equatable {
+        var type: String
     }
 
     /// Marks the end of a prompt prefix that Anthropic may cache and reuse on the next call.
@@ -134,6 +140,7 @@ public struct AnthropicClient: Sendable {
         tools: [APIToolDef]? = nil,
         temperature: Double? = nil,
         maxTokens: Int? = nil,
+        allowToolCalls: Bool = true,
         onDelta: TextDeltaHandler? = nil
     ) async throws -> LLMReply {
         let wireMessages = Self.withCacheBreakpoint(Self.translate(messages: messages))
@@ -142,6 +149,7 @@ public struct AnthropicClient: Sendable {
             system: Self.systemBlocks(system),
             messages: wireMessages,
             tools: tools?.map { WireTool(name: $0.function.name, description: $0.function.description, input_schema: $0.function.parameters) },
+            tool_choice: allowToolCalls || (tools ?? []).isEmpty ? nil : ToolChoice(type: "none"),
             max_tokens: maxTokens ?? 16384,
             temperature: temperature ?? 0.3,
             stream: onDelta == nil ? nil : true
