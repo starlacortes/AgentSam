@@ -36,6 +36,44 @@ public actor ConversationStore {
 
     private func url(_ id: UUID) -> URL { directory.appendingPathComponent("\(id.uuidString).json") }
 
+    // MARK: Index
+
+    /// What the chat list and lookups across chats need, kept in memory so they don't read and
+    /// decode every chat file. Built from disk on first use, then updated on every save.
+    private struct IndexEntry {
+        var ownerID: String
+        var automationID: UUID?
+        var archivedAt: Date?
+        var summary: ConversationSummary
+        var missionIDs: Set<UUID>
+        var hasLegacyAutomation: Bool
+        var running: Bool
+
+        init(_ conversation: Conversation) {
+            ownerID = conversation.ownerID
+            automationID = conversation.automationID
+            archivedAt = conversation.archivedAt
+            summary = conversation.summary
+            missionIDs = Set(conversation.messages.flatMap(\.missionIDs))
+            hasLegacyAutomation = conversation.schedule != nil || !conversation.triggers.isEmpty
+            running = conversation.messages.contains { $0.status == .running }
+        }
+    }
+
+    private var loadedIndex: [UUID: IndexEntry]?
+
+    private func index() throws -> [UUID: IndexEntry] {
+        if let loadedIndex { return loadedIndex }
+        var built: [UUID: IndexEntry] = [:]
+        for conversation in try all() { built[conversation.id] = IndexEntry(live[conversation.id] ?? conversation) }
+        loadedIndex = built
+        return built
+    }
+
+    private func indexed(_ conversation: Conversation) {
+        loadedIndex?[conversation.id] = IndexEntry(conversation)
+    }
+
     // MARK: Live replies
 
     /// Chats with a reply still running. Their newest state lives here, so streamed text does not
@@ -76,6 +114,7 @@ public actor ConversationStore {
     /// Keeps the in-memory copy current and, unless `persist` is false, writes the chat file.
     /// A chat with no running reply is always written and leaves memory.
     private func save(_ conversation: Conversation, persist: Bool = true) throws {
+        indexed(conversation)
         if conversation.messages.contains(where: { $0.status == .running }) {
             live[conversation.id] = conversation
             if !persist { return }
@@ -89,6 +128,7 @@ public actor ConversationStore {
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try Self.encoder.encode(conversation).write(to: url(conversation.id), options: .atomic)
+            indexed(conversation)
         } catch {
             throw ConversationError.persistence("The conversation could not be saved. Check the server data directory.")
         }
@@ -112,6 +152,12 @@ public actor ConversationStore {
         return conversation
     }
 
+    /// One chat from disk, whoever owns it.
+    private func load(_ id: UUID) -> Conversation? {
+        guard let data = try? Data(contentsOf: url(id)) else { return nil }
+        return try? Self.decoder.decode(Conversation.self, from: data)
+    }
+
     private func all() throws -> [Conversation] {
         let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
         return files.compactMap { file -> Conversation? in
@@ -122,19 +168,17 @@ public actor ConversationStore {
 
     /// The owner of the chat that holds this mission, for missions saved before they recorded an owner.
     public func ownerOfMission(_ missionID: UUID) -> String? {
-        ((try? all()) ?? []).first { conversation in
-            conversation.messages.contains { $0.missionIDs.contains(missionID) }
-        }?.ownerID
+        ((try? index()) ?? [:]).values.first { $0.missionIDs.contains(missionID) }?.ownerID
     }
 
     /// The owner's chats, newest first. Archived chats are listed only when `archived` is true,
     /// and then sorted by when they were archived. An automation's own chat is never listed; the
     /// Automations page links to it.
     public func list(ownerID: String, archived: Bool = false) throws -> [ConversationSummary] {
-        let mine = try all().filter { $0.ownerID == ownerID && $0.automationID == nil && ($0.archivedAt != nil) == archived }
+        let mine = try index().values.filter { $0.ownerID == ownerID && $0.automationID == nil && ($0.archivedAt != nil) == archived }
         let sorted = archived
-            ? mine.sorted { ($0.archivedAt ?? .distantPast) > ($1.archivedAt ?? .distantPast) }
-            : mine.sorted { $0.updatedAt > $1.updatedAt }
+            ? mine.sorted { ($0.archivedAt ?? .distantPast, $0.summary.id.uuidString) > ($1.archivedAt ?? .distantPast, $1.summary.id.uuidString) }
+            : mine.sorted { ($0.summary.updatedAt, $0.summary.id.uuidString) > ($1.summary.updatedAt, $1.summary.id.uuidString) }
         return sorted.prefix(200).map(\.summary)
     }
 
@@ -192,6 +236,7 @@ public actor ConversationStore {
         guard !conversation.messages.contains(where: { $0.status == .running }) else { throw ConversationError.alreadyRunning }
         try FileManager.default.removeItem(at: url(id))
         live[id] = nil
+        loadedIndex?[id] = nil
         if let gone = watchers.removeValue(forKey: id) { for continuation in gone.values { continuation.finish() } }
     }
 
@@ -210,7 +255,7 @@ public actor ConversationStore {
     /// Chats that still hold a schedule or triggers from before automations moved to their own
     /// store. `AutomationStore.migrate` moves them and then clears them here.
     public func legacyAutomations() throws -> [Conversation] {
-        try all().filter { $0.schedule != nil || !$0.triggers.isEmpty }
+        try index().filter { $0.value.hasLegacyAutomation }.keys.compactMap { load($0) }
     }
 
     public func clearLegacyAutomations(id: UUID, ownerID: String) throws {
@@ -281,14 +326,15 @@ public actor ConversationStore {
     public func purgeExpiredArchives(ownerID: String? = nil, now: Date = Date()) throws -> [UUID] {
         let settings = allArchiveSettings()
         var purged: [UUID] = []
-        for conversation in try all() {
-            guard let archivedAt = conversation.archivedAt,
-                  ownerID == nil || conversation.ownerID == ownerID,
-                  let cutoff = settings[conversation.ownerID]?.cutoff(now: now), archivedAt < cutoff,
-                  !conversation.messages.contains(where: { $0.status == .running }) else { continue }
-            try? FileManager.default.removeItem(at: url(conversation.id))
-            try? FileManager.default.removeItem(at: directory.appendingPathComponent(conversation.id.uuidString, isDirectory: true))
-            purged.append(conversation.id)
+        for (id, entry) in try index() {
+            guard let archivedAt = entry.archivedAt,
+                  ownerID == nil || entry.ownerID == ownerID,
+                  let cutoff = settings[entry.ownerID]?.cutoff(now: now), archivedAt < cutoff,
+                  !entry.running, live[id] == nil else { continue }
+            try? FileManager.default.removeItem(at: url(id))
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent(id.uuidString, isDirectory: true))
+            loadedIndex?[id] = nil
+            purged.append(id)
         }
         return purged
     }
