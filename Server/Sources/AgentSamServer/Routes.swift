@@ -105,6 +105,7 @@ func routes(_ app: Application, ctx: ServerContext) {
     authRoutes(app, ctx: ctx, authed: api)
     provisioningRoutes(app, ctx: ctx, admin: adminAPI)
     conversationRoutes(api, ctx: ctx)
+    automationRoutes(api, ctx: ctx)
     accessRoutes(api, ctx: ctx)
     pushRoutes(api, ctx: ctx)
     promptCardRoutes(api, ctx: ctx)

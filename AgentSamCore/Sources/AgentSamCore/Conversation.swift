@@ -328,6 +328,7 @@ public struct Conversation: Codable, Identifiable, Hashable, Sendable {
     public var createdAt: Date
     public var updatedAt: Date
     public var messages: [ConversationMessage]
+    /// Old per-chat schedule, kept only so `AutomationStore.migrate` can move it. Nil after that.
     public var schedule: ConversationSchedule?
     /// When the user archived the chat. Archived chats leave the sidebar, stop their schedule,
     /// and are deleted once they are older than the owner's archive retention.
@@ -335,8 +336,10 @@ public struct Conversation: Codable, Identifiable, Hashable, Sendable {
     /// The person's IANA time zone (for example "America/Los_Angeles"), from the last message their
     /// browser sent. Scheduled runs reuse it. Nil until a client reports one.
     public var timeZone: String?
-    /// Events that wake the chat: new matching email, or a call to its webhook.
+    /// Old per-chat triggers, kept only so `AutomationStore.migrate` can move them. Empty after that.
     public var triggers: [ConversationTrigger]
+    /// Set on a chat that only one automation's runs use. Such chats stay out of the chat list.
+    public var automationID: UUID?
 
     public init(id: UUID = UUID(), ownerID: String, title: String = "New conversation", projectName: String = "Personal", createdAt: Date = Date(), updatedAt: Date = Date(), messages: [ConversationMessage] = [], schedule: ConversationSchedule? = nil, archivedAt: Date? = nil, timeZone: String? = nil, triggers: [ConversationTrigger] = []) {
         self.id = id
@@ -360,7 +363,7 @@ public struct Conversation: Codable, Identifiable, Hashable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, ownerID, title, projectName, createdAt, updatedAt, messages, schedule, archivedAt, timeZone, triggers
+        case id, ownerID, title, projectName, createdAt, updatedAt, messages, schedule, archivedAt, timeZone, triggers, automationID
     }
 
     /// Older conversations on disk predate `schedule` and `archivedAt`.
@@ -377,6 +380,7 @@ public struct Conversation: Codable, Identifiable, Hashable, Sendable {
         archivedAt = try c.decodeIfPresent(Date.self, forKey: .archivedAt)
         timeZone = try c.decodeIfPresent(String.self, forKey: .timeZone)
         triggers = try c.decodeIfPresent([ConversationTrigger].self, forKey: .triggers) ?? []
+        automationID = try c.decodeIfPresent(UUID.self, forKey: .automationID)
     }
 }
 

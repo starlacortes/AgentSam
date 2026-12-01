@@ -201,7 +201,7 @@ public struct ConversationPromptContext: Sendable {
         let scheduleText: String
         if let schedule {
             let next = Self.describe(schedule.nextRunAt, in: timeZone)
-            let paused = schedule.pauseReason.map { " [PAUSED: \($0) The user can resume it from the Automation panel.]" } ?? ""
+            let paused = schedule.pauseReason.map { " [PAUSED: \($0) The user can resume it on the Automations page.]" } ?? ""
             scheduleText = scheduled && event == nil
                 ? "Recurring \(schedule.intervalLabel); next run \(next); the current user message is this run's scheduled prompt\(paused)"
                 : "Recurring \(schedule.intervalLabel); next run \(next); prompt: \(schedule.prompt)\(paused)"

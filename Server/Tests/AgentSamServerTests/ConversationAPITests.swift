@@ -205,72 +205,52 @@ final class ConversationAPITests: XCTestCase {
         })
     }
 
-    func testScheduleRoutesValidatePersistAndClear() async throws {
-        let conversation = try await createConversation()
-        let id = conversation.id.uuidString
-        try await app.test(.PUT, "api/conversations/\(id)/schedule", beforeRequest: { req in
+    private func postAutomation(_ body: AutomationBody, expect status: HTTPResponseStatus = .created) async throws -> AutomationView? {
+        var view: AutomationView?
+        try await app.test(.POST, "api/automations", beforeRequest: { req in
             self.authorize(&req)
-            try req.content.encode(ScheduleSetBody(prompt: "Refresh the list", intervalMinutes: 45, language: nil), as: .json)
-        }, afterResponse: { res async in
-            XCTAssertEqual(res.status, .badRequest)
-        })
-        try await app.test(.PUT, "api/conversations/\(id)/schedule", beforeRequest: { req in
-            self.authorize(&req)
-            try req.content.encode(ScheduleSetBody(prompt: "Refresh the list", intervalMinutes: 60, language: nil), as: .json)
+            try req.content.encode(body, as: .json)
         }, afterResponse: { res async throws in
-            XCTAssertEqual(res.status, .ok, res.body.string)
-            let scheduled = try res.content.decode(Conversation.self)
-            XCTAssertEqual(scheduled.schedule?.prompt, "Refresh the list")
-            XCTAssertEqual(scheduled.schedule?.intervalMinutes, 60)
-            XCTAssertEqual(scheduled.schedule?.language, "en")
+            XCTAssertEqual(res.status, status, res.body.string)
+            if res.status == .created { view = try res.content.decode(AutomationView.self) }
         })
-        // Cookie writes need the CSRF header; bearer-token writes do not (above).
-        try await app.test(.DELETE, "api/conversations/\(id)/schedule", afterResponse: { res async in
-            XCTAssertEqual(res.status, .unauthorized)
-        })
-        try await app.test(.DELETE, "api/conversations/\(id)/schedule", beforeRequest: authorize, afterResponse: { res async throws in
-            XCTAssertEqual(res.status, .ok, res.body.string)
-            XCTAssertNil(try res.content.decode(Conversation.self).schedule)
-        })
+        return view
     }
 
-    func testSetTimeSchedulesAndTriggerRoutes() async throws {
+    func testAutomationRoutesValidateCreateRunSwitchAndDelete() async throws {
         let conversation = try await createConversation()
-        let id = conversation.id.uuidString
-        try await app.test(.PUT, "api/conversations/\(id)/schedule", beforeRequest: { req in
-            self.authorize(&req)
-            try req.content.encode(ScheduleSetBody(prompt: "Morning digest", at: "08:00", days: "weekdays", timeZone: "Europe/Madrid"), as: .json)
-        }, afterResponse: { res async throws in
-            XCTAssertEqual(res.status, .ok, res.body.string)
-            let saved = try res.content.decode(Conversation.self)
-            XCTAssertEqual(saved.schedule?.at?.label, "weekdays at 08:00")
-            XCTAssertEqual(saved.timeZone, "Europe/Madrid")
+        try await app.test(.GET, "api/automations", afterResponse: { res async in
+            XCTAssertEqual(res.status, .unauthorized)
         })
-        try await app.test(.PUT, "api/conversations/\(id)/schedule", beforeRequest: { req in
-            self.authorize(&req)
-            try req.content.encode(ScheduleSetBody(prompt: "Morning digest", at: "8am"), as: .json)
-        }, afterResponse: { res async in
-            XCTAssertEqual(res.status, .badRequest)
+        _ = try await postAutomation(AutomationBody(prompt: "Refresh", when: "interval", intervalMinutes: 45), expect: .badRequest)
+        _ = try await postAutomation(AutomationBody(prompt: "  "), expect: .badRequest)
+        _ = try await postAutomation(AutomationBody(prompt: "Digest", when: "time", at: "8am"), expect: .badRequest)
+        _ = try await postAutomation(AutomationBody(prompt: "File it", when: "gmail", query: "from:billing@example.com"), expect: .badRequest)
+        _ = try await postAutomation(AutomationBody(prompt: "Check", workspace: "chat", chatID: UUID()), expect: .badRequest)
+
+        let digestView = try await postAutomation(AutomationBody(name: "Morning digest", prompt: "Send the morning digest", when: "time", at: "08:00", days: "weekdays", workspace: "own", projectName: "Launch", timeZone: "Europe/Madrid"))
+        let digest = try XCTUnwrap(digestView)
+        XCTAssertEqual(digest.automation.schedule?.at?.label, "weekdays at 08:00")
+        XCTAssertEqual(digest.automation.workspace, .own)
+        XCTAssertEqual(digest.automation.projectName, "Launch")
+        XCTAssertEqual(digest.automation.timeZone, "Europe/Madrid")
+        XCTAssertEqual(digest.automation.origin, .panel)
+        XCTAssertNil(digest.chat, "its own chat is made on the first run")
+
+        let hookView = try await postAutomation(AutomationBody(name: "Deploy news", prompt: "Tell me how the deploy went", when: "webhook", workspace: "chat", chatID: conversation.id))
+        let hook = try XCTUnwrap(hookView)
+        let token = try XCTUnwrap(hook.automation.trigger?.token)
+        XCTAssertEqual(hook.chat?.id, conversation.id)
+        XCTAssertEqual(hook.chat?.own, false)
+
+        try await app.test(.GET, "api/automations", beforeRequest: authorize, afterResponse: { res async throws in
+            XCTAssertEqual(try res.content.decode([AutomationView].self).count, 2)
         })
-        // Gmail triggers need Gmail connected.
-        try await app.test(.POST, "api/conversations/\(id)/triggers", beforeRequest: { req in
-            self.authorize(&req)
-            try req.content.encode(TriggerAddBody(kind: "gmail", prompt: "File it", query: "from:billing@example.com"), as: .json)
-        }, afterResponse: { res async in
-            XCTAssertEqual(res.status, .badRequest)
+        try await app.test(.GET, "api/automations?chat=\(conversation.id.uuidString)", beforeRequest: authorize, afterResponse: { res async throws in
+            XCTAssertEqual(try res.content.decode([AutomationView].self).map(\.automation.id), [hook.automation.id])
         })
-        var token = ""
-        var triggerID = ""
-        try await app.test(.POST, "api/conversations/\(id)/triggers", beforeRequest: { req in
-            self.authorize(&req)
-            try req.content.encode(TriggerAddBody(kind: "webhook", prompt: "Tell me how the deploy went"), as: .json)
-        }, afterResponse: { res async throws in
-            XCTAssertEqual(res.status, .ok, res.body.string)
-            let trigger = try XCTUnwrap(try res.content.decode(Conversation.self).triggers.first)
-            token = try XCTUnwrap(trigger.token)
-            triggerID = trigger.id.uuidString
-        })
-        // The webhook needs no login, only the secret address.
+
+        // The webhook needs no login, only the secret address. Its run lands in the chat and the history.
         try await app.test(.POST, "api/hooks/\(String(repeating: "a", count: 64))", afterResponse: { res async in
             XCTAssertEqual(res.status, .notFound)
         })
@@ -280,17 +260,75 @@ final class ConversationAPITests: XCTestCase {
         }, afterResponse: { res async in
             XCTAssertEqual(res.status, .accepted, res.body.string)
         })
-        try await app.test(.GET, "api/conversations/\(id)", beforeRequest: authorize, afterResponse: { res async throws in
+        try await app.test(.GET, "api/conversations/\(conversation.id.uuidString)", beforeRequest: authorize, afterResponse: { res async throws in
             let stored = try res.content.decode(Conversation.self)
             let run = try XCTUnwrap(stored.messages.first { $0.role == .user })
             XCTAssertEqual(run.text, "Tell me how the deploy went")
+            XCTAssertTrue(run.scheduled)
             XCTAssertTrue(run.trigger?.data.contains(#"{"status":"ok"}"#) ?? false)
         })
-        try await app.test(.DELETE, "api/conversations/\(id)/triggers/\(triggerID)", beforeRequest: authorize, afterResponse: { res async throws in
+        try await app.test(.GET, "api/automations/\(hook.automation.id.uuidString)", beforeRequest: authorize, afterResponse: { res async throws in
+            let view = try res.content.decode(AutomationView.self)
+            XCTAssertEqual(view.automation.runs.first?.reason, .trigger)
+            XCTAssertEqual(view.automation.runs.first?.chatID, conversation.id)
+        })
+
+        // Turned off, the webhook is refused; turned on, it works again.
+        try await app.test(.POST, "api/automations/\(hook.automation.id.uuidString)/switch", beforeRequest: { req in
+            self.authorize(&req)
+            try req.content.encode(AutomationSwitchBody(on: false), as: .json)
+        }, afterResponse: { res async throws in
             XCTAssertEqual(res.status, .ok, res.body.string)
-            XCTAssertTrue(try res.content.decode(Conversation.self).triggers.isEmpty)
+            XCTAssertTrue(try res.content.decode(AutomationView.self).automation.isOff)
         })
         try await app.test(.POST, "api/hooks/\(token)", afterResponse: { res async in
+            XCTAssertEqual(res.status, .locked)
+        })
+
+        // Changing it keeps the webhook address; a different "when" replaces it.
+        try await app.test(.PATCH, "api/automations/\(hook.automation.id.uuidString)", beforeRequest: { req in
+            self.authorize(&req)
+            try req.content.encode(AutomationBody(name: "Deploys", prompt: "Summarize the deploy"), as: .json)
+        }, afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .ok, res.body.string)
+            let view = try res.content.decode(AutomationView.self)
+            XCTAssertEqual(view.automation.name, "Deploys")
+            XCTAssertEqual(view.automation.trigger?.token, token)
+            XCTAssertEqual(view.automation.trigger?.prompt, "Summarize the deploy")
+            XCTAssertEqual(view.automation.runs.count, 1, "changing settings keeps the history")
+        })
+        try await app.test(.PATCH, "api/automations/\(digest.automation.id.uuidString)", beforeRequest: { req in
+            self.authorize(&req)
+            try req.content.encode(AutomationBody(when: "manual"), as: .json)
+        }, afterResponse: { res async throws in
+            let view = try res.content.decode(AutomationView.self)
+            XCTAssertNil(view.automation.schedule)
+            XCTAssertEqual(view.automation.whenLabel, "only when you run it")
+        })
+
+        // Run now makes its own chat, which stays out of the chat list.
+        try await app.test(.POST, "api/automations/\(digest.automation.id.uuidString)/run", beforeRequest: authorize, afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .accepted, res.body.string)
+            let view = try res.content.decode(AutomationView.self)
+            XCTAssertEqual(view.automation.runs.first?.reason, .manual)
+            XCTAssertEqual(view.chat?.own, true)
+            XCTAssertEqual(view.chat?.projectName, "Launch")
+        })
+        try await app.test(.GET, "api/conversations", beforeRequest: authorize, afterResponse: { res async throws in
+            XCTAssertEqual(try res.content.decode([ConversationSummary].self).map(\.id), [conversation.id])
+        })
+
+        // Cookie writes need the CSRF header; bearer-token writes do not.
+        try await app.test(.DELETE, "api/automations/\(hook.automation.id.uuidString)", afterResponse: { res async in
+            XCTAssertEqual(res.status, .unauthorized)
+        })
+        try await app.test(.DELETE, "api/automations/\(hook.automation.id.uuidString)", beforeRequest: authorize, afterResponse: { res async in
+            XCTAssertEqual(res.status, .noContent)
+        })
+        try await app.test(.POST, "api/hooks/\(token)", afterResponse: { res async in
+            XCTAssertEqual(res.status, .notFound)
+        })
+        try await app.test(.GET, "api/automations/\(hook.automation.id.uuidString)", beforeRequest: authorize, afterResponse: { res async in
             XCTAssertEqual(res.status, .notFound)
         })
     }

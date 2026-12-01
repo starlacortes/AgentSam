@@ -3,6 +3,7 @@
 // to the key when a translation is missing. {name} placeholders interpolate values.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { coordinatorSpanish } from './lib/coordinator-i18n'
+import { automationsSpanish } from './lib/automations-i18n'
 
 export type Lang = 'en' | 'es'
 
@@ -32,6 +33,7 @@ export function currentLanguage(): Lang {
 
 export const es: Record<string, string> = {
   ...coordinatorSpanish,
+  ...automationsSpanish,
 
   // Language switcher
   Language: 'Idioma',

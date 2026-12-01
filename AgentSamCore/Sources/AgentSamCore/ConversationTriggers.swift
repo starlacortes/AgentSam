@@ -243,7 +243,7 @@ public enum TriggerTools {
         [
             APIToolDef(
                 name: "chat_trigger_add",
-                description: "Make this chat run a prompt automatically when something happens, instead of on a timer: when a new email matches a Gmail search (checked every 5 minutes), or when another service calls this chat's private webhook address. Each run gets what happened as event data. Runs are limited to \(ConversationTrigger.maxFiresPerHour) an hour, and a trigger pauses itself after \(ConversationTrigger.pauseAfterFailures) failed runs in a row. Only add one when the user asks for it or accepts your offer.",
+                description: "Make this chat run a prompt automatically when something happens, instead of on a timer: when a new email matches a Gmail search (checked every 5 minutes), or when another service calls this chat's private webhook address. Each run gets what happened as event data. Runs are limited to \(ConversationTrigger.maxFiresPerHour) an hour, and a trigger pauses itself after \(ConversationTrigger.pauseAfterFailures) failed runs in a row. It is saved as an automation the user sees on the Automations page, with each run's answer. Only add one when the user asks for it or accepts your offer.",
                 parameters: .object([
                     ("type", .string("object")),
                     ("properties", .object([
@@ -254,6 +254,7 @@ public enum TriggerTools {
                         ])),
                         ("prompt", .object([("type", .string("string")), ("description", .string("The instruction to run each time, written as the user would phrase it, e.g. \"Summarize the new invoice email and add it to invoices.csv\""))])),
                         ("query", .object([("type", .string("string")), ("description", .string("For gmail: a Gmail search, e.g. \"from:billing@example.com has:attachment\""))])),
+                        ("name", .object([("type", .string("string")), ("description", .string("Optional short name shown on the Automations page, e.g. \"File invoices\""))])),
                     ])),
                     ("required", .array([.string("kind"), .string("prompt")])),
                 ])
@@ -308,7 +309,7 @@ public enum TriggerTools {
                     case .gmail:
                         return ToolOutcome(resultText: "Trigger \(id) added: runs \"\(saved.prompt)\" \(saved.label). The first check only notes the emails already there; after that, each new match starts a run.")
                     case .webhook:
-                        return ToolOutcome(resultText: "Trigger \(id) added: runs \"\(saved.prompt)\" \(saved.label). Its private address is this site's \(saved.webhookPath ?? "") (the full link is in this chat's Automation panel). Any POST to it starts a run, with the request body as event data. Tell the user to keep the address secret.")
+                        return ToolOutcome(resultText: "Trigger \(id) added: runs \"\(saved.prompt)\" \(saved.label). Its private address is this site's \(saved.webhookPath ?? "") (the full link is on the Automations page). Any POST to it starts a run, with the request body as event data. Tell the user to keep the address secret.")
                     }
                 }
             }

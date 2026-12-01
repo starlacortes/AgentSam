@@ -16,6 +16,8 @@ public actor ConversationEngine {
     private let access: ConversationAccess?
     private let skills: SkillStore
     private let helpers: HelperStore
+    /// Every person's automations. Ada's chat tools for schedules and triggers write here.
+    public nonisolated let automations: AutomationStore
     /// Whether a routing call decides DIRECT, SOLO, USE_SKILL or CLARIFY before Ada answers. Off: Ada
     /// answers in one loop and hands work on with `delegate` and `start_task` when it needs more.
     private let routing: Bool
@@ -30,7 +32,7 @@ public actor ConversationEngine {
     /// Running helper tasks: mission ID to the reply they run in, so a task can be stopped from its page.
     private var taskReplies: [UUID: (conversationID: UUID, ownerID: String)] = [:]
 
-    public init(store: MissionStore, conversations: ConversationStore, memory: WorkspaceMemoryStore, workspace: ChatWorkspaceStore? = nil, keyRing: KeyRing, client: LLMClient = LLMClient(), connectors: ConnectorHub? = nil, promptStore: PromptStore? = nil, access: ConversationAccess? = nil, knowledge: WorkspaceKnowledgeStore? = nil, photos: ConversationPhotoStore? = nil, skills: SkillStore? = nil, helpers: HelperStore? = nil, routing: Bool = true) {
+    public init(store: MissionStore, conversations: ConversationStore, memory: WorkspaceMemoryStore, workspace: ChatWorkspaceStore? = nil, keyRing: KeyRing, client: LLMClient = LLMClient(), connectors: ConnectorHub? = nil, promptStore: PromptStore? = nil, access: ConversationAccess? = nil, knowledge: WorkspaceKnowledgeStore? = nil, photos: ConversationPhotoStore? = nil, skills: SkillStore? = nil, helpers: HelperStore? = nil, automations: AutomationStore? = nil, routing: Bool = true) {
         self.store = store
         self.conversations = conversations
         self.memory = memory
@@ -44,11 +46,12 @@ public actor ConversationEngine {
         self.access = access
         self.skills = skills ?? SkillStore(root: store.root)
         self.helpers = helpers ?? HelperStore(root: store.root)
+        self.automations = automations ?? AutomationStore(root: store.root)
         self.routing = routing
         self.completionOverride = nil
     }
 
-    init(store: MissionStore, conversations: ConversationStore, memory: WorkspaceMemoryStore, workspace: ChatWorkspaceStore? = nil, keyRing: KeyRing, connectors: ConnectorHub? = nil, promptStore: PromptStore? = nil, access: ConversationAccess? = nil, knowledge: WorkspaceKnowledgeStore? = nil, photos: ConversationPhotoStore? = nil, skills: SkillStore? = nil, helpers: HelperStore? = nil, routing: Bool = true, completion: @escaping Completion) {
+    init(store: MissionStore, conversations: ConversationStore, memory: WorkspaceMemoryStore, workspace: ChatWorkspaceStore? = nil, keyRing: KeyRing, connectors: ConnectorHub? = nil, promptStore: PromptStore? = nil, access: ConversationAccess? = nil, knowledge: WorkspaceKnowledgeStore? = nil, photos: ConversationPhotoStore? = nil, skills: SkillStore? = nil, helpers: HelperStore? = nil, automations: AutomationStore? = nil, routing: Bool = true, completion: @escaping Completion) {
         self.store = store
         self.conversations = conversations
         self.memory = memory
@@ -62,6 +65,7 @@ public actor ConversationEngine {
         self.access = access
         self.skills = skills ?? SkillStore(root: store.root)
         self.helpers = helpers ?? HelperStore(root: store.root)
+        self.automations = automations ?? AutomationStore(root: store.root)
         self.routing = routing
         self.completionOverride = completion
     }
@@ -790,10 +794,12 @@ public actor ConversationEngine {
                 }
             } else if call.function.name == "chat_schedule_run" || call.function.name == "chat_schedule_cancel" {
                 let owner = ref?.ownerID
+                let automations = self.automations
+                let name = AgentTools.arguments(of: call)["name"]?.stringValue
+                let projectName = context.projectName, zoneID = context.timeZoneID
                 outcome = await ChatWorkspaceTools.run(call: call, workspace: workspace, conversationID: conversationID, timeZone: context.timeZone) { next in
                     guard let owner else { return nil }
-                    let saved = try? await self.conversations.setSchedule(id: conversationID, ownerID: owner, schedule: next)
-                    return saved?.schedule
+                    return try? await automations.setChatSchedule(ownerID: owner, chatID: conversationID, schedule: next, name: name, projectName: projectName, timeZone: zoneID)
                 }
             } else {
                 outcome = await ChatWorkspaceTools.run(call: call, workspace: workspace, conversationID: conversationID)
@@ -846,14 +852,16 @@ public actor ConversationEngine {
             }
         case .trigger:
             let owner = ref?.ownerID
-            let conversations = self.conversations
+            let automations = self.automations
+            let name = AgentTools.arguments(of: call)["name"]?.stringValue
+            let projectName = context.projectName, zoneID = context.timeZoneID
             let sink = owner.map { owner in
                 TriggerTools.Sink(
                     add: { trigger in
-                        (try? await conversations.addTrigger(id: conversationID, ownerID: owner, trigger: trigger)) ?? .failure(.invalid("The trigger could not be saved."))
+                        await automations.addChatTrigger(ownerID: owner, chatID: conversationID, trigger: trigger, name: name, projectName: projectName, timeZone: zoneID)
                     },
                     remove: { id in
-                        (try? await conversations.removeTrigger(id: conversationID, ownerID: owner, triggerID: id)) ?? .failure(.notFound)
+                        await automations.removeChatTrigger(ownerID: owner, chatID: conversationID, triggerID: id)
                     },
                     gmailConnected: offered.contains("gmail_search")
                 )
@@ -1480,6 +1488,8 @@ public actor ConversationEngine {
         let projectManifest = access == nil ? "" : await workspace.projectManifest(scope)
         let hostGrants = await access?.hosts.summary(ownerID: conversation.ownerID) ?? ""
         let approvals = await access?.actions.list(ownerID: conversation.ownerID, conversationID: conversation.id) ?? []
+        // The automations whose runs go to this chat: Ada's schedule for it, and its triggers.
+        let linked = await automations.inChat(ownerID: conversation.ownerID, chatID: conversation.id)
         return ConversationPromptContext(
             projectName: conversation.projectName,
             history: prior,
@@ -1487,7 +1497,7 @@ public actor ConversationEngine {
             workspaceManifest: manifest,
             missionReferences: references.joined(separator: "\n\n"),
             missionIDs: ids,
-            schedule: conversation.schedule,
+            schedule: (linked.first { $0.schedule != nil && $0.origin != .panel } ?? linked.first { $0.schedule != nil })?.schedule,
             scheduled: scheduled,
             projectManifest: projectManifest,
             hostGrants: hostGrants,
@@ -1497,7 +1507,7 @@ public actor ConversationEngine {
             timeZoneID: conversation.timeZone,
             personName: personName,
             approvals: approvals,
-            triggers: conversation.triggers,
+            triggers: linked.compactMap(\.trigger),
             event: event
         )
     }

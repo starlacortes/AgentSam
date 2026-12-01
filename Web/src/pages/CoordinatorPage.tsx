@@ -5,13 +5,12 @@ import { ContextDigest, digestIsEmpty } from '../components/coordinator/ContextD
 import { currentSubscription, pushSupported } from '../lib/push'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, errorMessage, uploadPhoto, uploadProjectFile } from '../api/client'
-import type { AgentActionRequest, ArchiveSettings, ConnectorStatus, ContextDigest as Digest, Conversation, ConversationSummary, GuideState, MissionDetail, ProviderStatus, BrowserView, ChoiceReply } from '../api/types'
+import type { AgentActionRequest, ArchiveSettings, ConnectorStatus, ContextDigest as Digest, Conversation, ConversationSummary, GuideState, MissionDetail, ProviderStatus, BrowserView, ChoiceReply, AutomationView } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { AgentWorkroom } from '../components/coordinator/AgentWorkroom'
 import { CoordinatorSidebar } from '../components/coordinator/CoordinatorSidebar'
 import { ConversationMessages, stopReadAloud, type MessageHandlers } from '../components/coordinator/ConversationMessages'
 import { SidePanel, type CanvasState } from '../components/coordinator/SidePanel'
-import { ScheduleModal } from '../components/coordinator/ScheduleModal'
 import { PromptCardsModal } from '../components/coordinator/PromptCardsModal'
 import { listPromptCards, type PromptCard } from '../lib/promptCards'
 import { ArchivedChats, RetentionPrompt } from '../components/coordinator/ArchiveModals'
@@ -83,7 +82,8 @@ export function CoordinatorPage() {
   const [projectName, setProjectName] = useState(() => (location.state as { project?: string } | null)?.project?.trim() || 'Personal')
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [voiceOpen, setVoiceOpen] = useState(false)
-  const [scheduleOpen, setScheduleOpen] = useState(false)
+  /** How many automations run in this chat, for the header button. */
+  const [automationCount, setAutomationCount] = useState(0)
   const [promptCards, setPromptCards] = useState<PromptCard[]>([])
   /** The prompt cards list, when open; `draft` is text waiting to be saved as a new card. */
   const [promptCardsOpen, setPromptCardsOpen] = useState<{ draft?: string } | null>(null)
@@ -240,6 +240,12 @@ export function CoordinatorPage() {
   }, [conversation?.messages, conversation?.id])
   // Reset the once-per-message guard when switching conversations.
   useEffect(() => { autoOpened.current = ''; observedWorking.current = null }, [id])
+  // The header shows a button when automations run in this chat; Ada may add one during a reply.
+  const chatRunning = conversation?.messages.some((message) => message.status === 'running') ?? false
+  useEffect(() => {
+    if (!id) { setAutomationCount(0); return }
+    void api<AutomationView[]>(`automations?chat=${id}`).then((list) => setAutomationCount(list.length)).catch(() => setAutomationCount(0))
+  }, [id, chatRunning])
 
   useLayoutEffect(() => {
     const element = input.current
@@ -712,7 +718,7 @@ export function CoordinatorPage() {
 
   // Less-used chat actions sit behind one "more" button so the header stays calm.
   const chatMenu: PopMenuItem[] = [
-    ...(conversation && !conversation.schedule && !conversation.triggers?.length ? [{ label: t('Automate this chat'), icon: 'refresh' as const, disabled: running, onSelect: () => setScheduleOpen(true) }] : []),
+    ...(conversation ? [{ label: t('Automate this chat'), icon: 'refresh' as const, onSelect: () => navigate(`/automations?new=1&chat=${conversation.id}`) }] : []),
     { label: t('Connections'), icon: 'plug', note: t(connectorLabel(gmail)), onSelect: () => navigate('/settings/connections') },
     { label: t('Open the guide'), icon: 'info', onSelect: () => void restartGuide().catch((err) => setError(errorMessage(err))) },
     ...(conversation ? [{ label: t('Delete conversation'), icon: 'trash' as const, danger: true, disabled: running, onSelect: () => void remove() }] : []),
@@ -738,7 +744,7 @@ export function CoordinatorPage() {
         <div className="co-chat-heading"><span>{t(conversation?.projectName ?? projectName)} <span className="co-path-separator">/</span></span><h1>{chatTitle(conversation?.title, t)}</h1></div>
         <div className="co-header-actions">
           {conversation?.archivedAt ? <button className="co-archived-pill" title={t('Restore this chat to the sidebar')} onClick={() => void api<Conversation>(`conversations/${conversation.id}/archive`, { method: 'DELETE' }).then(restored).catch((err) => setError(errorMessage(err)))}><Icon name="archive" size={13} /><span>{t('Archived')}</span><b>{t('Restore')}</b></button> : null}
-          {conversation?.schedule || conversation?.triggers?.length ? <button className="co-icon-button co-schedule-toggle active" aria-label={t('Automation on — open settings')} aria-pressed title={t('Automation')} onClick={() => setScheduleOpen(true)}><Icon name="refresh" size={16} /></button> : null}
+          {conversation && automationCount ? <button className="co-icon-button co-schedule-toggle active" aria-label={t('Automations run in this chat — open them')} title={t('Automations')} onClick={() => navigate(`/automations?chat=${conversation.id}`)}><Icon name="refresh" size={16} /></button> : null}
           {browserAvailable ? <button className={`co-icon-button co-browser-toggle ${browserOpen ? 'active' : ''}`} aria-label={browserOpen ? t('Hide Ada’s browser') : t('Show Ada’s browser')} aria-pressed={browserOpen} title={t('Ada’s browser')} onClick={() => browserOpen ? closeBrowser() : openBrowser()}><Icon name="monitor" size={16} />{browserReply && !browserOpen ? <i className="co-browser-live-dot" aria-hidden="true" /> : null}</button> : null}
           <button className={`co-icon-button co-canvas-toggle ${showCanvas ? 'active' : ''}`} aria-label={showCanvas ? t('Hide preview and console') : t('Show preview and console')} aria-pressed={Boolean(showCanvas)} title={t('Preview & console')} onClick={() => { if (showCanvas) { setCanvas(null); return } openCanvas({ tab: missionIDs.length ? 'console' : 'preview' }) }}><Icon name="panel" size={16} /></button>
           <button className="co-voice-button" onClick={() => { stopReadAloud(); setVoiceOpen(true) }} disabled={sending}><Icon name="mic" size={15} /><span>{t('Voice')}</span></button>
@@ -784,7 +790,6 @@ export function CoordinatorPage() {
     }} /> : null}
     {archivedOpen ? <ArchivedChats settings={archiveSettings} onSettings={setArchiveSettings} onRestored={restored} onClose={() => setArchivedOpen(false)} onOpen={(chatID) => { setArchivedOpen(false); navigate(`/chats/${chatID}`) }} /> : null}
     {promptCardsOpen ? <PromptCardsModal cards={promptCards} draft={promptCardsOpen.draft} onChange={setPromptCards} onUse={(text) => { setPromptCardsOpen(null); prompt(text) }} onClose={() => setPromptCardsOpen(null)} /> : null}
-    {scheduleOpen && conversation ? <ScheduleModal conversation={conversation} gmailConnected={Boolean(gmail?.configured)} onUpdated={updateProposal} onClose={() => setScheduleOpen(false)} /> : null}
     {guide && (!guide.completed || searchParams.get('guide') === '1') ? <Guide onFinish={finishGuide} /> : null}
     {voiceOpen ? <VoiceMode docked={browserOpen} onSend={sendMessage} onTranscribe={transcribeVoice} onClose={() => setVoiceOpen(false)} activity={liveActivity} transcript={conversation && (conversation.messages.length || actions.length) ? (voice) => <ConversationMessages conversation={conversation} busy={sending || running} actions={actions} onActions={setActions} readAloud={false} handlers={{
       ...handlers,
