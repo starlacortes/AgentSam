@@ -57,8 +57,17 @@ public struct MemoryForgetResult: Codable, Sendable, Equatable {
     public var pinnedRemoved: Int
     public var summaryLinesRemoved: Int
     public var pendingRemoved: Int
+    /// Coverage index entries, decisions and open loops.
+    public var indexRemoved: Int
 
-    public var total: Int { pinnedRemoved + summaryLinesRemoved + pendingRemoved }
+    public init(pinnedRemoved: Int, summaryLinesRemoved: Int, pendingRemoved: Int, indexRemoved: Int = 0) {
+        self.pinnedRemoved = pinnedRemoved
+        self.summaryLinesRemoved = summaryLinesRemoved
+        self.pendingRemoved = pendingRemoved
+        self.indexRemoved = indexRemoved
+    }
+
+    public var total: Int { pinnedRemoved + summaryLinesRemoved + pendingRemoved + indexRemoved }
 }
 
 /// Ada's tools for remembering and forgetting on request.
@@ -120,7 +129,7 @@ public enum MemoryTools {
             do {
                 let result = try await memory.forget(ownerID: ownerID, matching: about)
                 if result.total == 0 { return ToolOutcome(resultText: "Nothing in memory mentions \"\(about)\". Nothing was removed.") }
-                return ToolOutcome(resultText: "Forgot \(result.pinnedRemoved) remembered fact(s), \(result.summaryLinesRemoved) summary line(s) and \(result.pendingRemoved) not-yet-summarized exchange(s) mentioning \"\(about)\".")
+                return ToolOutcome(resultText: "Forgot \(result.pinnedRemoved) remembered fact(s), \(result.summaryLinesRemoved) summary line(s), \(result.pendingRemoved) not-yet-summarized exchange(s) and \(result.indexRemoved) covered-topic, decision or open-loop line(s) mentioning \"\(about)\".")
             } catch {
                 return .failure("Memory could not be updated; nothing was removed.")
             }

@@ -42,6 +42,17 @@ public enum PromptReplay {
         /// A recurring schedule already set on the chat, as its prompt and interval.
         public var schedulePrompt: String?
         public var scheduleMinutes: Int?
+        /// Earlier answers the coverage index matched for this message, as the server would add them.
+        public var covered: [Covered]
+        /// The context digest the chat started with (`ContextDigest.promptText`).
+        public var digest: String
+
+        public struct Covered: Codable, Hashable, Sendable {
+            public var topic: String
+            public var facts: String
+            public var chat: String
+            public var daysAgo: Int
+        }
 
         public init(connectors: [String] = ["web"], connectorWrites: Bool = false, extended: Bool = true, workstation: Bool = false, browser: Bool = false, files: [String] = [], memory: String = "", knowledge: String = "", schedulePrompt: String? = nil, scheduleMinutes: Int? = nil) {
             self.connectors = connectors
@@ -54,6 +65,8 @@ public enum PromptReplay {
             self.knowledge = knowledge
             self.schedulePrompt = schedulePrompt
             self.scheduleMinutes = scheduleMinutes
+            self.covered = []
+            self.digest = ""
         }
 
         public init(from decoder: Decoder) throws {
@@ -68,6 +81,8 @@ public enum PromptReplay {
             knowledge = try container.decodeIfPresent(String.self, forKey: .knowledge) ?? ""
             schedulePrompt = try container.decodeIfPresent(String.self, forKey: .schedulePrompt)
             scheduleMinutes = try container.decodeIfPresent(Int.self, forKey: .scheduleMinutes)
+            covered = try container.decodeIfPresent([Covered].self, forKey: .covered) ?? []
+            digest = try container.decodeIfPresent(String.self, forKey: .digest) ?? ""
         }
     }
 
@@ -215,7 +230,11 @@ public enum PromptReplay {
             spoken: replay.spoken,
             now: now,
             timeZoneID: timeZoneID,
-            personName: "Sam"
+            personName: "Sam",
+            coverage: CoverageIndex.promptBlock(setup.covered.map {
+                CoverageEntry(topic: $0.topic, facts: $0.facts, keywords: [], conversationID: UUID(), conversationTitle: $0.chat, messageID: UUID(), createdAt: now.addingTimeInterval(-Double($0.daysAgo) * 86_400))
+            }, timeZone: zone),
+            digest: setup.digest
         )
         let system = ConversationPrompts.directResponseSystem(coordinator: coordinator, context: context, connectorTools: tools.connectorTools, hasLinkedMissions: false, hasExtendedTools: setup.extended, store: store, language: replay.language)
         var messages = ConversationEngine.chatTurns(from: history)

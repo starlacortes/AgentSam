@@ -416,6 +416,44 @@ export interface WorkspaceMemory {
   pinned?: PinnedMemory[]
 }
 
+/** A decision or open loop in the context digest. */
+export interface DigestItem {
+  id: string
+  text: string
+  conversationID?: string
+  conversationTitle?: string
+  createdAt: string
+  closedAt?: string
+}
+
+export interface DigestProject {
+  name: string
+  lastActive: string
+  answers: number
+}
+
+/** Where things stand across the person's chats: shown at the start of every new chat. */
+export interface ContextDigest {
+  enabled: boolean
+  projects: DigestProject[]
+  decisions: DigestItem[]
+  openLoops: DigestItem[]
+  updatedAt?: string
+}
+
+/** One substantive answer in the coverage index. */
+export interface CoverageEntry {
+  id: string
+  topic: string
+  facts: string
+  keywords: string[]
+  project?: string
+  conversationID: string
+  conversationTitle: string
+  messageID: string
+  createdAt: string
+}
+
 export interface PinnedMemory {
   id: string
   text: string

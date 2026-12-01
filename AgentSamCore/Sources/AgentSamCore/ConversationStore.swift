@@ -264,9 +264,13 @@ public actor WorkspaceMemoryStore {
     private nonisolated var directory: URL { root.appendingPathComponent("workspace", isDirectory: true) }
     private nonisolated let root: URL
     private var compacting: Set<String> = []
+    /// What earlier answers covered, and the digest a new chat starts with. Kept beside memory and
+    /// switched with it.
+    public nonisolated let coverage: CoverageIndexStore
 
     public init(root: URL) {
         self.root = root
+        self.coverage = CoverageIndexStore(root: root)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
@@ -449,9 +453,10 @@ public actor WorkspaceMemoryStore {
 
     /// Removes remembered facts, summary lines and not-yet-summarized exchanges that mention `needle`,
     /// so a later compaction cannot bring it back.
-    public func forget(ownerID: String, matching needle: String) throws -> MemoryForgetResult {
+    public func forget(ownerID: String, matching needle: String) async throws -> MemoryForgetResult {
         let term = needle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard term.count >= 3 else { return MemoryForgetResult(pinnedRemoved: 0, summaryLinesRemoved: 0, pendingRemoved: 0) }
+        let indexRemoved = try await coverage.forget(ownerID: ownerID, matching: term)
         let matches: (String) -> Bool = { $0.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
         var memory = state(ownerID: ownerID)
         let pinnedBefore = memory.pinned.count
@@ -478,6 +483,6 @@ public actor WorkspaceMemoryStore {
         if keptEntries.count != pending.count { try saveEntries(keptEntries, ownerID: ownerID) }
         memory.pendingEntries = keptEntries.count
         try saveMetadata(memory, ownerID: ownerID)
-        return MemoryForgetResult(pinnedRemoved: pinnedBefore - memory.pinned.count, summaryLinesRemoved: linesRemoved, pendingRemoved: pending.count - keptEntries.count)
+        return MemoryForgetResult(pinnedRemoved: pinnedBefore - memory.pinned.count, summaryLinesRemoved: linesRemoved, pendingRemoved: pending.count - keptEntries.count, indexRemoved: indexRemoved)
     }
 }

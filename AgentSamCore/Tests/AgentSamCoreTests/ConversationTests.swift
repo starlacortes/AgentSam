@@ -501,6 +501,7 @@ final class ConversationTests: XCTestCase {
         let conversations = ConversationStore(root: directory)
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys) { _, _, _, system, _, tools in
+            if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("memory") && system.contains("Summarize only durable") {
                 return LLMReply(message: .assistant("## Preferences\n- Prefers concise replies."), inputTokens: 0, outputTokens: 0, model: "stub")
             }
@@ -654,6 +655,7 @@ final class ConversationTests: XCTestCase {
             let seen = Seen()
             let engine = ConversationEngine(store: store, conversations: conversations, memory: memory, keyRing: keys, connectors: hub, access: ConversationAccess(root: root)) { _, _, _, system, _, tools in
                 if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+                if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
                 if system.contains("Decide how to handle") { return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
                 if let tools {
                     seen.lock.lock(); seen.tools = tools.map(\.function.name); seen.system = system; seen.lock.unlock()
@@ -750,6 +752,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys) { _, _, _, system, _, _ in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Decide how to handle") {
                 return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub")
             }
@@ -775,6 +778,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys, completion: { _, _, _, system, messages, tools in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Decide how to handle") { return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             let names = Set((tools ?? []).map(\.function.name))
             let toolResults = messages.filter { $0.role == "tool" }.compactMap(\.content)
@@ -858,6 +862,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys, completion: { _, _, _, system, messages, _ in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if messages.contains(where: { ($0.content ?? "").contains("Produce one unified response") }) {
                 return LLMReply(message: .assistant("Done from the API."), inputTokens: 0, outputTokens: 0, model: "stub")
             }
@@ -944,6 +949,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys, completion: { _, _, _, system, messages, tools in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Decide how to handle") { return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             let names = Set((tools ?? []).map(\.function.name))
             if system.contains("You are researchAda") {
@@ -1016,6 +1022,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys, routing: false) { _, _, _, system, _, tools in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             XCTAssertFalse(system.contains("Decide how to handle"), "no routing call")
             let names = Set((tools ?? []).map(\.function.name))
             XCTAssertTrue(names.contains("delegate"))
@@ -1062,6 +1069,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys, completion: { _, _, _, system, messages, _ in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Decide how to handle") {
                 return LLMReply(message: .assistant(#"{"action":"SOLO"}"#), inputTokens: 0, outputTokens: 0, model: "stub")
             }
@@ -1128,6 +1136,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys) { _, _, _, system, messages, tools in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Decide how to handle") {
                 return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub")
             }
@@ -1196,6 +1205,7 @@ final class ConversationTests: XCTestCase {
         _ = try await conversations.append(id: conversation.id, ownerID: "owner", message: ConversationMessage(role: .assistant, text: "The first page is ready.", missionIDs: [missionID]))
         _ = try await AutomationStore(root: directory).setChatSchedule(ownerID: "owner", chatID: conversation.id, schedule: ConversationSchedule(prompt: "Refresh", intervalMinutes: 60), projectName: "Website", timeZone: nil)
         let engine = engine(store, conversations, memory, keys: keys, completion: { _, _, ada, system, messages, _ in
+            if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Summarize only durable") {
                 return LLMReply(message: .assistant("## Projects\n- Website"), inputTokens: 0, outputTokens: 0, model: "stub")
             }
@@ -1465,6 +1475,7 @@ final class ConversationTests: XCTestCase {
         let large = String(repeating: "x", count: 400_000) // ≈100k tokens, past the default model budget
         let arguments = #"{"path":"large.txt","content":""}"#.replacingOccurrences(of: "\"content\":\"\"", with: "\"content\":\"\(large)\"")
         let engine = engine(store, conversations, memory, keys: keys) { _, _, _, system, messages, _ in
+            if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Summarize only durable") {
                 return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub")
             }
@@ -1567,6 +1578,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys) { _, _, _, system, _, _ in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Decide how to handle") {
                 return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub")
             }
@@ -1604,6 +1616,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys) { _, _, _, system, messages, tools in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Decide how to handle") {
                 return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub")
             }
