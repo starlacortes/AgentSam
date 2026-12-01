@@ -1,18 +1,19 @@
 import Foundation
 
-/// Fires each conversation's recurring schedule when it comes due, and its triggers when
-/// something happens: the server, not Ada, wakes the conversation. Each run is sent through the
-/// normal `ConversationEngine.send` — Ada receives it exactly as if the user had typed it (a
-/// user message flagged `scheduled`), routes and runs it with her full tools, and her reply
-/// lands in the chat like any other. A trigger's run also carries what happened as event data.
+/// Runs the person's automations: when a schedule comes due, when a trigger fires (new matching
+/// email, a webhook call), and when the person presses "Run now". The server, not Ada, wakes
+/// them. Each run is sent through the normal `ConversationEngine.send` into the automation's chat:
+/// Ada receives it exactly as if the user had typed it (a user message flagged `scheduled`), runs
+/// it with her full tools, and a write still asks on the normal approval card. Each run is
+/// recorded in the automation's history with Ada's answer, so the Automations page can show it.
 ///
-/// The loop is deliberately lazy: a single ticker task wakes every 30 seconds, scans the store
-/// for due schedules, dispatches one run per due conversation, and skips anything already
-/// running. Persisted `nextRunAt` survives restarts; on boot, overdue schedules fire promptly
-/// (one catch-up run each, no backlog pile-up). Gmail triggers are checked every five minutes.
+/// The loop is deliberately lazy: a single ticker task wakes every 30 seconds, scans for due
+/// schedules, starts one run per due automation, and records a skipped run when its chat is still
+/// busy. Persisted `nextRunAt` survives restarts; on boot, overdue schedules fire promptly (one
+/// catch-up run each, no backlog pile-up). Gmail triggers are checked every five minutes.
 ///
-/// Every run's outcome is recorded once it finishes: a schedule or trigger that fails
-/// `pauseAfterFailures` times in a row pauses itself until the person resumes it.
+/// A schedule or trigger that fails `pauseAfterFailures` times in a row pauses itself until the
+/// person resumes it. Runs the person starts by hand don't count toward that.
 public actor ConversationScheduler {
     public static let tickSeconds: TimeInterval = 30
 
@@ -22,6 +23,7 @@ public actor ConversationScheduler {
 
     private let conversations: ConversationStore
     private let engine: ConversationEngine
+    public nonisolated let automations: AutomationStore
     private let gmail: GmailSearch?
     private var ticker: Task<Void, Never>?
     private var outcomes: [UUID: Task<Void, Never>] = [:]
@@ -36,10 +38,14 @@ public actor ConversationScheduler {
         self.mayUseGmail = mayUseGmail
         self.conversations = conversations
         self.engine = engine
+        self.automations = engine.automations
         self.gmail = gmail
     }
 
-    public func start() {
+    /// Moves chats' old schedules and triggers into automations, then starts the loop.
+    public func start() async {
+        await automations.reconcileInterrupted()
+        await automations.migrate(from: conversations)
         ensureTicker()
     }
 
@@ -76,35 +82,27 @@ public actor ConversationScheduler {
     }
 
     /// One scan-and-dispatch pass, public for tests: due schedules fire, not-due ones don't,
-    /// and already-running conversations are left alone.
+    /// and automations whose chat is busy record a skipped run.
     public func tick(now: Date = Date()) async {
         if lastArchivePurge.map({ now.timeIntervalSince($0) >= Self.archivePurgeSeconds }) ?? true {
             lastArchivePurge = now
             _ = try? await conversations.purgeExpiredArchives(now: now)
         }
-        if let due = try? await conversations.dueSchedules(now: now) {
-            for item in due {
-                // Mark first, dispatch second: a crash mid-run still counts as the run happening,
-                // and `send` refusing (already running) leaves the schedule advanced — it fires
-                // again next interval instead of retry-looping against a busy conversation.
-                _ = try? await conversations.markScheduleRun(id: item.conversationID, ownerID: item.ownerID, now: now)
-                guard let sent = try? await engine.send(
-                    conversationID: item.conversationID,
-                    ownerID: item.ownerID,
-                    text: item.schedule.prompt,
-                    launchedBy: "Schedule",
-                    language: item.schedule.language,
-                    scheduled: true
-                ), let responseID = sent.messages.last?.id else { continue }
-                follow(conversationID: item.conversationID, ownerID: item.ownerID, responseID: responseID) { conversations, succeeded in
-                    _ = try? await conversations.recordScheduleOutcome(id: item.conversationID, ownerID: item.ownerID, succeeded: succeeded)
-                }
+        for automation in await automations.due(now: now) {
+            // Advance first, run second: a crash mid-run still counts as the run happening, and a
+            // busy chat leaves the schedule advanced, so it fires next time instead of retry-looping.
+            _ = try? await automations.update(id: automation.id, ownerID: automation.ownerID, now: now) { item in
+                guard var schedule = item.schedule else { return }
+                schedule.lastRunAt = now
+                schedule.nextRunAt = schedule.next(after: now, in: item.zone)
+                item.schedule = schedule
             }
+            _ = await start(automation, reason: .schedule, event: nil, now: now)
         }
         await checkGmail(now: now)
     }
 
-    // MARK: Triggers
+    // MARK: Runs
 
     public enum FireResult: Equatable, Sendable {
         case started
@@ -114,53 +112,115 @@ public actor ConversationScheduler {
         case notFound
     }
 
-    /// Starts a trigger's run with `event` attached. The webhook route and the Gmail check call this.
-    public func fire(conversationID: UUID, ownerID: String, triggerID: UUID, data: String, now: Date = Date()) async -> FireResult {
-        guard let conversation = try? await conversations.get(id: conversationID, ownerID: ownerID),
-              conversation.archivedAt == nil,
-              let trigger = conversation.triggers.first(where: { $0.id == triggerID }) else { return .notFound }
-        if trigger.isPaused { return .paused }
+    /// Runs an automation now because the person asked. It runs even when turned off or paused.
+    public func runNow(automationID: UUID, ownerID: String, now: Date = Date()) async -> FireResult {
+        guard let automation = await automations.get(id: automationID, ownerID: ownerID) else { return .notFound }
+        return await start(automation, reason: .manual, event: nil, now: now)
+    }
+
+    /// Starts a trigger's run with what happened attached. The webhook route and the Gmail check call this.
+    public func fire(automationID: UUID, ownerID: String, data: String, now: Date = Date()) async -> FireResult {
+        guard let automation = await automations.get(id: automationID, ownerID: ownerID), let trigger = automation.trigger else { return .notFound }
+        if trigger.isPaused || automation.isOff { return .paused }
         guard trigger.canFire(now: now) else { return .rateLimited }
         let event = TriggerEvent(triggerID: trigger.id, kind: trigger.kind, data: data)
+        let result = await start(automation, reason: .trigger, event: event, now: now)
+        if result == .started {
+            _ = try? await automations.update(id: automationID, ownerID: ownerID, now: now) { $0.trigger?.recordFire(now: now) }
+        }
+        return result
+    }
+
+    /// The chat a run goes to. An automation with its own workspace gets a hidden chat on its first
+    /// run; one whose chat was deleted moves to its own workspace instead of stopping.
+    private func chat(for automation: Automation) async throws -> UUID {
+        if let id = automation.chatID, (try? await conversations.get(id: id, ownerID: automation.ownerID)) != nil { return id }
+        let made = try await conversations.create(ownerID: automation.ownerID, projectName: automation.projectName, automationID: automation.id, title: automation.name)
+        if let zone = automation.timeZone { _ = try? await conversations.setTimeZone(id: made.id, ownerID: automation.ownerID, timeZone: zone) }
+        _ = try? await automations.update(id: automation.id, ownerID: automation.ownerID) { item in
+            item.chatID = made.id
+            item.workspace = .own
+        }
+        return made.id
+    }
+
+    private func start(_ automation: Automation, reason: AutomationRun.Reason, event: TriggerEvent?, now: Date) async -> FireResult {
+        let owner = automation.ownerID
+        let eventLine = event.map { String($0.data.replacingOccurrences(of: "\n", with: " ").prefix(240)) }
+        let chatID: UUID
+        do {
+            chatID = try await chat(for: automation)
+        } catch {
+            let failed = AutomationRun(reason: reason, status: .failed, startedAt: now, finishedAt: now, event: eventLine, note: "Its chat could not be made.")
+            _ = try? await automations.record(id: automation.id, ownerID: owner, run: failed)
+            return .notFound
+        }
         let sent: Conversation
         do {
             sent = try await engine.send(
-                conversationID: conversationID,
-                ownerID: ownerID,
-                text: trigger.prompt,
-                launchedBy: "Trigger",
-                language: trigger.language,
+                conversationID: chatID,
+                ownerID: owner,
+                text: automation.prompt,
+                launchedBy: reason == .manual ? "Automation (run now)" : "Automation",
+                language: automation.language,
                 scheduled: true,
                 trigger: event
             )
         } catch ConversationError.alreadyRunning {
+            // A schedule that comes due while its chat is busy says so in the history; a trigger
+            // tries again later (Gmail) or the caller is told (webhook, Run now).
+            if reason == .schedule {
+                let skipped = AutomationRun(reason: reason, status: .skipped, startedAt: now, finishedAt: now, chatID: chatID, note: "Its chat was still busy with another reply.")
+                _ = try? await automations.record(id: automation.id, ownerID: owner, run: skipped)
+            }
             return .busy
         } catch {
+            let failed = AutomationRun(reason: reason, status: .failed, startedAt: now, finishedAt: now, chatID: chatID, event: eventLine, note: (error as? LocalizedError)?.errorDescription ?? "The run could not start.")
+            _ = try? await automations.record(id: automation.id, ownerID: owner, run: failed)
+            if reason != .manual { await recordOutcome(automation: automation, reason: reason, succeeded: false) }
             return .notFound
         }
-        _ = try? await conversations.updateTrigger(id: conversationID, ownerID: ownerID, triggerID: triggerID) { $0.recordFire(now: now) }
-        if let responseID = sent.messages.last?.id {
-            follow(conversationID: conversationID, ownerID: ownerID, responseID: responseID) { conversations, succeeded in
-                _ = try? await conversations.updateTrigger(id: conversationID, ownerID: ownerID, triggerID: triggerID) { $0.recordOutcome(succeeded: succeeded, now: Date()) }
+        guard let responseID = sent.messages.last?.id else { return .started }
+        let run = AutomationRun(reason: reason, startedAt: now, chatID: chatID, responseID: responseID, event: eventLine)
+        _ = try? await automations.record(id: automation.id, ownerID: owner, run: run)
+        follow(conversationID: chatID, ownerID: owner, responseID: responseID) { conversations, status in
+            let message = (try? await conversations.get(id: chatID, ownerID: owner))?.messages.first { $0.id == responseID }
+            let succeeded = status == .complete
+            _ = try? await self.automations.updateRun(id: automation.id, ownerID: owner, runID: run.id) { item in
+                item.status = succeeded ? .complete : .failed
+                item.finishedAt = message?.completedAt ?? Date()
+                item.output = message.map { String($0.text.prefix(AutomationRun.maxOutput)) }
+                item.files = message?.fileIDs ?? []
             }
+            if reason != .manual { await self.recordOutcome(automation: automation, reason: reason, succeeded: succeeded) }
         }
         return .started
+    }
+
+    private func recordOutcome(automation: Automation, reason: AutomationRun.Reason, succeeded: Bool) async {
+        _ = try? await automations.update(id: automation.id, ownerID: automation.ownerID) { item in
+            switch reason {
+            case .schedule: item.schedule?.recordOutcome(succeeded: succeeded)
+            case .trigger: item.trigger?.recordOutcome(succeeded: succeeded, now: Date())
+            case .manual: break
+            }
+        }
     }
 
     /// Looks for new mail for each Gmail trigger that is due a check. The first check of a
     /// trigger only records what is already there. New mail that can't run yet (the chat is busy
     /// or hit its hourly limit) stays unseen and is picked up by a later check.
     public func checkGmail(now: Date = Date()) async {
-        guard let gmail, let triggers = try? await conversations.gmailTriggers() else { return }
-        for item in triggers {
-            let trigger = item.trigger
-            if let mayUseGmail, !(await mayUseGmail(item.ownerID)) { continue }
+        guard let gmail else { return }
+        for automation in await automations.gmail() {
+            guard let trigger = automation.trigger else { continue }
+            if let mayUseGmail, !(await mayUseGmail(automation.ownerID)) { continue }
             if let last = trigger.lastCheckedAt, now.timeIntervalSince(last) < ConversationTrigger.gmailPollSeconds { continue }
             guard let query = trigger.query, let emails = try? await gmail(query, trigger.seenIDs.map(Set.init)) else { continue }
             guard let seen = trigger.seenIDs else {
-                _ = try? await conversations.updateTrigger(id: item.conversationID, ownerID: item.ownerID, triggerID: trigger.id) {
-                    $0.seenIDs = Array(emails.map(\.id).prefix(ConversationTrigger.maxSeenIDs))
-                    $0.lastCheckedAt = now
+                _ = try? await automations.update(id: automation.id, ownerID: automation.ownerID, now: now) {
+                    $0.trigger?.seenIDs = Array(emails.map(\.id).prefix(ConversationTrigger.maxSeenIDs))
+                    $0.trigger?.lastCheckedAt = now
                 }
                 continue
             }
@@ -168,12 +228,12 @@ public actor ConversationScheduler {
             let fresh = emails.filter { !known.contains($0.id) }
             var result: FireResult?
             if !fresh.isEmpty {
-                result = await fire(conversationID: item.conversationID, ownerID: item.ownerID, triggerID: trigger.id, data: Self.describe(fresh), now: now)
+                result = await fire(automationID: automation.id, ownerID: automation.ownerID, data: Self.describe(fresh), now: now)
             }
-            _ = try? await conversations.updateTrigger(id: item.conversationID, ownerID: item.ownerID, triggerID: trigger.id) {
-                $0.lastCheckedAt = now
+            _ = try? await automations.update(id: automation.id, ownerID: automation.ownerID, now: now) {
+                $0.trigger?.lastCheckedAt = now
                 if result == .started {
-                    $0.seenIDs = Array((fresh.map(\.id) + seen).prefix(ConversationTrigger.maxSeenIDs))
+                    $0.trigger?.seenIDs = Array((fresh.map(\.id) + seen).prefix(ConversationTrigger.maxSeenIDs))
                 }
             }
         }
@@ -190,13 +250,13 @@ public actor ConversationScheduler {
     }
 
     /// Records the outcome of a run once Ada's reply finishes.
-    private func follow(conversationID: UUID, ownerID: String, responseID: UUID, record: @escaping @Sendable (ConversationStore, Bool) async -> Void) {
+    private func follow(conversationID: UUID, ownerID: String, responseID: UUID, record: @escaping @Sendable (ConversationStore, ConversationMessageStatus) async -> Void) {
         let engine = engine
         let conversations = conversations
         let key = UUID()
         outcomes[key] = Task {
             let status = await engine.waitForReply(conversationID: conversationID, ownerID: ownerID, responseID: responseID)
-            if !Task.isCancelled, let status { await record(conversations, status == .complete) }
+            if !Task.isCancelled, let status { await record(conversations, status) }
             await self.forget(key)
         }
     }

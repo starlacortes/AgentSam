@@ -1194,7 +1194,7 @@ final class ConversationTests: XCTestCase {
         let missionID = mission.id
         await store.writeDeliverable(missionID: missionID, name: "final-report.md", content: "Done")
         _ = try await conversations.append(id: conversation.id, ownerID: "owner", message: ConversationMessage(role: .assistant, text: "The first page is ready.", missionIDs: [missionID]))
-        _ = try await conversations.setSchedule(id: conversation.id, ownerID: "owner", schedule: ConversationSchedule(prompt: "Refresh", intervalMinutes: 60))
+        _ = try await AutomationStore(root: directory).setChatSchedule(ownerID: "owner", chatID: conversation.id, schedule: ConversationSchedule(prompt: "Refresh", intervalMinutes: 60), projectName: "Website", timeZone: nil)
         let engine = engine(store, conversations, memory, keys: keys, completion: { _, _, ada, system, messages, _ in
             if system.contains("Summarize only durable") {
                 return LLMReply(message: .assistant("## Projects\n- Website"), inputTokens: 0, outputTokens: 0, model: "stub")
@@ -1540,28 +1540,22 @@ final class ConversationTests: XCTestCase {
         XCTAssertEqual(ConversationSchedule(prompt: "Digest", intervalMinutes: 30).intervalLabel, "every 30 minutes")
     }
 
-    func testSchedulePersistsWithConversationAndDueScanFindsOnlyDueOnes() async throws {
-        let store = ConversationStore(root: directory)
-        let conversation = try await store.create(ownerID: "owner")
-        // No schedule on a new conversation; old conversations decode without one.
-        XCTAssertNil(conversation.schedule)
+    func testAutomationScheduleDueScanFindsOnlyDueOnesThatAreOn() async throws {
+        let automations = AutomationStore(root: directory)
         let past = ConversationSchedule(prompt: "Due already", intervalMinutes: 15, nextRunAt: Date().addingTimeInterval(-60))
         let future = ConversationSchedule(prompt: "Not yet", intervalMinutes: 15, nextRunAt: Date().addingTimeInterval(3_600))
-        let second = try await store.create(ownerID: "owner")
-        _ = try await store.setSchedule(id: conversation.id, ownerID: "owner", schedule: past)
-        _ = try await store.setSchedule(id: second.id, ownerID: "owner", schedule: future)
-        let due = try await store.dueSchedules()
-        XCTAssertEqual(due.map(\.conversationID), [conversation.id])
-        XCTAssertEqual(due.first?.schedule.prompt, "Due already")
-        // Marking a run advances nextRunAt by the interval.
-        let run = try await store.markScheduleRun(id: conversation.id, ownerID: "owner")
-        XCTAssertNotNil(run.schedule?.lastRunAt)
-        let afterMark = try await store.dueSchedules()
-        XCTAssertTrue(afterMark.isEmpty)
-        // Clearing removes it.
-        _ = try await store.setSchedule(id: conversation.id, ownerID: "owner", schedule: nil)
-        let cleared = try await store.get(id: conversation.id, ownerID: "owner")
-        XCTAssertNil(cleared?.schedule)
+        let due = try await automations.create(Automation(ownerID: "owner", name: "", prompt: "Due already", schedule: past))
+        _ = try await automations.create(Automation(ownerID: "owner", name: "", prompt: "Not yet", schedule: future))
+        _ = try await automations.create(Automation(ownerID: "owner", name: "", prompt: "Off", schedule: past, offAt: Date()))
+        _ = try await automations.create(Automation(ownerID: "owner", name: "", prompt: "By hand"))
+        let found = await automations.due()
+        XCTAssertEqual(found.map(\.id), [due.id])
+        XCTAssertEqual(found.first?.schedule?.prompt, "Due already")
+        // A fresh store reads the same automations from disk.
+        let reloaded = await AutomationStore(root: directory).list(ownerID: "owner")
+        XCTAssertEqual(reloaded.count, 4)
+        XCTAssertTrue(reloaded.contains { $0.whenLabel == "every 15 minutes" })
+        XCTAssertTrue(reloaded.contains { $0.whenLabel == "only when you run it" })
     }
 
     func testSchedulerFiresDuePromptAsAScheduledMessageAndAdvancesIt() async throws {
@@ -1579,21 +1573,24 @@ final class ConversationTests: XCTestCase {
             return LLMReply(message: .assistant("Refreshed with 3 new messages."), inputTokens: 0, outputTokens: 0, model: "stub")
         }
         let conversation = try await conversations.create(ownerID: "owner")
-        // Make the schedule due now.
-        _ = try await conversations.setSchedule(id: conversation.id, ownerID: "owner", schedule: ConversationSchedule(prompt: "Refresh the list", intervalMinutes: 60, nextRunAt: Date().addingTimeInterval(-1)))
+        // Make the schedule due now, running in this chat.
+        let automation = try await engine.automations.create(Automation(ownerID: "owner", name: "Refresh", prompt: "Refresh the list", schedule: ConversationSchedule(prompt: "Refresh the list", intervalMinutes: 60, nextRunAt: Date().addingTimeInterval(-1)), workspace: .chat, chatID: conversation.id))
         let scheduler = ConversationScheduler(conversations: conversations, engine: engine)
         await scheduler.tick()
+        await scheduler.settle()
         let result = try await finishedConversation(conversations, id: conversation.id)
         // The scheduled user message is flagged so the UI labels it, and Ada answered normally.
         let scheduledMessage = try XCTUnwrap(result.messages.first { $0.role == .user })
         XCTAssertTrue(scheduledMessage.scheduled)
         XCTAssertEqual(scheduledMessage.text, "Refresh the list")
         XCTAssertEqual(result.messages.last?.text, "Refreshed with 3 new messages.")
-        // The schedule advanced: not due again until the next interval.
-        let after = try await conversations.get(id: conversation.id, ownerID: "owner")
+        // The schedule advanced: not due again until the next interval, and the run is in its history.
+        let after = await engine.automations.get(id: automation.id, ownerID: "owner")
         XCTAssertNotNil(after?.schedule?.lastRunAt)
-        let dueAgain = try await conversations.dueSchedules()
-        XCTAssertTrue(dueAgain.filter { $0.conversationID == conversation.id }.isEmpty)
+        XCTAssertEqual(after?.runs.first?.output, "Refreshed with 3 new messages.")
+        XCTAssertEqual(after?.runs.first?.chatID, conversation.id)
+        let dueAgain = await engine.automations.due()
+        XCTAssertTrue(dueAgain.isEmpty)
         await engine.shutdown()
         await scheduler.shutdown()
     }
@@ -1638,8 +1635,9 @@ final class ConversationTests: XCTestCase {
         _ = try await engine.send(conversationID: conversation.id, ownerID: "owner", text: "Run the refresh every hour", launchedBy: "Owner", language: "en")
         let result = try await finishedConversation(conversations, id: conversation.id)
         XCTAssertEqual(result.messages.last?.text, "Set, then cancelled.")
-        // The cancel cleared what the run set; the persisted schedule is gone.
-        XCTAssertNil(result.schedule)
+        // The cancel cleared what the run set; the automation is gone.
+        let left = await engine.automations.list(ownerID: "owner")
+        XCTAssertTrue(left.isEmpty)
         await engine.shutdown()
     }
 

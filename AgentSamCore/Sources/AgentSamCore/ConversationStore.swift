@@ -35,9 +35,12 @@ public actor ConversationStore {
         }
     }
 
-    public func create(ownerID: String, projectName: String = "Personal") throws -> Conversation {
+    /// `automationID` makes a chat that only that automation's runs use; it stays out of the chat list.
+    public func create(ownerID: String, projectName: String = "Personal", automationID: UUID? = nil, title: String? = nil) throws -> Conversation {
         let project = projectName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let conversation = Conversation(ownerID: ownerID, projectName: project.isEmpty ? "Personal" : String(project.prefix(80)))
+        var conversation = Conversation(ownerID: ownerID, projectName: project.isEmpty ? "Personal" : String(project.prefix(80)))
+        conversation.automationID = automationID
+        if let title, !title.trimmingCharacters(in: .whitespaces).isEmpty { conversation.title = String(title.prefix(72)) }
         try save(conversation)
         return conversation
     }
@@ -65,9 +68,10 @@ public actor ConversationStore {
     }
 
     /// The owner's chats, newest first. Archived chats are listed only when `archived` is true,
-    /// and then sorted by when they were archived.
+    /// and then sorted by when they were archived. An automation's own chat is never listed; the
+    /// Automations page links to it.
     public func list(ownerID: String, archived: Bool = false) throws -> [ConversationSummary] {
-        let mine = try all().filter { $0.ownerID == ownerID && ($0.archivedAt != nil) == archived }
+        let mine = try all().filter { $0.ownerID == ownerID && $0.automationID == nil && ($0.archivedAt != nil) == archived }
         let sorted = archived
             ? mine.sorted { ($0.archivedAt ?? .distantPast) > ($1.archivedAt ?? .distantPast) }
             : mine.sorted { $0.updatedAt > $1.updatedAt }
@@ -78,8 +82,8 @@ public actor ConversationStore {
         guard var conversation = try get(id: id, ownerID: ownerID) else { throw ConversationError.notFound }
         conversation.messages.append(message)
         conversation.updatedAt = Date()
-        // Writing in an archived chat brings it back to the sidebar.
-        if message.role == .user { conversation.archivedAt = nil }
+        // Writing in an archived chat brings it back to the sidebar. An automatic run does not.
+        if message.role == .user && !message.scheduled { conversation.archivedAt = nil }
         if conversation.title == "New conversation", message.role == .user {
             let title = message.text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             if !title.isEmpty { conversation.title = String(title.prefix(72)) }
@@ -128,109 +132,19 @@ public actor ConversationStore {
         return conversation
     }
 
-    /// Stores or clears the conversation's recurring schedule. Pass `nil` to cancel it.
-    @discardableResult
-    public func setSchedule(id: UUID, ownerID: String, schedule: ConversationSchedule?) throws -> Conversation {
-        guard var conversation = try get(id: id, ownerID: ownerID) else { throw ConversationError.notFound }
-        conversation.schedule = schedule
+    // MARK: Old per-chat automation
+
+    /// Chats that still hold a schedule or triggers from before automations moved to their own
+    /// store. `AutomationStore.migrate` moves them and then clears them here.
+    public func legacyAutomations() throws -> [Conversation] {
+        try all().filter { $0.schedule != nil || !$0.triggers.isEmpty }
+    }
+
+    public func clearLegacyAutomations(id: UUID, ownerID: String) throws {
+        guard var conversation = try get(id: id, ownerID: ownerID) else { return }
+        conversation.schedule = nil
+        conversation.triggers = []
         try save(conversation)
-        return conversation
-    }
-
-    /// Advances a schedule after the server fired it: records the run and computes the next due
-    /// time. The scheduler calls this right after dispatch, so a crash mid-run still counts.
-    @discardableResult
-    public func markScheduleRun(id: UUID, ownerID: String, now: Date = Date()) throws -> Conversation {
-        guard var conversation = try get(id: id, ownerID: ownerID),
-              var schedule = conversation.schedule else { throw ConversationError.notFound }
-        schedule.lastRunAt = now
-        schedule.nextRunAt = schedule.next(after: now, in: conversation.zone)
-        conversation.schedule = schedule
-        try save(conversation)
-        return conversation
-    }
-
-    /// Records how a scheduled run ended. Repeated failures pause the schedule.
-    @discardableResult
-    public func recordScheduleOutcome(id: UUID, ownerID: String, succeeded: Bool, now: Date = Date()) throws -> Conversation? {
-        guard var conversation = try get(id: id, ownerID: ownerID), var schedule = conversation.schedule else { return nil }
-        schedule.recordOutcome(succeeded: succeeded, now: now)
-        conversation.schedule = schedule
-        try save(conversation)
-        return conversation
-    }
-
-    /// Every scheduled conversation that is due, across all owners. The scheduler polls this.
-    /// Paused schedules and archived chats are left out.
-    public func dueSchedules(now: Date = Date()) throws -> [(conversationID: UUID, ownerID: String, schedule: ConversationSchedule)] {
-        var due: [(UUID, String, ConversationSchedule)] = []
-        for conversation in try all() where conversation.archivedAt == nil {
-            guard let schedule = conversation.schedule, !schedule.isPaused, schedule.nextRunAt <= now else { continue }
-            due.append((conversation.id, conversation.ownerID, schedule))
-        }
-        return due
-    }
-
-    // MARK: Triggers
-
-    /// Adds a trigger, up to `ConversationTrigger.maxPerConversation` per chat.
-    public func addTrigger(id: UUID, ownerID: String, trigger: ConversationTrigger) throws -> Result<ConversationTrigger, TriggerError> {
-        guard var conversation = try get(id: id, ownerID: ownerID) else { throw ConversationError.notFound }
-        guard conversation.triggers.count < ConversationTrigger.maxPerConversation else { return .failure(.tooMany) }
-        conversation.triggers.append(trigger)
-        try save(conversation)
-        return .success(trigger)
-    }
-
-    /// Removes a trigger by its full ID or a unique prefix of it (Ada sees the first 8 characters).
-    public func removeTrigger(id: UUID, ownerID: String, triggerID: String) throws -> Result<ConversationTrigger, TriggerError> {
-        guard var conversation = try get(id: id, ownerID: ownerID) else { throw ConversationError.notFound }
-        let needle = triggerID.trimmingCharacters(in: .whitespaces).uppercased()
-        let matches = conversation.triggers.filter { !needle.isEmpty && $0.id.uuidString.hasPrefix(needle) }
-        guard matches.count == 1, let match = matches.first else { return .failure(.notFound) }
-        conversation.triggers.removeAll { $0.id == match.id }
-        try save(conversation)
-        return .success(match)
-    }
-
-    /// Changes one trigger in place. Returns nil when the chat or trigger is gone.
-    @discardableResult
-    public func updateTrigger(id: UUID, ownerID: String, triggerID: UUID, _ update: (inout ConversationTrigger) -> Void) throws -> ConversationTrigger? {
-        guard var conversation = try get(id: id, ownerID: ownerID),
-              let index = conversation.triggers.firstIndex(where: { $0.id == triggerID }) else { return nil }
-        update(&conversation.triggers[index])
-        try save(conversation)
-        return conversation.triggers[index]
-    }
-
-    /// Clears a trigger's pause and failure count.
-    public func resumeTrigger(id: UUID, ownerID: String, triggerID: UUID) throws -> Conversation? {
-        guard try updateTrigger(id: id, ownerID: ownerID, triggerID: triggerID, { $0.resume() }) != nil else { return nil }
-        return try get(id: id, ownerID: ownerID)
-    }
-
-    /// The webhook trigger whose secret token this is, in a chat that isn't archived.
-    public func webhookTrigger(token: String) throws -> (conversationID: UUID, ownerID: String, trigger: ConversationTrigger)? {
-        guard token.count == 64 else { return nil }
-        for conversation in try all() where conversation.archivedAt == nil {
-            for trigger in conversation.triggers where trigger.kind == .webhook {
-                if let stored = trigger.token, Self.constantTimeEqual(stored, token) {
-                    return (conversation.id, conversation.ownerID, trigger)
-                }
-            }
-        }
-        return nil
-    }
-
-    /// Gmail triggers that are not paused, in chats that aren't archived.
-    public func gmailTriggers() throws -> [(conversationID: UUID, ownerID: String, trigger: ConversationTrigger)] {
-        var found: [(UUID, String, ConversationTrigger)] = []
-        for conversation in try all() where conversation.archivedAt == nil {
-            for trigger in conversation.triggers where trigger.kind == .gmail && !trigger.isPaused {
-                found.append((conversation.id, conversation.ownerID, trigger))
-            }
-        }
-        return found
     }
 
     static func constantTimeEqual(_ a: String, _ b: String) -> Bool {

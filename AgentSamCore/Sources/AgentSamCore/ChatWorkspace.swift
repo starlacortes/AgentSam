@@ -255,7 +255,7 @@ public enum ChatWorkspaceTools {
             ),
             APIToolDef(
                 name: "chat_schedule_run",
-                description: "Schedule this conversation to run a prompt automatically, either every N minutes or at a set local time on chosen days (\"weekdays at 08:00\"), so work you would otherwise repeat on request (an hourly refresh, a morning digest, a periodic check) happens without the user asking each time. The platform sends the prompt for the user; you run it with your normal tools each time it fires. A chat has one schedule; setting it again replaces it. It pauses itself after 3 failed runs in a row. To react to new email or a webhook instead, use chat_trigger_add.",
+                description: "Schedule this conversation to run a prompt automatically, either every N minutes or at a set local time on chosen days (\"weekdays at 08:00\"), so work you would otherwise repeat on request (an hourly refresh, a morning digest, a periodic check) happens without the user asking each time. The platform sends the prompt for the user; you run it with your normal tools each time it fires. A chat has one schedule; setting it again replaces it. It pauses itself after 3 failed runs in a row. It is saved as an automation the user sees on the Automations page, with each run's answer. To react to new email or a webhook instead, use chat_trigger_add.",
                 parameters: .object([
                     ("type", .string("object")),
                     ("properties", .object([
@@ -267,6 +267,7 @@ public enum ChatWorkspaceTools {
                         ])),
                         ("at", .object([("type", .string("string")), ("description", .string("A local time of day in 24-hour HH:MM, e.g. \"08:00\", in the user's time zone. Use this instead of intervalMinutes for set times"))])),
                         ("days", .object([("type", .string("string")), ("description", .string("With `at`: \"every day\" (default), \"weekdays\", \"weekends\", or days such as \"mon,wed,fri\""))])),
+                        ("name", .object([("type", .string("string")), ("description", .string("Optional short name shown on the Automations page, e.g. \"Morning digest\""))])),
                     ])),
                     ("required", .array([.string("prompt")])),
                 ])
