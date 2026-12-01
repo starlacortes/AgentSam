@@ -36,6 +36,12 @@ final class AdaConfigTests: XCTestCase {
         XCTAssertFalse(AdaConfig.isSameServer(URL(string: "https://ada.example.com:8443/")!, as: server))
     }
 
+    func testRecognisesGoogleSignIn() {
+        XCTAssertTrue(AdaConfig.isGoogleSignIn(URL(string: "https://accounts.google.com/o/oauth2/v2/auth?x=1")!))
+        XCTAssertFalse(AdaConfig.isGoogleSignIn(URL(string: "https://www.google.com/")!))
+        XCTAssertFalse(AdaConfig.isGoogleSignIn(URL(string: "https://example.com/accounts.google.com")!))
+    }
+
     func testSafeFilename() {
         XCTAssertEqual(AdaConfig.safeFilename("report.md"), "report.md")
         XCTAssertEqual(AdaConfig.safeFilename("../../etc/passwd"), "passwd")

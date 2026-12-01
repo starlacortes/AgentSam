@@ -3,6 +3,7 @@ import SwiftUI
 /// The whole app: Ada's web app full screen, with a small screen to choose the server and one for when it can't be reached.
 struct AdaRootView: View {
     @ObservedObject var model: AdaModel
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ZStack {
@@ -11,6 +12,9 @@ struct AdaRootView: View {
                 // Keep the keyboard out of the way but let the page run under the notch and home bar.
                 AdaWebView(model: model).ignoresSafeArea(.container)
             }
+            if model.serverURL != nil, !model.hasLoaded, model.loadError == nil, !model.isChoosingServer {
+                SplashView().transition(.opacity)
+            }
             if let error = model.loadError, model.serverURL != nil, !model.isChoosingServer {
                 UnreachableView(model: model, message: error)
             }
@@ -18,8 +22,50 @@ struct AdaRootView: View {
                 ServerSetupView(model: model)
             }
         }
+        .overlay(alignment: .top) {
+            LoadingBar(progress: model.progress, active: model.isLoading && model.hasLoaded)
+        }
+        .animation(.easeOut(duration: 0.25), value: model.hasLoaded)
+        .onChange(of: scenePhase) { phase in
+            if phase == .active { model.returnedToApp() }
+        }
         .preferredColorScheme(.dark)
         .tint(AdaTheme.gold)
+    }
+}
+
+/// Shown while Ada's page is first loading, instead of a blank screen.
+struct SplashView: View {
+    @State private var pulse = false
+
+    var body: some View {
+        ZStack {
+            AdaTheme.background.ignoresSafeArea()
+            AdaMark()
+                .frame(width: 64, height: 64)
+                .opacity(pulse ? 1 : 0.5)
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
+        }
+    }
+}
+
+/// A thin gold line at the top while a page loads.
+struct LoadingBar: View {
+    let progress: Double
+    let active: Bool
+
+    var body: some View {
+        GeometryReader { proxy in
+            Rectangle()
+                .fill(AdaTheme.gold)
+                .frame(width: proxy.size.width * max(0.05, min(progress, 1)), height: 2)
+                .opacity(active ? 1 : 0)
+                .animation(.easeOut(duration: 0.25), value: progress)
+        }
+        .frame(height: 2)
+        .allowsHitTesting(false)
     }
 }
 
