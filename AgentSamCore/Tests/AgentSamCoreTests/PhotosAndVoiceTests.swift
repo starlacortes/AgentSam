@@ -226,14 +226,15 @@ final class PhotosAndVoiceTests: XCTestCase {
     }
 
     func testSpokenMessagesGetTheVoiceStyle() async throws {
-        let (engine, conversations) = try await makeEngine(model: "stub") { _, _, _, system, _, _ in
+        let (engine, conversations) = try await makeEngine(model: "stub") { _, _, _, system, messages, _ in
             if system.contains("spoken acknowledgement") { return LLMReply(message: .assistant("On it."), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Decide how to handle") {
                 XCTAssertTrue(system.contains("talking by voice"))
                 return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub")
             }
             if system.contains("workspace Markdown memory") { return LLMReply(message: .assistant("# Memory"), inputTokens: 0, outputTokens: 0, model: "stub") }
-            XCTAssertTrue(system.hasSuffix(ConversationPrompts.voiceStyle(language: "en")))
+            XCTAssertFalse(system.contains("VOICE REPLY"), "the voice rules ride in the user turn, so the system prompt stays cached")
+            XCTAssertTrue(messages.last?.content?.contains("VOICE REPLY") == true)
             return LLMReply(message: .assistant("Short answer."), inputTokens: 0, outputTokens: 0, model: "stub")
         }
         let conversation = try await conversations.create(ownerID: "owner")
@@ -264,7 +265,10 @@ final class PhotosAndVoiceTests: XCTestCase {
         var spoken = typed
         spoken.spoken = true
         XCTAssertFalse(ConversationPrompts.directResponseSystem(coordinator: ada, context: typed, connectorTools: [], hasLinkedMissions: false, store: prompts, language: "en").contains("VOICE REPLY"))
-        XCTAssertTrue(ConversationPrompts.directResponseSystem(coordinator: ada, context: spoken, connectorTools: [], hasLinkedMissions: false, store: prompts, language: "en").contains("VOICE REPLY"))
+        XCTAssertFalse(typed.userTurn("Hi").contains("VOICE REPLY"))
+        // A spoken chat reply gets the voice rules in its user turn; the system prompt stays the same.
+        XCTAssertTrue(spoken.userTurn("Hi").contains("VOICE REPLY"))
+        XCTAssertFalse(ConversationPrompts.directResponseSystem(coordinator: ada, context: spoken, connectorTools: [], hasLinkedMissions: false, store: prompts, language: "en").contains("VOICE REPLY"))
         XCTAssertTrue(ConversationPrompts.consolidationSystem(coordinator: ada, context: spoken, store: prompts, language: "es").contains("natural Spanish"))
     }
 

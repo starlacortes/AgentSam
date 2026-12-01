@@ -191,6 +191,35 @@ final class StreamingClientTests: XCTestCase {
         XCTAssertFalse(json.contains("stream"))
     }
 
+    /// The final "answer now" call keeps the tool list (so the request's cached prefix holds) and
+    /// switches calls off with tool_choice instead of dropping the tools.
+    func testAnswerNowCallKeepsToolsButForbidsCalls() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ChunkedSSEProtocol.self]
+        let llm = LLMClient(session: URLSession(configuration: config))
+        let tools = [APIToolDef(name: "chat_list_files", description: "List files", parameters: .object(["type": .string("object")]))]
+        ChunkedSSEProtocol.status = 200
+
+        ChunkedSSEProtocol.chunks = ["data: {\"choices\":[{\"delta\":{\"content\":\"Done.\"}}]}\n\ndata: [DONE]\n\n"]
+        let openAI = ProviderConfig(id: "o", name: "O", kind: .openAICompatible, baseURL: "https://example.test/v1", models: ["m"])
+        let reply = try await llm.complete(provider: openAI, key: "k", model: "m", system: "s", messages: [.user("hi")], tools: tools, allowToolCalls: false, onDelta: { _ in })
+        XCTAssertEqual(reply.message.content, "Done.")
+        var body = String(decoding: ChunkedSSEProtocol.lastBody ?? Data(), as: UTF8.self)
+        XCTAssertTrue(body.contains(#""tool_choice":"none""#), body)
+        XCTAssertTrue(body.contains("chat_list_files"))
+        _ = try await llm.complete(provider: openAI, key: "k", model: "m", system: "s", messages: [.user("hi")], tools: tools, onDelta: { _ in })
+        body = String(decoding: ChunkedSSEProtocol.lastBody ?? Data(), as: UTF8.self)
+        XCTAssertTrue(body.contains(#""tool_choice":"auto""#), body)
+
+        ChunkedSSEProtocol.chunks = [
+            "event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Done.\"}}\n\n",
+        ]
+        _ = try await llm.complete(provider: provider, key: "k", model: "m", system: "s", messages: [.user("hi")], tools: tools, allowToolCalls: false, onDelta: { _ in })
+        body = String(decoding: ChunkedSSEProtocol.lastBody ?? Data(), as: UTF8.self)
+        XCTAssertTrue(body.contains(#""tool_choice":{"type":"none"}"#), body)
+        XCTAssertTrue(body.contains("chat_list_files"))
+    }
+
     func testAnthropicRequestMarksCacheBreakpoints() throws {
         let messages = AnthropicClient.withCacheBreakpoint(AnthropicClient.translate(messages: [.user("first"), .assistant("reply"), .user("second")]))
         let wire = AnthropicClient.WireRequest(model: "m", system: AnthropicClient.systemBlocks("stable"), messages: messages, tools: nil, max_tokens: 1, temperature: nil, stream: nil)

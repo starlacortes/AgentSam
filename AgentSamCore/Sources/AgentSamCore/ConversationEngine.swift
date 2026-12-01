@@ -525,9 +525,24 @@ public actor ConversationEngine {
         return "\(call.function.name) \(shortArguments) → \(result)"
     }
 
-    static func chatTurns(from history: [ConversationMessage], limit: Int = 40, characters: Int = 6_000, images: [UUID: [APIImage]] = [:]) -> [APIMessage] {
+    /// How many recent messages a chat call carries at least.
+    static let historyLimit = 40
+    /// Older messages leave the window this many at a time, so its first message (and with it the
+    /// cached prefix of the conversation) stays the same for several turns instead of moving every turn.
+    static let historyBlock = 10
+
+    /// The messages a chat call sends: at least the last `limit`, at most `limit + block - 1`, and
+    /// the first one only moves in steps of `block`.
+    static func historyWindow<C: Collection>(_ history: C, limit: Int = historyLimit, block: Int = historyBlock) -> C.SubSequence {
+        let overflow = history.count - limit
+        guard overflow > 0 else { return history[...] }
+        let dropped = block > 1 ? (overflow / block) * block : overflow
+        return history.dropFirst(dropped)
+    }
+
+    static func chatTurns(from history: [ConversationMessage], limit: Int = historyLimit, characters: Int = 6_000, images: [UUID: [APIImage]] = [:]) -> [APIMessage] {
         var turns: [APIMessage] = []
-        for message in history.suffix(limit) {
+        for message in historyWindow(history, limit: limit) {
             let role = message.role == .user ? "user" : "assistant"
             // Raw tool-call markup from an earlier reply teaches the model to write calls as text again.
             var body = String(DSMLToolCalls.strip(message.text).prefix(characters))
@@ -602,10 +617,10 @@ public actor ConversationEngine {
         // A message that asks for a card or a click gets those tools from the first call.
         var offeredTools = direct.offered.revealing(askedFor: userText)
         let system = ConversationPrompts.directResponseSystem(coordinator: coordinator, context: context, connectorTools: connectorTools, hasLinkedMissions: !context.missionIDs.isEmpty, hasExtendedTools: access != nil, store: promptStore, language: language)
-        let text = context.userTurn(userText)
-        // The context now rides in the user turn instead of the system prompt; budget for it on top
-        // of the conversation, as before, so it doesn't crowd out earlier turns.
-        let allowance = ConversationCompactor.estimateTokens(context.turnPreamble)
+        let text = context.userTurn(userText, language: language)
+        // The context (and, when talking, the voice rules) rides in the user turn instead of the
+        // system prompt; budget for it on top of the conversation, so it doesn't crowd out earlier turns.
+        let allowance = max(0, ConversationCompactor.estimateTokens(text) - ConversationCompactor.estimateTokens(userText))
         var messages = Self.chatTurns(from: history.dropLast(), images: photoInput.history)
         messages.append(.user(text, images: photoInput.current))
         let state = ToolRunState()
@@ -664,7 +679,9 @@ public actor ConversationEngine {
                 ? "Ya no quedan pasos de herramientas para esta respuesta. Responde ahora con lo que ya sabes, sin llamar a herramientas, y di qué falta si no pudiste terminar."
                 : "No tool steps are left for this reply. Answer now with what you already have, without calling any tools, and say what is still missing if you could not finish."))
         }
-        let final = try await completeDirect(coordinator: coordinator, system: system, messages: messages, tools: nil, maxTokens: context.spoken ? Self.voiceMaxTokens : nil, contextAllowance: allowance, summaries: summaries, onDelta: streamer(for: ref)?.handler)
+        // The same tool list as every round before, with calls switched off: dropping the list
+        // would change the request's prefix and lose the provider's cache for the whole reply.
+        let final = try await completeDirect(coordinator: coordinator, system: system, messages: messages, tools: offeredTools.definitions, maxTokens: context.spoken ? Self.voiceMaxTokens : nil, allowToolCalls: false, contextAllowance: allowance, summaries: summaries, onDelta: streamer(for: ref)?.handler)
         let answer = final.message.content ?? ""
         if answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return language == "es"
@@ -1446,7 +1463,7 @@ public actor ConversationEngine {
 
     /// Every model call the engine makes goes through here, so each one is costed and logged.
     /// `purpose` says in the log what the call was for.
-    private func complete(coordinator: AgentProfile, system: String, messages: [APIMessage], tools: [APIToolDef]?, maxTokens: Int? = nil, purpose: String = "other", onDelta: TextDeltaHandler? = nil) async throws -> LLMReply {
+    private func complete(coordinator: AgentProfile, system: String, messages: [APIMessage], tools: [APIToolDef]?, maxTokens: Int? = nil, purpose: String = "other", allowToolCalls: Bool = true, onDelta: TextDeltaHandler? = nil) async throws -> LLMReply {
         let registry = ProviderRegistry(providers: await store.loadProviders())
         guard let provider = registry.provider(id: coordinator.providerID) else { throw ConversationError.noProvider }
         let trace = ReplyTrace.current
@@ -1463,9 +1480,12 @@ public actor ConversationEngine {
         let reply: LLMReply
         do {
             if let completionOverride {
-                reply = try await completionOverride(provider, keyRing.get(provider.keyAccount) ?? "", coordinator, system, messages, tools)
+                // The test hook sees a call that may not use tools as one without tools.
+                var overridden = try await completionOverride(provider, keyRing.get(provider.keyAccount) ?? "", coordinator, system, messages, allowToolCalls ? tools : nil)
+                if !allowToolCalls { overridden.message.tool_calls = nil }
+                reply = overridden
             } else {
-                reply = try await client.complete(provider: provider, key: keyRing.get(provider.keyAccount) ?? "", model: coordinator.model, system: system, messages: messages, tools: tools, temperature: coordinator.temperature, maxTokens: maxTokens, onDelta: timedDelta)
+                reply = try await client.complete(provider: provider, key: keyRing.get(provider.keyAccount) ?? "", model: coordinator.model, system: system, messages: messages, tools: tools, temperature: coordinator.temperature, maxTokens: maxTokens, allowToolCalls: allowToolCalls, onDelta: timedDelta)
             }
         } catch {
             EngineLog.write(.info, ModelCallLog.failureLine(conversation: trace?.conversation ?? "-", call: call, purpose: purpose, provider: provider.id, model: coordinator.model, error: error, totalMilliseconds: ModelCallLog.milliseconds(since: started)))
@@ -1494,7 +1514,7 @@ public actor ConversationEngine {
         }
     }
 
-    private func completeDirect(coordinator: AgentProfile, system: String, messages: [APIMessage], tools: [APIToolDef]?, maxTokens: Int? = nil, purpose: String = "reply", contextAllowance: Int = 0, summaries: ConversationCompactor.SummaryState = .init(), onDelta: TextDeltaHandler? = nil) async throws -> LLMReply {
+    private func completeDirect(coordinator: AgentProfile, system: String, messages: [APIMessage], tools: [APIToolDef]?, maxTokens: Int? = nil, purpose: String = "reply", allowToolCalls: Bool = true, contextAllowance: Int = 0, summaries: ConversationCompactor.SummaryState = .init(), onDelta: TextDeltaHandler? = nil) async throws -> LLMReply {
         var budget = ModelLimits.conversationBudget(model: coordinator.model) + contextAllowance
         var overflowRetries = 0
         var messages = messages
@@ -1505,7 +1525,7 @@ public actor ConversationEngine {
                 return reply?.message.content
             }, state: summaries)
             do {
-                return try await complete(coordinator: coordinator, system: system, messages: compacted.messages, tools: tools, maxTokens: maxTokens, purpose: purpose, onDelta: onDelta)
+                return try await complete(coordinator: coordinator, system: system, messages: compacted.messages, tools: tools, maxTokens: maxTokens, purpose: purpose, allowToolCalls: allowToolCalls, onDelta: onDelta)
             } catch let error as LLMError where error.isContextOverflow {
                 overflowRetries += 1
                 guard overflowRetries <= 2 else { throw error }
@@ -1730,7 +1750,7 @@ public actor ConversationEngine {
         let query = userMessage.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard query.count >= 12 else { return }
         // Replies still in the chat window are already in front of Ada.
-        let visible = Set(history.suffix(40).map(\.id))  // chatTurns sends the last 40
+        let visible = Set(Self.historyWindow(history.dropLast()).map(\.id))  // what chatTurns sends
         let matched = await memory.coverage.matches(ownerID: ownerID, query: query, excluding: visible)
         context.coverage = CoverageIndex.promptBlock(matched, timeZone: context.timeZone)
     }
