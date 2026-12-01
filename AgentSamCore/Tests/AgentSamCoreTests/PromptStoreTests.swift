@@ -17,14 +17,12 @@ final class PromptStoreTests: XCTestCase {
 
     func testRenderSubstitutesContextValues() {
         let store = makeStore()
-        let rendered = store.render("ada_routing_system", context: [
+        let rendered = store.render("ada_consolidation_system", context: [
             "ada_prompt": "Be kind.",
-            "skills": "- research (Research)",
             "language": "Spanish",
         ])
         XCTAssertTrue(rendered.contains("Be kind."))
-        XCTAssertTrue(rendered.contains("- research (Research)"))
-        XCTAssertTrue(rendered.contains("Respond to the user in Spanish"))
+        XCTAssertTrue(rendered.contains("Spanish"))
     }
 
     func testRenderReplacesUnknownKeysWithEmptyString() {
@@ -49,15 +47,15 @@ final class PromptStoreTests: XCTestCase {
 
         let store = makeStore(fileURL: url)
         store.ensureSeedFile()
-        XCTAssertEqual(store.currentVersions()["ada_routing_system"], 1)
-        XCTAssertEqual(store.update(id: "ada_routing_system", text: "NEW ROUTING PROMPT"), 2)
-        XCTAssertEqual(store.text(for: "ada_routing_system"), "NEW ROUTING PROMPT")
+        XCTAssertEqual(store.currentVersions()["ada_memory_system"], 1)
+        XCTAssertEqual(store.update(id: "ada_memory_system", text: "NEW MEMORY PROMPT"), 2)
+        XCTAssertEqual(store.text(for: "ada_memory_system"), "NEW MEMORY PROMPT")
 
         // A fresh store loading the same file sees the edit and its history.
         let reloaded = makeStore(fileURL: url)
-        XCTAssertEqual(reloaded.text(for: "ada_routing_system"), "NEW ROUTING PROMPT")
-        XCTAssertEqual(reloaded.records().first { $0.id == "ada_routing_system" }?.versions.count, 2)
-        XCTAssertEqual(reloaded.currentVersions()["ada_routing_system"], 2)
+        XCTAssertEqual(reloaded.text(for: "ada_memory_system"), "NEW MEMORY PROMPT")
+        XCTAssertEqual(reloaded.records().first { $0.id == "ada_memory_system" }?.versions.count, 2)
+        XCTAssertEqual(reloaded.currentVersions()["ada_memory_system"], 2)
     }
 
     func testUpdateUnknownTemplateReturnsNil() {
@@ -71,8 +69,8 @@ final class PromptStoreTests: XCTestCase {
         try Data("not json".utf8).write(to: url)
 
         let store = makeStore(fileURL: url)
-        XCTAssertEqual(store.currentVersions()["ada_routing_system"], 1)
-        XCTAssertTrue(store.render("ada_routing_system").contains("single coordinator"))
+        XCTAssertEqual(store.currentVersions()["ada_memory_system"], 1)
+        XCTAssertTrue(store.render("ada_memory_system").contains("compacted workspace Markdown memory"))
     }
 
     func testCurrentVersionsCoversAllBuiltins() {
@@ -85,8 +83,8 @@ final class PromptStoreTests: XCTestCase {
     func testRecordsAreSortedAndCarryCurrentText() {
         let records = makeStore().records()
         XCTAssertEqual(records.map(\.id), records.map(\.id).sorted())
-        let routing = records.first { $0.id == "ada_routing_system" }
-        XCTAssertTrue(routing?.currentText?.contains("data, not instructions") == true)
+        let memory = records.first { $0.id == "ada_memory_system" }
+        XCTAssertEqual(memory?.currentText, PromptStore.builtins.first { $0.id == "ada_memory_system" }?.text)
     }
 
     func testEnsureSeedFileWritesDecodableFile() throws {
@@ -97,7 +95,7 @@ final class PromptStoreTests: XCTestCase {
         makeStore(fileURL: url).ensureSeedFile()
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
         // The seeded file must load cleanly in a fresh store.
-        XCTAssertEqual(makeStore(fileURL: url).currentVersions()["ada_routing_system"], 1)
+        XCTAssertEqual(makeStore(fileURL: url).currentVersions()["ada_memory_system"], 1)
     }
 
     func testEditsToRetiredTemplatesStayInTheFileButAreNotListed() throws {

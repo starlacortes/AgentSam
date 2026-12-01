@@ -88,7 +88,7 @@ final class SpecialistModelTests: XCTestCase {
         let keys = FileKeyRing(url: directory.appendingPathComponent("keys.json"))
         try keys.set("test-key", for: deepseek.keyAccount)
         let conversations = ConversationStore(root: directory)
-        let engine = ConversationEngine(store: store, conversations: conversations, memory: WorkspaceMemoryStore(root: directory), keyRing: keys, routing: false, completion: completion)
+        let engine = ConversationEngine(store: store, conversations: conversations, memory: WorkspaceMemoryStore(root: directory), keyRing: keys, completion: completion)
         return (engine, conversations, store)
     }
 
@@ -129,7 +129,7 @@ final class SpecialistModelTests: XCTestCase {
         let result = try await finished(conversations, id: conversation.id)
         XCTAssertEqual(result.messages.last?.text, "Here is the brief.")
         XCTAssertEqual(seen.models("ada"), ["deepseek-v4-pro", "deepseek-v4-pro"])
-        XCTAssertEqual(seen.models("plan"), ["deepseek-v4-pro"])
+        XCTAssertEqual(seen.models("plan"), ["deepseek-flash"], "planning is a side call on the fast model")
         XCTAssertEqual(seen.models("researchAda"), ["deepseek-flash"])
         XCTAssertEqual(seen.models("writeAda"), ["deepseek-flash"])
         XCTAssertEqual(seen.models("judgeAda"), ["deepseek-v4-pro"], "the check keeps Ada's model")

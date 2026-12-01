@@ -41,7 +41,7 @@ public struct ConversationMessage: Codable, Identifiable, Hashable, Sendable {
     public var teamIDs: [UUID]
     public var proposal: TeamProposal?
     public var activity: [AgentActivity]
-    /// Visible progress steps (routing, connector reads, team work), shown while Ada works and afterwards on request.
+    /// Visible progress steps (thinking, connector reads, specialist work), shown while Ada works and afterwards on request.
     public var steps: [MessageStep]
     /// Short replies the user can send with one click: clarifying options or suggested follow-ups.
     public var quickReplies: [String]
@@ -502,45 +502,6 @@ public struct GuideState: Codable, Hashable, Sendable {
     public init(completed: Bool = false, resetAt: Date? = nil) {
         self.completed = completed
         self.resetAt = resetAt
-    }
-}
-
-public enum ConversationRoute: String, Codable, Sendable {
-    case direct = "DIRECT"
-    case solo = "SOLO"
-    /// Run one or more skills: the server assembles each skill's specialists and runs them as a mission.
-    case useSkill = "USE_SKILL"
-    /// Older routing prompts (kept by operators who edited theirs) still name teams; mapped to skills.
-    case routeTeam = "ROUTE_TEAM"
-    case proposeTeam = "PROPOSE_TEAM"
-    case clarify = "CLARIFY"
-}
-
-public struct ConversationDecision: Decodable, Sendable {
-    public var action: ConversationRoute
-    public var message: String?
-    /// For USE_SKILL: the skill IDs to run, at most three.
-    public var skillIDs: [String]?
-    public var teamIDs: [UUID]?
-    public var rationale: String?
-    /// For CLARIFY: two to four short answers the user can pick with one click.
-    public var options: [String]?
-
-    public init(action: ConversationRoute, message: String? = nil, skillIDs: [String]? = nil, teamIDs: [UUID]? = nil, rationale: String? = nil, options: [String]? = nil) {
-        self.action = action
-        self.message = message
-        self.skillIDs = skillIDs
-        self.teamIDs = teamIDs
-        self.rationale = rationale
-        self.options = options
-    }
-
-    public static func parse(_ text: String) -> ConversationDecision? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let start = trimmed.firstIndex(of: "{"), let end = trimmed.lastIndex(of: "}"), start < end else { return nil }
-        let json = String(trimmed[start...end])
-        guard let data = json.data(using: .utf8) else { return nil }
-        return try? JSONDecoder().decode(ConversationDecision.self, from: data)
     }
 }
 

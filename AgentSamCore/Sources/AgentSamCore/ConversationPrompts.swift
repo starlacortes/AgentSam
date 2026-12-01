@@ -295,24 +295,6 @@ public struct ConversationPromptContext: Sendable {
 }
 
 public enum ConversationPrompts {
-    /// `skills` is the catalog from `SkillTeams.catalog`. It also fills `{{roster}}`, so a routing
-    /// prompt an operator edited before skills existed still sees what Ada can bring in.
-    public static func routingSystem(coordinator: AgentProfile, skills: String, context: ConversationPromptContext, store: PromptStore, language: String) -> String {
-        let catalog = skills.isEmpty ? "No skills are turned on." : skills
-        var system = store.render("ada_routing_system", context: [
-            "ada_prompt": coordinator.systemPrompt,
-            "skills": catalog,
-            "roster": catalog,
-            "conversation_context": ConversationPromptContext.contextPointer,
-            "language": language == "es" ? "Spanish" : "English",
-        ])
-        system += "\n\n" + context.stableBlock
-        if context.spoken {
-            system += "\n\nThe user is talking by voice. A CLARIFY message is read aloud: make it one short spoken question, with options of a few words each."
-        }
-        return system
-    }
-
     /// The voice rules for a reply when the user is talking in voice mode. Chat replies carry them in
     /// the newest user turn (`userTurn`); a job's consolidation appends them to its system prompt.
     /// It is code, not a stored template, so it applies on every deployment and cannot drift from the voice UI.

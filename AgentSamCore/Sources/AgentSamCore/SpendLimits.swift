@@ -1,7 +1,7 @@
 import Foundation
 
 /// Estimated model spend for one reply, carried as a task-local so every model call made for that
-/// reply (routing, tool rounds, consolidation) adds to the same total.
+/// reply (tool rounds, specialists, jobs, consolidation) adds to the same total.
 public final class CostMeter: @unchecked Sendable {
     private let lock = NSLock()
     private var value: Double = 0
