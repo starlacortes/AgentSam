@@ -36,7 +36,6 @@ public actor ConversationStore {
 
     private func url(_ id: UUID) -> URL { directory.appendingPathComponent("\(id.uuidString).json") }
 
-<<<<<<< HEAD
     // MARK: Index
 
     /// What the chat list and lookups across chats need, kept in memory so they don't read and
@@ -75,8 +74,6 @@ public actor ConversationStore {
         loadedIndex?[conversation.id] = IndexEntry(conversation)
     }
 
-=======
->>>>>>> origin/main
     // MARK: Live replies
 
     /// Chats with a reply still running. Their newest state lives here, so streamed text does not
@@ -117,10 +114,7 @@ public actor ConversationStore {
     /// Keeps the in-memory copy current and, unless `persist` is false, writes the chat file.
     /// A chat with no running reply is always written and leaves memory.
     private func save(_ conversation: Conversation, persist: Bool = true) throws {
-<<<<<<< HEAD
         indexed(conversation)
-=======
->>>>>>> origin/main
         if conversation.messages.contains(where: { $0.status == .running }) {
             live[conversation.id] = conversation
             if !persist { return }
@@ -242,10 +236,7 @@ public actor ConversationStore {
         guard !conversation.messages.contains(where: { $0.status == .running }) else { throw ConversationError.alreadyRunning }
         try FileManager.default.removeItem(at: url(id))
         live[id] = nil
-<<<<<<< HEAD
         loadedIndex?[id] = nil
-=======
->>>>>>> origin/main
         if let gone = watchers.removeValue(forKey: id) { for continuation in gone.values { continuation.finish() } }
     }
 
