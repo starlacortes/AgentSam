@@ -1310,10 +1310,10 @@ final class ConversationTests: XCTestCase {
         XCTAssertNotEqual(changed, system)
         XCTAssertTrue(changed.hasSuffix("<about_user>\nPrefers short replies. Lives in Madrid.\n</about_user>"))
         XCTAssertEqual(changed.components(separatedBy: "<about_user>")[0], system.components(separatedBy: "<about_user>")[0])
-        // Voice rules come after it, so talking instead of typing also changes only the end.
+        // Voice rules ride in the user turn, so talking instead of typing changes nothing here.
         second.memory = "Prefers short replies."
         second.spoken = true
-        XCTAssertEqual(direct(second), system + ConversationPrompts.voiceStyle(language: "en"))
+        XCTAssertEqual(direct(second), system)
         // A job gets no chat turns, so its handoff still carries all of it as one text.
         XCTAssertTrue(second.missionHandoff.contains("Prefers short replies."))
         XCTAssertTrue(second.missionHandoff.contains("capabilities.md"))
@@ -1385,7 +1385,7 @@ final class ConversationTests: XCTestCase {
         XCTAssertTrue(context.missionHandoff.contains("Ada: Here is a draft outline."))
     }
 
-    func testSpokenRepliesAreNotAskedToCiteIDs() {
+    func testTypedAndSpokenRepliesShareOneSystemPrompt() {
         let prompts = PromptStore(builtins: PromptStore.builtins)
         let tools = [APIToolDef(name: "gmail_search", description: "Search Gmail", parameters: .object(["type": .string("object")]))]
         let ada = AgentProfile.rosterTemplates[0]
@@ -1394,9 +1394,16 @@ final class ConversationTests: XCTestCase {
         spoken.spoken = true
         let text = ConversationPrompts.directResponseSystem(coordinator: ada, context: typed, connectorTools: tools, hasLinkedMissions: false, store: prompts, language: "en")
         let voice = ConversationPrompts.directResponseSystem(coordinator: ada, context: spoken, connectorTools: tools, hasLinkedMissions: false, store: prompts, language: "en")
-        XCTAssertTrue(text.contains("Cite relevant message"))
-        XCTAssertFalse(voice.contains("Cite relevant message"))
+        // Talking instead of typing must not change the cached system prompt.
+        XCTAssertEqual(text, voice)
+        XCTAssertTrue(voice.contains("never in sentences read aloud"))
         XCTAssertTrue(voice.contains("gmail_search"))
+        // The voice rules ride in the newest user turn instead, before the person's words.
+        let turn = spoken.userTurn("How are the ads?", language: "es")
+        XCTAssertTrue(turn.contains("VOICE REPLY"))
+        XCTAssertTrue(turn.contains("natural Spanish"))
+        XCTAssertTrue(turn.hasSuffix("<user_message>\nHow are the ads?\n</user_message>"))
+        XCTAssertFalse(typed.userTurn("How are the ads?").contains("VOICE REPLY"))
     }
 
     func testEveryDirectToolHasAFriendlyStepLabel() {

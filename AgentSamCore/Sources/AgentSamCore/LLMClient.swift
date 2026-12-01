@@ -42,6 +42,7 @@ public struct LLMClient: Sendable {
         tools: [APIToolDef]? = nil,
         temperature: Double? = nil,
         maxTokens: Int? = nil,
+        allowToolCalls: Bool = true,
         onDelta: TextDeltaHandler? = nil
     ) async throws -> LLMReply {
         // Some models (DeepSeek in particular) write tool calls into the text as DSML markup. Keep that markup
@@ -53,16 +54,17 @@ public struct LLMClient: Sendable {
             reply = try await AnthropicClient(session: session, streaming: streaming).complete(
                 provider: provider, key: key, model: model, system: system,
                 messages: messages, tools: tools, temperature: temperature,
-                maxTokens: maxTokens, onDelta: filtered
+                maxTokens: maxTokens, allowToolCalls: allowToolCalls, onDelta: filtered
             )
         case .openAICompatible:
             reply = try await OpenAICompatClient(session: session, streaming: streaming).complete(
                 provider: provider, key: key, model: model, system: system,
                 messages: messages, tools: tools, temperature: temperature,
-                maxTokens: maxTokens, onDelta: filtered
+                maxTokens: maxTokens, allowToolCalls: allowToolCalls, onDelta: filtered
             )
         }
-        reply.message = DSMLToolCalls.normalize(reply.message, toolsOffered: !(tools ?? []).isEmpty)
+        if !allowToolCalls { reply.message.tool_calls = nil }
+        reply.message = DSMLToolCalls.normalize(reply.message, toolsOffered: allowToolCalls && !(tools ?? []).isEmpty)
         return reply
     }
 
@@ -208,6 +210,7 @@ public struct OpenAICompatClient: Sendable {
         tools: [APIToolDef]? = nil,
         temperature: Double? = nil,
         maxTokens: Int? = nil,
+        allowToolCalls: Bool = true,
         onDelta: TextDeltaHandler? = nil
     ) async throws -> LLMReply {
         let wire = [WireMessage(role: "system", content: system)]
@@ -216,7 +219,8 @@ public struct OpenAICompatClient: Sendable {
             model: model,
             messages: wire,
             tools: tools?.isEmpty == true ? nil : tools,
-            tool_choice: tools == nil ? nil : "auto",
+            // "none" still sends the tool list, so the request keeps the same cached prefix.
+            tool_choice: tools?.isEmpty != false ? nil : (allowToolCalls ? "auto" : "none"),
             temperature: temperature ?? 0.3,
             max_tokens: maxTokens,
             stream: onDelta == nil ? nil : true
