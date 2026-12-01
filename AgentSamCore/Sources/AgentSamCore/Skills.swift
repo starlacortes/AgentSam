@@ -198,6 +198,20 @@ public actor SkillStore {
     private let url: URL?
     private var file: StoreFile
 
+    /// The team store and its change count at the last `migrateTeams`, so an unchanged store is not read again.
+    private var lastTeamCheck: (store: ObjectIdentifier, changes: Int)?
+
+    /// Turns saved teams into skills, reading the teams only when the store says they changed since
+    /// the last call (always on the first). Runs before each message, so it must be cheap.
+    public func migrateTeams(from store: MissionStore, skipping skipped: Set<UUID> = []) async {
+        let key = ObjectIdentifier(store)
+        let changes = await store.teamChangeCount()
+        if let last = lastTeamCheck, last.store == key, last.changes == changes { return }
+        let teams = await store.loadTeams()
+        _ = migrate(teams: teams, skipping: skipped)
+        lastTeamCheck = (key, changes)
+    }
+
     public init(root: URL?) {
         self.url = root?.appendingPathComponent("skills.json")
         if let url, let data = try? Data(contentsOf: url), let decoded = try? Self.decoder.decode(StoreFile.self, from: data) {

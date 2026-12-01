@@ -102,7 +102,7 @@ final class ConversationAPITests: XCTestCase {
             XCTAssertEqual(res.status, .badRequest)
         })
         // "Never delete" keeps even an old archive.
-        let store = ConversationStore(root: directory)
+        let store = try XCTUnwrap(app.storage[ServerContextKey.self]).conversations
         try await store.setArchived(id: archived.id, ownerID: "shared-server-token", archived: true, now: Date().addingTimeInterval(-40 * 86_400))
         try await app.test(.PUT, "api/workspace/archive", beforeRequest: { req in
             self.authorize(&req)
@@ -139,7 +139,7 @@ final class ConversationAPITests: XCTestCase {
 
     func testWritingInAnArchivedChatRestoresIt() async throws {
         let conversation = try await createConversation()
-        let store = ConversationStore(root: directory)
+        let store = try XCTUnwrap(app.storage[ServerContextKey.self]).conversations
         try await store.setArchived(id: conversation.id, ownerID: "shared-server-token", archived: true)
         let updated = try await store.append(id: conversation.id, ownerID: "shared-server-token", message: ConversationMessage(role: .user, text: "Back to this"))
         XCTAssertNil(updated.archivedAt)
@@ -365,7 +365,7 @@ final class ConversationAPITests: XCTestCase {
             adminID = try res.content.decode(MeResponse.self).user?.id
         })
         let owner = try XCTUnwrap(adminID?.uuidString)
-        let store = ConversationStore(root: directory)
+        let store = try XCTUnwrap(app.storage[ServerContextKey.self]).conversations
         let conversation = try await store.create(ownerID: owner)
         let accounts = try XCTUnwrap(app.storage[ServerContextKey.self]).accounts
         let passwordHash = try await Passwords.hash("member test password")
@@ -434,7 +434,7 @@ final class ConversationAPITests: XCTestCase {
         try await app.test(.GET, "api/conversations/\(sameProject.id.uuidString)/project/files", beforeRequest: authorize, afterResponse: { res async throws in
             XCTAssertEqual(try res.content.decode([String].self), ["assets/sample.bin", "index.html"])
         })
-        let otherOwner = try await ConversationStore(root: directory).create(ownerID: "another-owner", projectName: "Launch")
+        let otherOwner = try await XCTUnwrap(app.storage[ServerContextKey.self]).conversations.create(ownerID: "another-owner", projectName: "Launch")
         try await app.test(.GET, "api/conversations/\(otherOwner.id.uuidString)/project/files", beforeRequest: authorize, afterResponse: { res async in
             XCTAssertEqual(res.status, .notFound)
         })

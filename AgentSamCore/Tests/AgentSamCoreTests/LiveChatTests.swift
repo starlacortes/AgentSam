@@ -100,4 +100,39 @@ final class LiveChatTests: XCTestCase {
         let left = await store.watcherCount(id: chat.id)
         XCTAssertEqual(left, 0)
     }
+
+    func testTheChatIndexFollowsSavesWithoutRereadingFiles() async throws {
+        let store = ConversationStore(root: directory)
+        let first = try await store.create(ownerID: "owner", title: "First")
+        let second = try await store.create(ownerID: "owner", title: "Second")
+        _ = try await store.create(ownerID: "someone-else", title: "Theirs")
+        var list = try await store.list(ownerID: "owner")
+        XCTAssertEqual(Set(list.map(\.id)), [first.id, second.id])
+
+        let mission = UUID()
+        var reply = ConversationMessage(role: .assistant, text: "Started a task")
+        reply.missionIDs = [mission]
+        _ = try await store.append(id: first.id, ownerID: "owner", message: reply)
+        list = try await store.list(ownerID: "owner")
+        XCTAssertEqual(list.first?.id, first.id, "the chat written last comes first")
+        let owner = await store.ownerOfMission(mission)
+        XCTAssertEqual(owner, "owner")
+
+        _ = try await store.setArchived(id: second.id, ownerID: "owner", archived: true)
+        list = try await store.list(ownerID: "owner")
+        XCTAssertEqual(list.map(\.id), [first.id])
+        let archived = try await store.list(ownerID: "owner", archived: true)
+        XCTAssertEqual(archived.map(\.id), [second.id])
+
+        try await store.delete(id: first.id, ownerID: "owner")
+        list = try await store.list(ownerID: "owner")
+        XCTAssertTrue(list.isEmpty)
+        let gone = await store.ownerOfMission(mission)
+        XCTAssertNil(gone)
+
+        // A new store builds the same index from disk.
+        let reopened = ConversationStore(root: directory)
+        let fromDisk = try await reopened.list(ownerID: "owner", archived: true)
+        XCTAssertEqual(fromDisk.map(\.id), [second.id])
+    }
 }

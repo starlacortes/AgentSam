@@ -55,6 +55,32 @@ final class SkillsTests: XCTestCase {
         XCTAssertTrue(third.isEmpty)
     }
 
+    func testTeamsAreReadAgainOnlyAfterOneChanges() async throws {
+        let store = MissionStore(root: directory)
+        let skills = SkillStore(root: directory)
+        await store.saveTeam(Team(name: "Ad Ops", agents: [agent("Ada", role: .coordinator), agent("Penny", role: .worker)]))
+        await skills.migrateTeams(from: store)
+        var ids = await skills.all(for: nil).map(\.id)
+        XCTAssertTrue(ids.contains("ad-ops"))
+
+        // A team file that appears without a save through the store is not looked for on every message.
+        let quiet = Team(name: "Quiet", agents: [agent("Ada", role: .coordinator), agent("Q", role: .worker)])
+        let file = directory.appendingPathComponent("teams/\(quiet.id.uuidString).json")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(quiet).write(to: file)
+        await skills.migrateTeams(from: store)
+        ids = await skills.all(for: nil).map(\.id)
+        XCTAssertFalse(ids.contains("quiet"))
+
+        // The next save through the store is noticed, and the other new team with it.
+        await store.saveTeam(Team(name: "Sales", agents: [agent("Ada", role: .coordinator), agent("S", role: .worker)]))
+        await skills.migrateTeams(from: store)
+        ids = await skills.all(for: nil).map(\.id)
+        XCTAssertTrue(ids.contains("sales"))
+        XCTAssertTrue(ids.contains("quiet"))
+    }
+
     func testEditedStarterTeamIsKeptAsItsOwnSkill() async {
         var edited = Team.starterTeam()
         edited.agents[1].systemPrompt = "Only use primary sources."
