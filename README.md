@@ -19,7 +19,7 @@ Ada is one server that runs the agent engine and serves a web app. Use it in any
    any OpenAI-compatible endpoint      /audio/speech endpoint
 ```
 
-The Mac and iPhone apps were retired to keep one product surface. They live in git history at commit `5a44abe` (`git checkout 5a44abe -- AppMac AppIOS AppShared AgentSam.xcodeproj` brings them back).
+The old native Mac and iPhone apps (full clients of the missions API) were retired to keep one product surface; they live in git history at commit `5a44abe`. `Apps/` holds their replacements: thin iPhone and Mac shells around this web app, shipped through TestFlight. See `Apps/README.md`.
 
 ## Skills: how Ada brings in specialists
 

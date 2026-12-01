@@ -1,0 +1,41 @@
+name: TestFlight
+
+# Builds the iPhone and/or Mac app, signs it with Apple's cloud-managed certificates, and uploads it to
+# App Store Connect so it shows up in TestFlight. Runs only when someone starts it by hand (Actions → TestFlight → Run workflow).
+# Setup, secrets and the steps to do in App Store Connect first: Apps/README.md
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Which app to upload
+        type: choice
+        options: [both, ios, macos]
+        default: both
+      marketing_version:
+        description: Version people see, like 1.0.1 (leave empty to use Apps/Config/Base.xcconfig)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    if: inputs.platform == 'both' || inputs.platform == 'ios'
+    uses: ./.github/workflows/testflight-upload.yml
+    with:
+      platform: ios
+      marketing_version: ${{ inputs.marketing_version }}
+    secrets: inherit
+
+  macos:
+    if: inputs.platform == 'both' || inputs.platform == 'macos'
+    uses: ./.github/workflows/testflight-upload.yml
+    with:
+      platform: macos
+      marketing_version: ${{ inputs.marketing_version }}
+    secrets: inherit

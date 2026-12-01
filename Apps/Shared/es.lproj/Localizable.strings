@@ -1,0 +1,13 @@
+"Connect to Ada" = "Conectar con Ada";
+"Enter the address of your Ada server." = "Escribe la dirección de tu servidor de Ada.";
+"That doesn't look like a server address. Use one that starts with https://." = "Eso no parece una dirección de servidor. Usa una que empiece con https://.";
+"Connect" = "Conectar";
+"Cancel" = "Cancelar";
+"OK" = "Aceptar";
+"Can't reach Ada" = "No se puede conectar con Ada";
+"Try again" = "Reintentar";
+"Change server" = "Cambiar servidor";
+"Change Server…" = "Cambiar servidor…";
+"Reload" = "Recargar";
+"Back" = "Atrás";
+"Forward" = "Adelante";

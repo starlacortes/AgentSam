@@ -1,0 +1,3 @@
+// Copy to Local.xcconfig for settings that belong to your machine only. Local.xcconfig is ignored by git.
+DEVELOPMENT_TEAM = ABCDE12345
+// ADA_SERVER_URL = https:/$()/ada.example.com

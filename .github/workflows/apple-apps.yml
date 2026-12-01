@@ -1,0 +1,31 @@
+name: Apple apps
+
+# Builds the iPhone and Mac apps (unsigned) and runs their unit tests whenever they change.
+# Shipping to TestFlight is a separate, manual workflow: testflight.yml.
+on:
+  push:
+    branches: [main]
+    paths: ['Apps/**', 'design/icon/**', '.github/workflows/apple-apps.yml']
+  pull_request:
+    paths: ['Apps/**', 'design/icon/**', '.github/workflows/apple-apps.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-apps-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build both apps and run the tests
+        run: Apps/scripts/build-check.sh
