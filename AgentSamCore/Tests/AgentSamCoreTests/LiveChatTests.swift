@@ -76,7 +76,8 @@ final class LiveChatTests: XCTestCase {
 
         let unknown = try await store.watch(id: chat.id, ownerID: "someone-else")
         XCTAssertNil(unknown)
-        let watch = try XCTUnwrap(try await store.watch(id: chat.id, ownerID: "owner"))
+        let watched = try await store.watch(id: chat.id, ownerID: "owner")
+        let watch = try XCTUnwrap(watched)
         XCTAssertEqual(watch.conversation.messages.last?.status, .running)
 
         _ = try await store.updateMessage(id: chat.id, ownerID: "owner", messageID: reply.id, persist: false) { $0.text = "Hi" }
