@@ -70,10 +70,12 @@ public actor ConversationEngine {
     /// `choice` answers a choice card Ada asked: its answers become the message text, and the card
     /// shows them. Any other message the person sends closes a waiting card, showing what they
     /// picked when their words clearly name its options.
-    public func send(conversationID: UUID, ownerID: String, text rawText: String, launchedBy: String, language: String, scheduled: Bool = false, photos: [PhotoAttachment] = [], spoken: Bool = false, timeZone: String? = nil, trigger: TriggerEvent? = nil, choice: ChoiceReply? = nil) async throws -> Conversation {
+    public func send(conversationID: UUID, ownerID: String, text rawText: String, launchedBy: String, language: String, scheduled: Bool = false, photos: [PhotoAttachment] = [], files: [String] = [], spoken: Bool = false, timeZone: String? = nil, trigger: TriggerEvent? = nil, choice: ChoiceReply? = nil) async throws -> Conversation {
         var text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         let photos = Array(photos.prefix(ConversationPhotoStore.maxPerMessage))
-        guard !text.isEmpty || !photos.isEmpty || choice != nil else { throw ConversationError.emptyMessage }
+        // Project files the user uploaded and attached to this message, as `project:<path>`.
+        let files = Array(files.filter { $0.hasPrefix("project:") }.prefix(Self.maxAttachedFiles))
+        guard !text.isEmpty || !photos.isEmpty || !files.isEmpty || choice != nil else { throw ConversationError.emptyMessage }
         guard text.count <= 20_000 else { throw ConversationError.messageTooLong }
         guard running[conversationID] == nil else { throw ConversationError.alreadyRunning }
         guard let conversation = try await conversations.get(id: conversationID, ownerID: ownerID) else { throw ConversationError.notFound }
@@ -107,7 +109,7 @@ public actor ConversationEngine {
                 }
             }
         }
-        let userMessage = ConversationMessage(role: .user, text: text, scheduled: scheduled || trigger != nil, photos: photos, spoken: spoken, trigger: trigger, choiceReply: choiceReply)
+        let userMessage = ConversationMessage(role: .user, text: text, fileIDs: files, scheduled: scheduled || trigger != nil, photos: photos, spoken: spoken, trigger: trigger, choiceReply: choiceReply)
         let choosing = routing ? StepLabel.choosing(lang) : StepLabel.thinking(lang)
         let pending = ConversationMessage(role: .assistant, text: "", status: .running, activity: [AgentActivity(agentID: UUID(), agentName: "Ada", summary: choosing, state: "working")], steps: [MessageStep(label: choosing)])
         _ = try await conversations.append(id: conversationID, ownerID: ownerID, message: userMessage)
@@ -361,7 +363,7 @@ public actor ConversationEngine {
                 : nil
             defer { acknowledgement?.cancel() }
             let catalog = SkillTeams.catalog(skillList)
-            let history = conversation.messages.filter { $0.status != .running && (!$0.text.isEmpty || !$0.photos.isEmpty) }
+            let history = conversation.messages.filter { $0.status != .running && (!$0.text.isEmpty || !$0.photos.isEmpty || !$0.fileIDs.isEmpty) }
             let workspaceMemory = await memory.state(ownerID: ownerID)
             let memoryText = workspaceMemory.promptText
             // Knowledge written in the last few minutes is used as it is; looking again reads every chat.
@@ -613,6 +615,9 @@ public actor ConversationEngine {
             if !message.photos.isEmpty && attached.isEmpty {
                 // The photo itself is no longer sent; say it was there so the turn still makes sense.
                 let note = message.photos.count == 1 ? "[The user attached a photo here.]" : "[The user attached \(message.photos.count) photos here.]"
+                body = body.isEmpty ? note : body + "\n" + note
+            }
+            if message.role == .user, let note = fileNote(message) {
                 body = body.isEmpty ? note : body + "\n" + note
             }
             if let last = turns.last, last.role == role {
@@ -1742,22 +1747,45 @@ public actor ConversationEngine {
     /// The user's words plus a note about attached photos, for routing, missions, and consolidation,
     /// none of which look at the images themselves.
     static func textWithPhotoNote(_ message: ConversationMessage) -> String {
-        guard !message.photos.isEmpty else { return message.text }
+        let text = withFileNote(message.text, message)
+        guard !message.photos.isEmpty else { return text }
         let count = message.photos.count
         let note = "[The user attached \(count == 1 ? "a photo" : "\(count) photos"). Only Ada's own reply can look at photos; her specialists and jobs cannot see them.]"
-        return message.text.isEmpty ? note : message.text + "\n\n" + note
+        return text.isEmpty ? note : text + "\n\n" + note
+    }
+
+    /// At most this many uploaded files go with one message.
+    public static let maxAttachedFiles = 5
+
+    /// A note naming the project files the user attached to a message, so Ada knows to open them.
+    static func fileNote(_ message: ConversationMessage) -> String? {
+        let names = message.fileIDs.filter { $0.hasPrefix("project:") }.map { String($0.dropFirst("project:".count)) }
+        guard message.role == .user, !names.isEmpty else { return nil }
+        let list = names.map { "\"\($0)\"" }.joined(separator: ", ")
+        return "[The user uploaded and attached \(names.count == 1 ? "this file" : "these files"): \(list). \(names.count == 1 ? "It is" : "They are") saved in the shared project files; open \(names.count == 1 ? "it" : "them") with your file tools and location \"project\" (for a PDF or other non-text file, use run_terminal with location \"project\").]"
+    }
+
+    private static func withFileNote(_ text: String, _ message: ConversationMessage) -> String {
+        guard let note = fileNote(message) else { return text }
+        return text.isEmpty ? note : text + "\n\n" + note
     }
 
     /// The user's turn for Ada's direct reply, which carries the photos as images when the model can see them.
     static func directText(for message: ConversationMessage, canSee: Bool, model: String, language: String) -> String {
-        guard !message.photos.isEmpty else { return message.text }
+        let text = withFileNote(message.text, message)
+        guard !message.photos.isEmpty else {
+            if message.text.isEmpty, fileNote(message) != nil {
+                return text + "\n(The user sent only the file, without a message. Open it, say briefly what it is and what you can do with it.)"
+            }
+            return text
+        }
         let count = message.photos.count
         let photoWord = count == 1 ? "a photo" : "\(count) photos"
         if !canSee {
             let note = "(The user attached \(photoWord), but your current model, \(model), can't look at images. Say so in one short sentence, mention that a vision model such as Claude or GPT can be chosen for Ada in Settings, then help with the rest of the message if there is any.)"
-            return message.text.isEmpty ? note : message.text + "\n\n" + note
+            return text.isEmpty ? note : text + "\n\n" + note
         }
-        return message.text.isEmpty ? "(The user sent \(photoWord) without a message. Say briefly what matters in it and what you can do with it.)" : message.text
+        return message.text.isEmpty ? withFileNote("(The user sent \(photoWord) without a message. Say briefly what matters in it and what you can do with it.)", message) : text
     }
 
     private func remember(conversationID: UUID, ownerID: String, user: ConversationMessage, assistant: ConversationMessage, coordinator: AgentProfile) {
