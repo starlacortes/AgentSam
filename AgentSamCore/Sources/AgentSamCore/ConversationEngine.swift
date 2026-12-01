@@ -651,11 +651,18 @@ public actor ConversationEngine {
             stream?.close()
             if stream != nil { await publishPartial("", in: ref) }
             var roundResults: [Int] = []
+            // The reads at the start of the round run side by side; the rest run in order below.
+            let together = await runReadsTogether(calls.map { offeredTools.resolved($0) }, offeredTools: offeredTools, state: state, context: context, language: language, ref: ref, conversationID: conversationID, coordinator: coordinator, workstation: workstation)
             for asked in calls {
                 // A file or terminal call for the project runs as its project tool.
                 let call = offeredTools.resolved(asked)
-                await beginStep(ToolCatalog.label(for: call, language: language), in: ref)
-                let outcome = await executeTool(call: call, offeredTools: offeredTools, state: state, context: context, language: language, ref: ref, conversationID: conversationID, coordinator: coordinator, workstation: workstation)
+                let outcome: ToolOutcome
+                if let done = together[call.id] {
+                    outcome = done
+                } else {
+                    await beginStep(ToolCatalog.label(for: call, language: language), in: ref)
+                    outcome = await executeTool(call: call, offeredTools: offeredTools, state: state, context: context, language: language, ref: ref, conversationID: conversationID, coordinator: coordinator, workstation: workstation)
+                }
                 writtenFiles.append(contentsOf: state.writtenFiles)
                 state.writtenFiles = []
                 let shown = Self.workstationFallback(toolName: call.function.name, outcome: outcome, hasWorkstation: workstation != nil)
@@ -726,7 +733,7 @@ public actor ConversationEngine {
 
     /// Runs one tool call. The call must have been offered in this request: the family it was
     /// offered from decides how it runs, which is the same for Ada and for the helpers she delegates to.
-    private func executeTool(call: APIToolCall, offeredTools: OfferedTools, state: ToolRunState, context: ConversationPromptContext, language: String, ref: ResponseRef?, conversationID: UUID, coordinator: AgentProfile, workstation: Workstation?) async -> ToolOutcome {
+    private func executeTool(call: APIToolCall, offeredTools: OfferedTools, state: ToolRunState, context: ConversationPromptContext, language: String, ref: ResponseRef?, conversationID: UUID, coordinator: AgentProfile, workstation: Workstation?, stepID: UUID? = nil) async -> ToolOutcome {
         let offered = offeredTools.names
         let outcome: ToolOutcome
         switch offeredTools.family(of: call.function.name) {
@@ -794,7 +801,7 @@ public actor ConversationEngine {
             if state.delegations > HelperTools.maxPerReply {
                 outcome = .failure("Specialist limit reached for this reply (\(HelperTools.maxPerReply)). Finish with what you have.")
             } else if let ref {
-                outcome = await runHelper(call: call, parent: offeredTools, state: state, context: context, language: language, ref: ref, conversationID: conversationID, coordinator: coordinator, workstation: workstation)
+                outcome = await runHelper(call: call, parent: offeredTools, state: state, context: context, language: language, ref: ref, conversationID: conversationID, coordinator: coordinator, workstation: workstation, stepID: stepID)
             } else {
                 outcome = .failure("Specialists need a user-owned conversation.")
             }
@@ -976,7 +983,7 @@ public actor ConversationEngine {
     /// Runs one `delegate` call to the end: the helper gets the tools Ada handed it (a subset of her
     /// own, dispatched exactly as hers are), works for a few rounds, and reports back. Approval cards,
     /// standing permissions, the run budget and the spending limit apply as they do for Ada.
-    private func runHelper(call: APIToolCall, parent: OfferedTools, state: ToolRunState, context: ConversationPromptContext, language: String, ref: ResponseRef, conversationID: UUID, coordinator: AgentProfile, workstation: Workstation?, maxRounds: Int = HelperTools.maxRounds) async -> ToolOutcome {
+    private func runHelper(call: APIToolCall, parent: OfferedTools, state: ToolRunState, context: ConversationPromptContext, language: String, ref: ResponseRef, conversationID: UUID, coordinator: AgentProfile, workstation: Workstation?, maxRounds: Int = HelperTools.maxRounds, stepID: UUID? = nil) async -> ToolOutcome {
         let request: HelperTools.Request
         switch HelperTools.request(from: call, saved: await helpers.all(ownerID: ref.ownerID)) {
         case .failure(let error): return .failure(error.message)
@@ -993,7 +1000,8 @@ public actor ConversationEngine {
         // A specialist has a narrow job and a short run, so it gets every tool its groups allow at once.
         let offeredTools = parent.restricted { name, family in HelperTools.allows(name: name, family: family, groups: request.groups) }.revealingAll()
         let es = language == "es"
-        await beginStep(es ? "\(request.name) está trabajando" : "\(request.name) is working", in: ref)
+        // A specialist running beside others has a step of its own, which it relabels as it works.
+        await showHelperStep(es ? "\(request.name) está trabajando" : "\(request.name) is working", stepID: stepID, in: ref)
         var line = AgentActivity(agentID: UUID(), agentName: request.name, summary: HelperTools.firstLine(request.task, limit: 160), state: "working", teamName: HelperTools.activityLabel)
         await showHelper(line, in: ref)
         await access?.audit.record(ownerID: ref.ownerID, action: "delegate", detail: "\(request.name) [\(request.groups.map(\.rawValue).sorted().joined(separator: ","))]: \(request.task.prefix(200))")
@@ -1032,11 +1040,17 @@ public actor ConversationEngine {
                     finished = true
                     break
                 }
+                let together = await runReadsTogether(calls.map { offeredTools.resolved($0) }, offeredTools: offeredTools, state: helperState, context: context, language: language, ref: ref, conversationID: conversationID, coordinator: coordinator, workstation: workstation, helperName: request.name, stepID: stepID)
                 for askedInner in calls {
                     let inner = offeredTools.resolved(askedInner)
-                    // The helper's own tool calls show as steps too: "researchAda: Searching the web for …".
-                    await beginStep("\(request.name): \(ToolCatalog.label(for: inner, language: language))", in: ref)
-                    let outcome = await executeTool(call: inner, offeredTools: offeredTools, state: helperState, context: context, language: language, ref: ref, conversationID: conversationID, coordinator: coordinator, workstation: workstation)
+                    let outcome: ToolOutcome
+                    if let done = together[inner.id] {
+                        outcome = done
+                    } else {
+                        // The helper's own tool calls show as steps too: "researchAda: Searching the web for …".
+                        await showHelperStep("\(request.name): \(ToolCatalog.label(for: inner, language: language))", stepID: stepID, in: ref)
+                        outcome = await executeTool(call: inner, offeredTools: offeredTools, state: helperState, context: context, language: language, ref: ref, conversationID: conversationID, coordinator: coordinator, workstation: workstation)
+                    }
                     messages.append(.tool(id: inner.id, content: String(outcome.resultText.prefix(32_000)), isError: !outcome.succeeded))
                     if toolLog.count < Self.maxToolLogEntries { toolLog.append(Self.toolLogLine(call: inner, outcome: outcome)) }
                 }
@@ -1053,7 +1067,7 @@ public actor ConversationEngine {
             line.updatedAt = Date()
             await showHelper(line, in: ref)
             state.writtenFiles.append(contentsOf: helperState.writtenFiles)
-            await beginStep(es ? "Revisando el informe de \(request.name)" : "Checking \(request.name)'s report", in: ref)
+            if stepID == nil { await beginStep(es ? "Revisando el informe de \(request.name)" : "Checking \(request.name)'s report", in: ref) }
             return HelperTools.result(request: request, report: report, files: Array(NSOrderedSet(array: helperState.writtenFiles).array.compactMap { $0 as? String }), toolLog: toolLog, rounds: rounds, stoppedEarly: stopped)
         } catch is CancellationError {
             return .failure("\(request.name) was stopped.")
@@ -1062,6 +1076,100 @@ public actor ConversationEngine {
             line.updatedAt = Date()
             await showHelper(line, in: ref)
             return .failure("\(request.name) could not finish: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: - Reads side by side
+
+    /// Whether a call only reads, so it can run beside other reads: workspace, project and job
+    /// file reads, connector reads, and specialists handed nothing but reading. Writes, programs,
+    /// approvals, the browser (there is one), the workstation, MCP tools and cards stay in order.
+    static func readsOnly(_ call: APIToolCall, family: ToolFamily?, saved: [SavedHelper] = []) -> Bool {
+        let name = call.function.name
+        switch family {
+        case .chat?, .extended?, .mission?:
+            if ["run_program", "run_terminal", "project_terminal", "chat_schedule_run", "chat_schedule_cancel"].contains(name) { return false }
+            return ToolCatalog.spec(name)?.access == .read
+        case .connector?:
+            return ConnectorHub.readOnlyToolNames.contains(name)
+        case .delegate?:
+            guard name != HelperTools.saveToolName, case .success(let request) = HelperTools.request(from: call, saved: saved) else { return false }
+            return request.groups == [.read]
+        default:
+            return false
+        }
+    }
+
+    /// Runs the read-only calls at the start of a round at the same time and returns their outcomes
+    /// by call ID. Calls after the first one that changes something are left to run in order, so a
+    /// read never overtakes a write it was meant to see. Each read gets its own step, finished as
+    /// it comes back. With one read or none, nothing runs here.
+    private func runReadsTogether(_ calls: [APIToolCall], offeredTools: OfferedTools, state: ToolRunState, context: ConversationPromptContext, language: String, ref: ResponseRef?, conversationID: UUID, coordinator: AgentProfile, workstation: Workstation?, helperName: String? = nil, stepID: UUID? = nil) async -> [String: ToolOutcome] {
+        let saved = ref == nil ? [] : await helpers.all(ownerID: ref?.ownerID)
+        let reads = Array(calls.prefix { Self.readsOnly($0, family: offeredTools.family(of: $0.function.name), saved: saved) })
+        guard reads.count > 1 else { return [:] }
+        let labels = reads.map { call in
+            let label = ToolCatalog.label(for: call, language: language)
+            return helperName.map { "\($0): \(label)" } ?? label
+        }
+        // Inside a specialist that runs beside others, its one step says what it is doing.
+        var steps: [UUID] = []
+        if let stepID {
+            await showHelperStep(labels.joined(separator: " · "), stepID: stepID, in: ref)
+        } else {
+            steps = await beginSteps(labels, in: ref)
+        }
+        return await withTaskGroup(of: (Int, ToolOutcome).self) { group in
+            for (index, call) in reads.enumerated() {
+                let own = index < steps.count ? steps[index] : nil
+                group.addTask {
+                    // A specialist started here relabels its own step instead of taking over the list.
+                    let outcome = await self.executeTool(call: call, offeredTools: offeredTools, state: state, context: context, language: language, ref: ref, conversationID: conversationID, coordinator: coordinator, workstation: workstation, stepID: own)
+                    return (index, outcome)
+                }
+            }
+            var outcomes: [String: ToolOutcome] = [:]
+            for await (index, outcome) in group {
+                outcomes[reads[index].id] = outcome
+                if index < steps.count { await finishStep(steps[index], failed: !outcome.succeeded, in: ref) }
+            }
+            return outcomes
+        }
+    }
+
+    /// Finishes the working steps and starts several at once, for calls that run side by side.
+    private func beginSteps(_ labels: [String], in ref: ResponseRef?) async -> [UUID] {
+        guard let ref else { return [] }
+        let steps = labels.map { MessageStep(label: $0) }
+        _ = try? await conversations.updateMessage(id: ref.conversationID, ownerID: ref.ownerID, messageID: ref.responseID) { message in
+            guard message.status == .running else { return }
+            Self.advanceStep(&message, to: steps[0].label)
+            message.steps[message.steps.count - 1] = steps[0]
+            message.steps.append(contentsOf: steps.dropFirst())
+        }
+        return steps.map(\.id)
+    }
+
+    /// Marks one of several side-by-side steps finished, leaving the others working.
+    private func finishStep(_ id: UUID, failed: Bool, in ref: ResponseRef?) async {
+        guard let ref else { return }
+        _ = try? await conversations.updateMessage(id: ref.conversationID, ownerID: ref.ownerID, messageID: ref.responseID) { message in
+            guard message.status == .running, let index = message.steps.firstIndex(where: { $0.id == id }), message.steps[index].state == "working" else { return }
+            message.steps[index].state = failed ? "failed" : "done"
+            message.steps[index].finishedAt = Date()
+        }
+    }
+
+    /// A specialist's progress: its own step when it runs beside others, else the next step of the reply.
+    private func showHelperStep(_ label: String, stepID: UUID?, in ref: ResponseRef?) async {
+        guard let stepID else {
+            await beginStep(label, in: ref)
+            return
+        }
+        guard let ref else { return }
+        _ = try? await conversations.updateMessage(id: ref.conversationID, ownerID: ref.ownerID, messageID: ref.responseID) { message in
+            guard message.status == .running, let index = message.steps.firstIndex(where: { $0.id == stepID }), message.steps[index].state == "working" else { return }
+            message.steps[index].label = label
         }
     }
 

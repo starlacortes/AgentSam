@@ -9,6 +9,12 @@ final class AdaModel: ObservableObject {
     @Published var isChoosingServer = false
     @Published var isLoading = false
     @Published var loadError: String?
+    /// How far the current page load has got, from 0 to 1.
+    @Published var progress: Double = 0
+    /// True once a page has started to show, so the opening splash can go away.
+    @Published var hasLoaded = false
+    /// Set when someone is sent to Google to sign in, so the page is refreshed when they come back.
+    var reloadOnReturn = false
 
     private let defaults: UserDefaults
     weak var webView: WKWebView?
@@ -36,6 +42,26 @@ final class AdaModel: ObservableObject {
     }
 
     func askForServer() { isChoosingServer = true }
+
+    /// Called whenever the app comes to the front: picks up an address changed in iOS Settings → Ada,
+    /// and refreshes the page after a trip to the browser to sign in to Google.
+    func returnedToApp() {
+        syncServerFromDefaults()
+        if reloadOnReturn {
+            reloadOnReturn = false
+            reload()
+        }
+    }
+
+    private func syncServerFromDefaults() {
+        let saved = (defaults.string(forKey: AdaConfig.serverURLKey) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        // An empty field means "use the built-in address"; one that isn't an address is left alone.
+        let target = saved.isEmpty ? AdaConfig.bundledServerURL : AdaConfig.normalize(saved)
+        guard saved.isEmpty || target != nil, target != serverURL else { return }
+        serverURL = target
+        loadError = nil
+        hasLoaded = false
+    }
 
     func reload() {
         guard let webView else { return }

@@ -1,0 +1,3 @@
+"Server" = "Server";
+"The address of your Ada server, like ada.example.com. Ada loads it when you come back to the app. Leave it empty to use the built-in address." = "The address of your Ada server, like ada.example.com. Ada loads it when you come back to the app. Leave it empty to use the built-in address.";
+"Address" = "Address";
