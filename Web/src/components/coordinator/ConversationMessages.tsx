@@ -219,26 +219,27 @@ function Message({ conversationID, message, latest, busy, handlers, retry, readA
   </article>
 }
 
-export function ConversationMessages({ conversation, busy = false, handlers, actions = [], onActions = () => {}, promptCards = [], readAloud = true, setup = null }: { conversation: Conversation | null; busy?: boolean; handlers: MessageHandlers; actions?: AgentActionRequest[]; onActions?: (actions: AgentActionRequest[]) => void; /** The person's saved prompts, shown on the empty chat in place of the built-in starters. */ promptCards?: PromptCard[]; /** False in voice mode, which reads replies itself: a second speaker would talk over Ada and into the microphone. */ readAloud?: boolean; /** The getting-started checklist, shown under the starters on the empty chat. */ setup?: ReactNode }) {
+export function ConversationMessages({ conversation, busy = false, handlers, actions = [], onActions = () => {}, promptCards = [], readAloud = true, setup = null, digest = null }: { conversation: Conversation | null; busy?: boolean; handlers: MessageHandlers; actions?: AgentActionRequest[]; onActions?: (actions: AgentActionRequest[]) => void; /** The person's saved prompts, shown on the empty chat in place of the built-in starters. */ promptCards?: PromptCard[]; /** False in voice mode, which reads replies itself: a second speaker would talk over Ada and into the microphone. */ readAloud?: boolean; /** The getting-started checklist, shown under the starters on the empty chat. */ setup?: ReactNode; /** "Where we left off", shown above the starters on the empty chat. */ digest?: ReactNode }) {
   const { t } = useI18n()
   const box = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   const [away, setAway] = useState(false)
   const last = conversation?.messages.at(-1)
+  const hasMessages = Boolean(conversation?.messages.length)
   useLayoutEffect(() => {
     const element = box.current
-    if (element && pinned.current) element.scrollTop = element.scrollHeight
-  }, [conversation?.messages.length, last?.status, last?.steps?.length, last?.text])
+    // The empty chat reads from the top (its heading and "Where we left off"); a chat follows its latest message.
+    if (element && pinned.current && hasMessages) element.scrollTop = element.scrollHeight
+  }, [hasMessages, conversation?.messages.length, last?.status, last?.steps?.length, last?.text])
   // Stay at the latest message when the list's box changes size, such as under voice mode's orb.
-  const hasMessages = Boolean(conversation?.messages.length)
   useEffect(() => {
     const element = box.current
-    if (!element || typeof ResizeObserver === 'undefined') return
+    if (!element || !hasMessages || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => { if (pinned.current) element.scrollTop = element.scrollHeight })
     observer.observe(element)
     return () => observer.disconnect()
   }, [hasMessages])
-  if (!conversation || (!conversation.messages.length && !actions.length)) return <div className="co-messages" ref={box}><div className="co-empty-chat"><span className="co-empty-orb">A</span><h1>{t('What can Ada help with?')}</h1><p>{t('Ask directly, or describe the outcome you need. Ada brings in specialists behind the scenes only when it helps.')}</p><div className="co-starters">
+  if (!conversation || (!conversation.messages.length && !actions.length)) return <div className="co-messages" ref={box}><div className="co-empty-chat"><span className="co-empty-orb">A</span><h1>{t('What can Ada help with?')}</h1>{digest ?? <p>{t('Ask directly, or describe the outcome you need. Ada brings in specialists behind the scenes only when it helps.')}</p>}<div className="co-starters">
     {promptCards.length ? promptCards.slice(0, EMPTY_CHAT_CARDS).map((card) => <button key={card.id} className="co-prompt-card" onClick={() => handlers.onStarter(card.text)}><Icon name="spark" /><b>{card.title}</b><span>{card.text}</span></button>) : <>
       <button onClick={() => handlers.onStarter(t('What can you help me accomplish?'))}><Icon name="spark" /><b>{t('Start with a question')}</b><span>{t('Get a direct, concise answer.')}</span></button>
       <button onClick={() => handlers.onStarter(t('Build me a simple landing page for '))}><Icon name="monitor" /><b>{t('Build a web page')}</b><span>{t('Preview it live beside the chat as it takes shape.')}</span></button>
