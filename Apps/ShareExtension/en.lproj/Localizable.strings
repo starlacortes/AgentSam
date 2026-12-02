@@ -1,0 +1,14 @@
+/* Ada in the iPhone share sheet. */
+"Sending to Ada…" = "Sending to Ada…";
+"Opening Ada…" = "Opening Ada…";
+"Saved for Ada" = "Saved for Ada";
+"Open Ada to finish. She starts a new chat with this attached." = "Open Ada to finish. She starts a new chat with this attached.";
+"%@ is larger than 5 MB, so it wasn't added." = "%@ is larger than 5 MB, so it wasn't added.";
+"Ada takes up to 5 files at a time, so the rest weren't added." = "Ada takes up to 5 files at a time, so the rest weren't added.";
+"There's nothing here Ada can use." = "There's nothing here Ada can use.";
+"Ada couldn't save this. Open Ada once, then try again." = "Ada couldn't save this. Open Ada once, then try again.";
+"Couldn't send to Ada" = "Couldn't send to Ada";
+"Continue" = "Continue";
+"Done" = "Done";
+"Cancel" = "Cancel";
+"Photo" = "Photo";

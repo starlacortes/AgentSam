@@ -26,6 +26,7 @@ import { canvasForFinishedFiles, chatTitle, connectorLabel, pollDelay, shouldPol
 import { pickEntry } from '../lib/preview'
 import { isPhotoFile, MAX_PHOTOS, preparePhoto, type PendingPhoto } from '../lib/photos'
 import { fileBadge, fileSize, MAX_FILE_BYTES, MAX_FILES, type PendingFile } from '../lib/files'
+import { finishShare, hasShares, onShare, sharedFiles, takeShares, withSharedText } from '../lib/appShare'
 import { transcribeConversation } from '../lib/voice'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 
@@ -606,6 +607,22 @@ export function CoordinatorPage() {
     if (uploads.length) void upload(uploads)
     return true
   }
+
+  // Shared from another iPhone app: once the new chat is on screen, the files go into the composer the same way
+  // as a drop (photos as photos, documents as chips) and the text into the message box. Nothing is sent.
+  const [shareArrivals, setShareArrivals] = useState(0)
+  useEffect(() => onShare(() => setShareArrivals((count) => count + 1)), [])
+  useEffect(() => {
+    if (id || conversation || !hasShares()) return
+    for (const item of takeShares()) {
+      const files = sharedFiles(item)
+      if (files.length) void attach(files)
+      if (item.text) setDraft((current) => withSharedText(current, item.text))
+      finishShare(item.id)
+    }
+    window.setTimeout(() => input.current?.focus(), 0)
+    // `attach` is rebuilt every render; this runs when a share arrives or the new chat is ready.
+  }, [id, conversation, shareArrivals])
 
   const drop = (event: DragEvent<HTMLFormElement>) => {
     event.preventDefault()

@@ -53,6 +53,20 @@ xcodebuild archive -quiet -project Ada.xcodeproj -scheme "$scheme" -configuratio
   -destination "$destination" -archivePath "$work/Ada.xcarchive" \
   "${auth[@]}" "${overrides[@]}"
 
+if [ "$platform" = ios ]; then
+  # "Ada" in the share sheet: the extension must be inside the app, and both must be signed into the same
+  # App Group, or shared files never reach the app. Stop here instead of uploading a build where sharing is broken.
+  app="$work/Ada.xcarchive/Products/Applications/Ada.app"
+  share="$app/PlugIns/AdaShare.appex"
+  [ -d "$share" ] || { echo "The share extension is missing from the archive." >&2; exit 1; }
+  for bundle in "$app" "$share"; do
+    if ! codesign -d --entitlements - "$bundle" 2>/dev/null | grep -q "group\."; then
+      echo "$(basename "$bundle") is not signed with the App Group. Register it in Apple's site (Apps/README.md, Part 1 step 1)." >&2
+      exit 1
+    fi
+  done
+fi
+
 if [ "${DRY_RUN:-}" = "1" ]; then destination_key=export; else destination_key=upload; fi
 cat > "$work/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

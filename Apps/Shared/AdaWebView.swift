@@ -67,12 +67,15 @@ final class AdaWebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         model.hasLoaded = true
+        model.pageChanged()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         model.isLoading = false
         model.hasLoaded = true
         model.loadError = nil
+        model.pageReady = true
+        model.deliverShares()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -85,6 +88,7 @@ final class AdaWebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         // iOS ends the page's process when the app has been in the background a while. Bring Ada back.
+        model.pageChanged()
         webView.reload()
     }
 
@@ -166,6 +170,22 @@ final class AdaWebCoordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKD
     }
 }
 
+/// Receives `{done: "<share id>"}` from Ada's page once a shared item is in the composer.
+/// Holds the model weakly, because the web view's configuration keeps its message handlers alive.
+@MainActor
+final class AdaShareMessageHandler: NSObject, WKScriptMessageHandler {
+    static let name = "adaShare"
+    private weak var model: AdaModel?
+
+    init(model: AdaModel) { self.model = model }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let model, message.frameInfo.isMainFrame, model.isOwnHost(message.frameInfo.securityOrigin.host),
+              let body = message.body as? [String: Any], let id = body["done"] as? String else { return }
+        model.shareAttached(id: id)
+    }
+}
+
 enum AdaWebViewFactory {
     @MainActor
     static func make(coordinator: AdaWebCoordinator, model: AdaModel) -> WKWebView {
@@ -175,6 +195,9 @@ enum AdaWebViewFactory {
         configuration.mediaTypesRequiringUserActionForPlayback = []
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1"
         configuration.applicationNameForUserAgent = "AdaApp/\(version)"
+        if model.shareInbox != nil {
+            configuration.userContentController.add(AdaShareMessageHandler(model: model), name: AdaShareMessageHandler.name)
+        }
         #if os(iOS)
         configuration.allowsInlineMediaPlayback = true
         #endif

@@ -49,13 +49,61 @@ targets:
         NSMicrophoneUsageDescription: Ada listens through the microphone when you talk to her in voice mode.
         NSCameraUsageDescription: Ada can use the camera when you choose to take a photo to send.
         NSPhotoLibraryUsageDescription: Ada can attach photos you choose from your library.
+        AdaAppGroup: $(ADA_APP_GROUP)
+        # The share extension opens the app with ada-share://share after saving what was shared.
+        CFBundleURLTypes:
+          - CFBundleURLName: $(ADA_BUNDLE_ID_IOS).share
+            CFBundleURLSchemes: [$(ADA_URL_SCHEME)]
+    dependencies:
+      # "Ada" in the share sheet of other apps.
+      - target: AdaShare
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(ADA_BUNDLE_ID_IOS)
+        CODE_SIGN_ENTITLEMENTS: iOS/Ada.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         SUPPORTS_MACCATALYST: NO
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+
+  # Share extension: "Ada" in the iPhone share sheet. It saves what was shared into the App Group folder and opens
+  # the app, which hands it to Ada's page as attachments in a new chat.
+  AdaShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - ShareExtension
+      - Shared/AdaShareInbox.swift
+    info:
+      path: Generated/Share-Info.plist
+      properties:
+        CFBundleDisplayName: Ada
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, es]
+        ITSAppUsesNonExemptEncryption: false
+        AdaAppGroup: $(ADA_APP_GROUP)
+        AdaURLScheme: $(ADA_URL_SCHEME)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            # What makes "Ada" show up: documents, photos, text and web links, up to Ada's 5 files per message.
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsFileWithMaxCount: 5
+              NSExtensionActivationSupportsImageWithMaxCount: 5
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsAttachmentsWithMaxCount: 5
+    settings:
+      base:
+        PRODUCT_NAME: AdaShare
+        PRODUCT_BUNDLE_IDENTIFIER: $(ADA_BUNDLE_ID_IOS_SHARE)
+        CODE_SIGN_ENTITLEMENTS: ShareExtension/AdaShare.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
 
   AdaMac:
     type: application
@@ -83,18 +131,19 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         COMBINE_HIDPI_IMAGES: YES
 
-  # Logic tests for the server-address rules. They compile the one file they test, so they need no host app.
+  # Logic tests for the server-address rules and the share inbox. They compile the one file they test, so they need no host app.
   AdaTests:
     type: bundle.unit-test
     platform: macOS
     sources:
       - Tests
       - Shared/AdaConfig.swift
+      - Shared/AdaShareInbox.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_NAME: AdaTests
-        PRODUCT_BUNDLE_IDENTIFIER: local.agentsam.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.starlacortes.ada.tests
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"
         DEVELOPMENT_TEAM: ""
