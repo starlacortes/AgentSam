@@ -29,6 +29,8 @@ struct AdaRootView: View {
         .onChange(of: scenePhase) { phase in
             if phase == .active { model.returnedToApp() }
         }
+        // The share extension opens the app this way after saving what was shared.
+        .onOpenURL { _ in model.deliverShares() }
         .preferredColorScheme(.dark)
         .tint(AdaTheme.gold)
     }

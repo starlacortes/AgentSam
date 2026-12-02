@@ -1,0 +1,14 @@
+/* Ada en el menú Compartir del iPhone. */
+"Sending to Ada…" = "Enviando a Ada…";
+"Opening Ada…" = "Abriendo Ada…";
+"Saved for Ada" = "Guardado para Ada";
+"Open Ada to finish. She starts a new chat with this attached." = "Abre Ada para terminar. Empezará un chat nuevo con esto adjunto.";
+"%@ is larger than 5 MB, so it wasn't added." = "%@ pesa más de 5 MB, así que no se añadió.";
+"Ada takes up to 5 files at a time, so the rest weren't added." = "Ada acepta hasta 5 archivos a la vez, así que el resto no se añadió.";
+"There's nothing here Ada can use." = "Aquí no hay nada que Ada pueda usar.";
+"Ada couldn't save this. Open Ada once, then try again." = "Ada no pudo guardar esto. Abre Ada una vez y vuelve a intentarlo.";
+"Couldn't send to Ada" = "No se pudo enviar a Ada";
+"Continue" = "Continuar";
+"Done" = "Listo";
+"Cancel" = "Cancelar";
+"Photo" = "Foto";

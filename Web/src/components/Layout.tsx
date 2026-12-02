@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
+import { onShare } from '../lib/appShare'
 import type { ConversationSummary } from '../api/types'
 import { useI18n, type Lang } from '../i18n'
 import { CoordinatorSidebar } from './coordinator/CoordinatorSidebar'
@@ -28,6 +29,10 @@ export function LanguageToggle() {
  */
 export function Layout() {
   const location = useLocation()
+  const navigate = useNavigate()
+  // Something shared from another iPhone app opens a new chat, which attaches it (see CoordinatorPage).
+  const path = location.pathname
+  useEffect(() => onShare(() => { if (path !== '/') navigate('/') }), [navigate, path])
   if (location.pathname === '/' || location.pathname.startsWith('/chats/')) return <Outlet />
   return <PageShell />
 }

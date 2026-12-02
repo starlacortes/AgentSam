@@ -7,6 +7,12 @@
 // before the first upload.
 ADA_BUNDLE_ID_IOS = local.agentsam.ios
 ADA_BUNDLE_ID_MAC = local.agentsam.mac
+// "Ada" in the iPhone share sheet is an extension inside the iPhone app. Its ID must start with the app's.
+ADA_BUNDLE_ID_IOS_SHARE = $(ADA_BUNDLE_ID_IOS).share
+// The shared folder where the share extension leaves files for the app. App Group IDs start with "group.".
+ADA_APP_GROUP = group.$(ADA_BUNDLE_ID_IOS)
+// The share extension opens the app with this link scheme (ada-share://share).
+ADA_URL_SCHEME = ada-share
 
 // Your Apple Developer Team ID (10 characters, shown under Membership in developer.apple.com).
 // The release workflow sets it from the APPLE_TEAM_ID secret, so this stays empty here.
