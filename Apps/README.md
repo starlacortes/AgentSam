@@ -33,9 +33,9 @@ scripts/             build-check.sh (CI), testflight.sh (archive, sign, upload),
 | | iPhone / iPad | Mac |
 |---|---|---|
 | Scheme | `AdaiOS` | `AdaMac` |
-| Bundle ID | `local.agentsam.ios` | `local.agentsam.mac` |
-| Share extension | `local.agentsam.ios.share` | none |
-| App Group | `group.local.agentsam.ios` | none |
+| Bundle ID | `com.starlacortes.ada` | `com.starlacortes.ada.mac` |
+| Share extension | `com.starlacortes.ada.share` | none |
+| App Group | `group.com.starlacortes.ada` | none |
 | Minimum | iOS 16 | macOS 13 |
 
 To run on your own device from Xcode, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (git ignores it), put your Team ID in it, and run. The app asks for the server address on first launch. To skip that question for everyone, set `ADA_SERVER_URL` (in `Local.xcconfig`, or as the repository variable of the same name for TestFlight builds). In an `.xcconfig`, write it as `https:/$()/ada.example.com`, because `//` starts a comment there.
@@ -50,14 +50,14 @@ To run on your own device from Xcode, copy `Config/Local.xcconfig.example` to `C
 You need the paid Apple Developer Program account. Everything here is done in a browser; none of it can be done from this repository.
 
 1. **Register the App Group and the three App IDs.** developer.apple.com → Account → Certificates, Identifiers & Profiles → Identifiers.
-   - **+** → **App Groups** → description "Ada shared files", identifier `group.local.agentsam.ios`.
-   - **+** → App IDs → App → `local.agentsam.ios` (platform iOS). Tick **App Groups** under Capabilities, save, then click **Configure** next to App Groups and choose `group.local.agentsam.ios`.
-   - **+** → App IDs → App → `local.agentsam.ios.share` (platform iOS, description "Ada Share"). Tick **App Groups** the same way and choose the same group. This is the "Ada" entry in other apps' share sheets; it ships inside the iPhone app and needs no app record of its own.
-   - **+** → App IDs → App → `local.agentsam.mac` (platform macOS). No capabilities.
+   - **+** → **App Groups** → description "Ada shared files", identifier `group.com.starlacortes.ada`.
+   - **+** → App IDs → App → `com.starlacortes.ada` (platform iOS). Tick **App Groups** under Capabilities, save, then click **Configure** next to App Groups and choose `group.com.starlacortes.ada`.
+   - **+** → App IDs → App → `com.starlacortes.ada.share` (platform iOS, description "Ada Share"). Tick **App Groups** the same way and choose the same group. This is the "Ada" entry in other apps' share sheets; it ships inside the iPhone app and needs no app record of its own.
+   - **+** → App IDs → App → `com.starlacortes.ada.mac` (platform macOS). No capabilities.
 
-   If you already registered `local.agentsam.ios` before the share sheet existed, just edit it to add App Groups. *Bundle IDs can never change after the first upload. If you want different ones (a domain you own, say `com.yourname.ada`), change `ADA_BUNDLE_ID_IOS` and `ADA_BUNDLE_ID_MAC` in `Config/Base.xcconfig` first; the share extension and App Group IDs follow the iPhone one.* (Xcode can usually register the extension and group by itself during the upload, because the API key is Admin, but registering them by hand avoids a failed first run.)
+   If you already registered the old `local.agentsam.ios` / `local.agentsam.mac` IDs, you can ignore or delete them; nothing was uploaded with them. *Bundle IDs can never change after the first upload. If you want different ones (a domain you own, say `com.yourname.ada`), change `ADA_BUNDLE_ID_IOS` and `ADA_BUNDLE_ID_MAC` in `Config/Base.xcconfig` first; the share extension and App Group IDs follow the iPhone one.* (Xcode can usually register the extension and group by itself during the upload, because the API key is Admin, but registering them by hand avoids a failed first run.)
 2. **Create the two app records.** appstoreconnect.apple.com → Apps → **+** → New App, twice:
-   - iOS, bundle ID `local.agentsam.ios`; macOS, bundle ID `local.agentsam.mac`.
+   - iOS, bundle ID `com.starlacortes.ada`; macOS, bundle ID `com.starlacortes.ada.mac`.
    - **Name:** it must be unique in the whole App Store, and plain "Ada" is probably taken. Use something like "Ada Assistant". It is only the store name; the icon label on your devices stays "Ada".
    - SKU: anything (`ada-ios`, `ada-mac`). Primary language: English. User access: Full access.
 3. **Make an App Store Connect API key.** App Store Connect → Users and Access → Integrations → App Store Connect API → **Team Keys** → **+**. Name it "Ada CI", access **Admin** (Apple needs Admin for it to create signing certificates for you). Download the `.p8` file (Apple shows it once) and note the **Key ID** and the **Issuer ID** at the top of the page.
@@ -100,8 +100,8 @@ Under the hood: `ShareExtension/ShareViewController.swift` writes the share with
 
 ## If something fails
 
-- *"No profiles for … were found" or "Communication with Apple failed":* the API key is not Admin, an App ID from step 1 is missing (including `local.agentsam.ios.share`), or the Team ID is wrong.
-- *"… is not signed with the App Group":* App Groups isn't ticked on `local.agentsam.ios` or `local.agentsam.ios.share`, or they aren't both set to `group.local.agentsam.ios` (Part 1, step 1).
+- *"No profiles for … were found" or "Communication with Apple failed":* the API key is not Admin, an App ID from step 1 is missing (including `com.starlacortes.ada.share`), or the Team ID is wrong.
+- *"… is not signed with the App Group":* App Groups isn't ticked on `com.starlacortes.ada` or `com.starlacortes.ada.share`, or they aren't both set to `group.com.starlacortes.ada` (Part 1, step 1).
 - *Ada is missing from the share sheet after installing:* open Ada once, then look under **More** at the end of the share sheet's app row. The share sheet only lists Ada for files, photos, text and links, and at most 5 items.
 - *"This bundle is invalid" / name or icon errors from App Store Connect:* the message names the field; the icons come from `design/icon/Ada-icon.svg` through `scripts/make-icons.cjs`.
 - *Upload works but the build never appears:* check App Store Connect → the app → TestFlight → the build's status, and your email for a message from Apple.

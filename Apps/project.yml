@@ -143,7 +143,7 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_NAME: AdaTests
-        PRODUCT_BUNDLE_IDENTIFIER: local.agentsam.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.starlacortes.ada.tests
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"
         DEVELOPMENT_TEAM: ""

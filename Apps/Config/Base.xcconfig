@@ -5,8 +5,8 @@
 
 // Bundle IDs are permanent once an app record exists in App Store Connect. Change them only
 // before the first upload.
-ADA_BUNDLE_ID_IOS = local.agentsam.ios
-ADA_BUNDLE_ID_MAC = local.agentsam.mac
+ADA_BUNDLE_ID_IOS = com.starlacortes.ada
+ADA_BUNDLE_ID_MAC = com.starlacortes.ada.mac
 // "Ada" in the iPhone share sheet is an extension inside the iPhone app. Its ID must start with the app's.
 ADA_BUNDLE_ID_IOS_SHARE = $(ADA_BUNDLE_ID_IOS).share
 // The shared folder where the share extension leaves files for the app. App Group IDs start with "group.".
