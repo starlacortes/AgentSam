@@ -77,6 +77,7 @@ final class SpecialistModelTests: XCTestCase {
         for name in ["researchAda", "writeAda", "judgeAda"] where system.contains("You are \(name)") { return name }
         if system.contains("planning a") { return "plan" }
         if system.contains("Summarize only durable") { return "memory" }
+        if isRecallCall(system) { return "recall" }
         if system.contains("coverage index and context digest") { return "coverage" }
         return "ada"
     }
@@ -113,6 +114,7 @@ final class SpecialistModelTests: XCTestCase {
             let toolResults = messages.filter { $0.role == "tool" }
             switch name {
             case "memory": return reply("## Notes")
+            case "recall": return reply("NONE")
             case "plan": return calling("plan_steps", #"{"steps":[{"function":"research","task":"Find the facts"},{"function":"write","task":"Write them up"}]}"#)
             case "researchAda": return reply("Found three facts.")
             case "writeAda": return reply("Wrote them up.")
@@ -145,6 +147,7 @@ final class SpecialistModelTests: XCTestCase {
             let toolResults = messages.filter { $0.role == "tool" }.compactMap(\.content)
             switch name {
             case "memory": return reply("## Notes")
+            case "recall": return reply("NONE")
             case "plan": return calling("plan_steps", #"{"steps":[{"function":"write","task":"Write the note"}]}"#)
             case "writeAda": return reply("Wrote the note.")
             case "judgeAda":
@@ -184,6 +187,7 @@ final class SpecialistModelTests: XCTestCase {
             seen.add(name, profile.model)
             switch name {
             case "memory": return reply("## Notes")
+            case "recall": return reply("NONE")
             case "researchAda":
                 if profile.model == "deepseek-flash" { throw LLMError(message: "HTTP 400: Model Not Exist", statusCode: 400) }
                 return reply("Found it on the main model.")

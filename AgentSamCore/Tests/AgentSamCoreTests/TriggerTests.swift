@@ -25,6 +25,7 @@ final class TriggerTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         return ConversationEngine(store: store, conversations: conversations, memory: memory, keyRing: keys) { _, _, _, system, messages, tools in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if isRecallCall(system) { return LLMReply(message: .assistant("NONE"), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Decide how to handle") { return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             guard let answer = reply(system, messages, tools) else { throw StubFailure() }

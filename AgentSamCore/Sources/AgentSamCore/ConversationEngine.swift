@@ -376,8 +376,9 @@ public actor ConversationEngine {
             var quickReplies: [String] = []
             var writtenFiles: [String] = []
             var toolLog: [String] = []
+            var toolActivity: [String] = []
             await beginStep(StepLabel.thinking(language), in: ref)
-            var responseText = try await directAnswer(userText: directText, photos: photoInput, coordinator: replyCoordinator, context: context, history: history, language: language, ref: ref, conversationID: conversationID, writtenFiles: &writtenFiles, toolLog: &toolLog)
+            var responseText = try await directAnswer(userText: directText, photos: photoInput, coordinator: replyCoordinator, context: context, history: history, language: language, ref: ref, conversationID: conversationID, writtenFiles: &writtenFiles, toolLog: &toolLog, toolActivity: &toolActivity)
             // Split even in voice mode, so a stray block never reaches the speaker.
             let split = ConversationPrompts.extractSuggestions(responseText)
             if !split.text.isEmpty {
@@ -420,7 +421,7 @@ public actor ConversationEngine {
                 message.completedAt = Date()
             }
             if let assistant = completed.messages.first(where: { $0.id == responseID }) {
-                remember(conversationID: conversationID, ownerID: ownerID, user: userMessage, assistant: assistant, coordinator: coordinator)
+                remember(conversationID: conversationID, ownerID: ownerID, user: userMessage, assistant: assistant, coordinator: coordinator, toolActivity: toolActivity)
             }
         } catch is CancellationError {
             _ = try? await conversations.updateMessage(id: conversationID, ownerID: ownerID, messageID: responseID) { message in
@@ -541,13 +542,18 @@ public actor ConversationEngine {
 
     static func chatTurns(from history: [ConversationMessage], limit: Int = historyLimit, characters: Int = 6_000, images: [UUID: [APIImage]] = [:]) -> [APIMessage] {
         var turns: [APIMessage] = []
-        for message in historyWindow(history, limit: limit) {
+        let window = historyWindow(history, limit: limit)
+        for message in window {
             let role = message.role == .user ? "user" : "assistant"
             // Raw tool-call markup from an earlier reply teaches the model to write calls as text again.
             var body = String(DSMLToolCalls.strip(message.text).prefix(characters))
             if message.role != .user, !message.toolLog.isEmpty {
                 // What Ada did with tools in that reply, so she doesn't redo or contradict it.
                 body += "\n\n[Tools used in this reply: " + message.toolLog.joined(separator: "; ") + "]"
+            }
+            if message.role != .user, let findings = message.findings {
+                // Tool results are not kept, so the note of what they found stands in for them.
+                body += "\n[What those tools found:\n" + findings + "]"
             }
             let attached = images[message.id] ?? []
             if !message.photos.isEmpty && attached.isEmpty {
@@ -567,6 +573,10 @@ public actor ConversationEngine {
         }
         while turns.first?.role == "assistant" { turns.removeFirst() }
         if turns.last?.role == "user" { turns.removeLast() }
+        // Messages older than the window are gone from the call; their summary leads the first turn.
+        if !turns.isEmpty, let summary = history.prefix(history.count - window.count).last(where: { $0.earlierSummary != nil })?.earlierSummary {
+            turns[0].content = ChatRecall.earlierBlock(summary) + "\n\n" + (turns[0].content ?? "")
+        }
         return turns
     }
 
@@ -609,7 +619,7 @@ public actor ConversationEngine {
         history.suffix(cardHistoryWindow).contains { $0.role == .assistant && !$0.cards.isEmpty }
     }
 
-    private func directAnswer(userText: String, photos photoInput: PhotoInputs = PhotoInputs(), coordinator: AgentProfile, context: ConversationPromptContext, history: [ConversationMessage], language: String, ref: ResponseRef? = nil, conversationID: UUID, writtenFiles: inout [String], toolLog: inout [String]) async throws -> String {
+    private func directAnswer(userText: String, photos photoInput: PhotoInputs = PhotoInputs(), coordinator: AgentProfile, context: ConversationPromptContext, history: [ConversationMessage], language: String, ref: ResponseRef? = nil, conversationID: UUID, writtenFiles: inout [String], toolLog: inout [String], toolActivity: inout [String]) async throws -> String {
         let direct = await directTools(ref: ref, context: context)
         let connectorTools = direct.connectorTools
         let workstation = direct.workstation
@@ -626,6 +636,8 @@ public actor ConversationEngine {
         let summaries = ConversationCompactor.SummaryState()
         let replyCap = await replySpendCap(ownerID: ref?.ownerID)
         var overCap = false
+        // Where each finished round's tool results sit in `messages`, so old ones can be shortened.
+        var toolRounds: [[Int]] = []
         for round in 0..<Self.maxToolRounds {
             try Task.checkCancellation()
             let stream = streamer(for: ref)
@@ -637,6 +649,7 @@ public actor ConversationEngine {
             // Closing the stream keeps a late flush from bringing the preamble back over a tool's step.
             stream?.close()
             if stream != nil { await publishPartial("", in: ref) }
+            var roundResults: [Int] = []
             // The reads at the start of the round run side by side; the rest run in order below.
             let together = await runReadsTogether(calls.map { offeredTools.resolved($0) }, offeredTools: offeredTools, state: state, context: context, language: language, ref: ref, conversationID: conversationID, coordinator: coordinator, workstation: workstation)
             for asked in calls {
@@ -653,12 +666,17 @@ public actor ConversationEngine {
                 state.writtenFiles = []
                 let shown = Self.workstationFallback(toolName: call.function.name, outcome: outcome, hasWorkstation: workstation != nil)
                 messages.append(.tool(id: call.id, content: String(shown.resultText.prefix(32_000)), isError: !shown.succeeded))
+                roundResults.append(messages.count - 1)
+                toolActivity.append(ChatRecall.transcriptEntry(tool: call.function.name, arguments: call.function.arguments, result: shown.resultText, succeeded: shown.succeeded))
                 if toolLog.count < Self.maxToolLogEntries { toolLog.append(Self.toolLogLine(call: call, outcome: shown)) }
                 // Once Ada uses her browser, the tools that act on a page are sent from the next call on.
                 if offeredTools.family(of: call.function.name) == .browser, offeredTools.holds(.browser) {
                     offeredTools = offeredTools.revealing(.browser)
                 }
             }
+            // Old results are shortened a block of rounds at a time, so the cached prefix holds in between.
+            toolRounds.append(roundResults)
+            ToolResultTrim.apply(to: &messages, rounds: toolRounds)
             // A choice card ends the reply: the person answers next. Its lead-in text, if any, is the reply.
             if state.choice != nil { return DSMLToolCalls.strip(reply.message.content ?? "") }
             // Once Ada has used a tool she may have data worth a card, so show_card is sent from the next call.
@@ -1882,7 +1900,7 @@ public actor ConversationEngine {
         _ = try? await memory.coverage.apply(extraction, ownerID: ownerID, conversationID: conversationID, conversationTitle: title, messageID: assistant.id, openLoops: known.openLoops)
     }
 
-    private func remember(conversationID: UUID, ownerID: String, user: ConversationMessage, assistant: ConversationMessage, coordinator: AgentProfile) {
+    private func remember(conversationID: UUID, ownerID: String, user: ConversationMessage, assistant: ConversationMessage, coordinator: AgentProfile, toolActivity: [String] = []) {
         memoryJobs[assistant.id] = Task(priority: .utility) {
             defer { self.memoryJobs[assistant.id] = nil }
             // Memory upkeep runs on after the reply has been costed and summed up, so it keeps its
@@ -1891,6 +1909,11 @@ public actor ConversationEngine {
             let trace = ReplyTrace(conversationID: conversationID)
             await CostMeter.$current.withValue(meter) {
                 await ReplyTrace.$current.withValue(trace) {
+                    // Within-chat recall comes first: the next reply in this chat reads it.
+                    if !toolActivity.isEmpty {
+                        await self.runFindingsUpkeep(conversationID: conversationID, ownerID: ownerID, user: user, assistant: assistant, coordinator: coordinator, toolActivity: toolActivity)
+                    }
+                    await self.runEarlierSummaryUpkeep(conversationID: conversationID, ownerID: ownerID, coordinator: coordinator)
                     if await self.memory.state(ownerID: ownerID).enabled {
                         await self.runCoverageUpkeep(conversationID: conversationID, ownerID: ownerID, user: user, assistant: assistant, coordinator: coordinator)
                     }
@@ -1898,6 +1921,40 @@ public actor ConversationEngine {
                 }
             }
             await self.access?.spend.add(ownerID: ownerID, usd: meter.total)
+        }
+    }
+
+    /// One short fast-model call after a reply that used tools: what they found, kept on the reply.
+    private func runFindingsUpkeep(conversationID: UUID, ownerID: String, user: ConversationMessage, assistant: ConversationMessage, coordinator: AgentProfile, toolActivity: [String]) async {
+        let request = ChatRecall.findingsRequest(user: user.text, reply: assistant.text, transcript: ChatRecall.transcript(toolActivity))
+        let text = await recallCall(system: ChatRecall.findingsSystem, request: request, maxTokens: 400, purpose: "findings", coordinator: coordinator)
+        guard let findings = ChatRecall.cleanFindings(text) else { return }
+        _ = try? await conversations.updateMessage(id: conversationID, ownerID: ownerID, messageID: assistant.id) { $0.findings = findings }
+    }
+
+    /// Once messages leave the window of recent messages, summarizes them (on top of the summary so
+    /// far) and keeps the summary on the last of them, so the next reply carries it in their place.
+    private func runEarlierSummaryUpkeep(conversationID: UUID, ownerID: String, coordinator: AgentProfile) async {
+        guard let conversation = try? await conversations.get(id: conversationID, ownerID: ownerID) else { return }
+        // The chat as the next reply's chatTurns will see it.
+        let history = conversation.messages.filter { $0.status != .running && (!$0.text.isEmpty || !$0.photos.isEmpty || !$0.fileIDs.isEmpty) }
+        guard let pending = ChatRecall.pendingSummary(history: history) else { return }
+        let request = ChatRecall.summaryRequest(previous: pending.previous, messages: pending.messages)
+        let text = await recallCall(system: ChatRecall.summarySystem, request: request, maxTokens: 900, purpose: "earlier-summary", coordinator: coordinator)
+        guard let summary = ChatRecall.cleanSummary(text) else { return }
+        _ = try? await conversations.updateMessage(id: conversationID, ownerID: ownerID, messageID: pending.target) { $0.earlierSummary = summary }
+    }
+
+    /// A within-chat recall call on the fast model, falling back to Ada's model if the fast one is refused.
+    private func recallCall(system: String, request: String, maxTokens: Int, purpose: String, coordinator: AgentProfile) async -> String? {
+        let fast = Self.specialistProfile(for: coordinator, function: purpose, providers: await store.loadProviders())
+        do {
+            return try await complete(coordinator: fast, system: system, messages: [.user(request)], tools: nil, maxTokens: maxTokens, purpose: purpose).message.content
+        } catch let error as LLMError where fast.model != coordinator.model && Self.mayBeModelRejection(error) {
+            return try? await complete(coordinator: coordinator, system: system, messages: [.user(request)], tools: nil, maxTokens: maxTokens, purpose: purpose).message.content
+        } catch {
+            EngineLog.write(.info, "\(purpose) upkeep skipped: \(error.localizedDescription)")
+            return nil
         }
     }
 

@@ -607,6 +607,7 @@ final class ConversationTests: XCTestCase {
             let seen = Seen()
             let engine = ConversationEngine(store: store, conversations: conversations, memory: memory, keyRing: keys, connectors: hub, access: ConversationAccess(root: root)) { _, _, _, system, _, tools in
                 if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+                if isRecallCall(system) { return LLMReply(message: .assistant("NONE"), inputTokens: 0, outputTokens: 0, model: "stub") }
                 if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
                 if system.contains("Decide how to handle") { return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
                 if let tools {
@@ -679,6 +680,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys) { _, _, _, system, _, _ in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if isRecallCall(system) { return LLMReply(message: .assistant("NONE"), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Decide how to handle") {
                 return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub")
@@ -705,6 +707,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys, completion: { _, _, _, system, messages, tools in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if isRecallCall(system) { return LLMReply(message: .assistant("NONE"), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Decide how to handle") { return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             let names = Set((tools ?? []).map(\.function.name))
@@ -789,6 +792,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys, completion: { _, _, _, system, messages, _ in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if isRecallCall(system) { return LLMReply(message: .assistant("NONE"), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if messages.contains(where: { ($0.content ?? "").contains("Produce one unified response") }) {
                 return LLMReply(message: .assistant("Done from the API."), inputTokens: 0, outputTokens: 0, model: "stub")
@@ -876,6 +880,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys, completion: { _, _, _, system, messages, tools in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if isRecallCall(system) { return LLMReply(message: .assistant("NONE"), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Decide how to handle") { return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             let names = Set((tools ?? []).map(\.function.name))
@@ -949,6 +954,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys) { _, _, _, system, _, tools in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if isRecallCall(system) { return LLMReply(message: .assistant("NONE"), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             XCTAssertFalse(system.contains("Decide how to handle"), "no routing call")
             let names = Set((tools ?? []).map(\.function.name))
@@ -996,6 +1002,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys) { _, _, _, system, messages, tools in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if isRecallCall(system) { return LLMReply(message: .assistant("NONE"), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Decide how to handle") {
                 return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub")
@@ -1441,6 +1448,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys) { _, _, _, system, _, _ in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if isRecallCall(system) { return LLMReply(message: .assistant("NONE"), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Decide how to handle") {
                 return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub")
@@ -1479,6 +1487,7 @@ final class ConversationTests: XCTestCase {
         let memory = WorkspaceMemoryStore(root: directory)
         let engine = engine(store, conversations, memory, keys: keys) { _, _, _, system, messages, tools in
             if system.contains("Summarize only durable") { return LLMReply(message: .assistant("## Notes"), inputTokens: 0, outputTokens: 0, model: "stub") }
+            if isRecallCall(system) { return LLMReply(message: .assistant("NONE"), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("coverage index and context digest") { return LLMReply(message: .assistant(#"{"covered": false}"#), inputTokens: 0, outputTokens: 0, model: "stub") }
             if system.contains("Decide how to handle") {
                 return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub")
