@@ -275,7 +275,7 @@ public actor HostAccessStore {
 }
 
 public struct AgentActionRequest: Codable, Identifiable, Hashable, Sendable {
-    public enum Kind: String, Codable, Sendable { case connectorWrite, fileDelete, workstation, mcpCall, helperSave, browser }
+    public enum Kind: String, Codable, Sendable { case connectorWrite, fileDelete, workstation, mcpCall, helperSave, browser, selfEdit }
     public enum Status: String, Codable, Sendable { case pending, approved, executing, completed, denied, expired, failed }
     public enum FileScope: String, Codable, Sendable { case conversation, project }
 
@@ -503,6 +503,7 @@ public actor AgentActionCenter {
         case .mcpCall: return "mcp.executed"
         case .helperSave: return "helper.saved"
         case .browser: return "browser.approved-action"
+        case .selfEdit: return "self.edit.finished"
         }
     }
 

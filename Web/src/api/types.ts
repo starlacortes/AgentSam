@@ -389,7 +389,7 @@ export interface AgentActionRequest {
   ownerID: string
   conversationID: string
   missionID?: string
-  kind: 'connectorWrite' | 'fileDelete' | 'workstation' | 'mcpCall' | 'helperSave' | 'browser'
+  kind: 'connectorWrite' | 'fileDelete' | 'workstation' | 'mcpCall' | 'helperSave' | 'browser' | 'selfEdit'
   title: string
   detail: string
   toolName: string

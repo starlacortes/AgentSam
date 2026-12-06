@@ -126,6 +126,13 @@ public actor Workstation {
 
     public var enabled: Bool { config.enabled }
 
+    /// Whether the machine answers a trivial command within a few seconds. Used for the state of the world.
+    public func answers(within seconds: TimeInterval = 5) async -> Bool {
+        guard config.enabled else { return false }
+        let outcome = await execute(script: "echo ada-ok", directory: nil, timeout: seconds)
+        return outcome.succeeded && outcome.resultText.contains("ada-ok")
+    }
+
     /// Where commands run, for people and for Ada.
     public var location: String {
         if let ssh = config.ssh { return "\(ssh.destination) over SSH" }

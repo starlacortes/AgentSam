@@ -138,7 +138,7 @@
 .co-proposal-head b, .co-proposal-head div > span { display: block; }
 .co-proposal-head b { color: var(--ink); font-size: 13px; }
 .co-proposal-head div > span { color: var(--dim); font-size: 10px; margin-top: 2px; }
-.co-proposal-rationale { padding: 12px 14px 4px; color: var(--mut); font-size: 11.5px; line-height: 1.55; }
+.co-proposal-rationale { padding: 12px 14px 4px; color: var(--mut); font-size: 11.5px; line-height: 1.55; white-space: pre-line; }
 .co-proposal-agents { padding: 6px 14px; }
 .co-proposal-agents > div { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .co-proposal-agents > div > div { min-width: 0; }

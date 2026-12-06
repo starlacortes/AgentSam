@@ -19,7 +19,7 @@ import { attachedFileName, fileBadge } from '../../lib/files'
 
 export function formatActionArguments(action: AgentActionRequest): string {
   const raw = action.arguments.raw
-  if ((action.kind === 'connectorWrite' || action.kind === 'workstation' || action.kind === 'mcpCall' || action.kind === 'helperSave') && typeof raw === 'string') {
+  if ((action.kind === 'connectorWrite' || action.kind === 'workstation' || action.kind === 'mcpCall' || action.kind === 'helperSave' || action.kind === 'selfEdit') && typeof raw === 'string') {
     try { return JSON.stringify(JSON.parse(raw), null, 2) } catch { return raw }
   }
   return JSON.stringify(action.arguments, null, 2)

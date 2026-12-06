@@ -267,6 +267,22 @@ func accessRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
                     await ctx.access.actions.finish(ownerID: conversation.ownerID, id: id, result: outcome.resultText, succeeded: outcome.succeeded)
                     await ctx.access.audit.record(ownerID: conversation.ownerID, action: request.undo ? "helper.undone" : "helper.saved", detail: "\(request.name): \(outcome.resultText.prefix(200))")
                 }
+            case .selfEdit:
+                // Ada's proposed change to her own notes about this person. It only touches the chat owner's
+                // remembered facts, is logged for undo, and is limited to one change a day.
+                guard await ctx.access.actions.consumeApproved(ownerID: conversation.ownerID, id: id) != nil,
+                      let raw = action.arguments.objectValue?["raw"]?.stringValue else {
+                    throw Abort(.conflict, reason: "The change to Ada's notes could not be applied.")
+                }
+                let call = APIToolCall(id: action.id.uuidString, function: .init(name: action.toolName, arguments: raw))
+                switch SelfEditTools.request(from: call) {
+                case .failure(let error):
+                    await ctx.access.actions.finish(ownerID: conversation.ownerID, id: id, result: error.message, succeeded: false)
+                case .success(let request):
+                    let outcome = await SelfEditLog(root: ctx.dataDir).apply(request, memory: ctx.memory, ownerID: conversation.ownerID)
+                    await ctx.access.actions.finish(ownerID: conversation.ownerID, id: id, result: outcome.resultText, succeeded: outcome.succeeded)
+                    await ctx.access.audit.record(ownerID: conversation.ownerID, action: request.kind == .undo ? "self.edit.undone" : "self.edit.applied", detail: "\(request.kind.rawValue): \(outcome.resultText.prefix(200))")
+                }
             case .fileDelete:
                 guard await ctx.access.actions.consumeApproved(ownerID: conversation.ownerID, id: id) != nil,
                       let scope = action.fileScope,

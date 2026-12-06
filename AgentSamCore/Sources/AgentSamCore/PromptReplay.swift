@@ -46,6 +46,8 @@ public enum PromptReplay {
         public var covered: [Covered]
         /// The context digest the chat started with (`ContextDigest.promptText`).
         public var digest: String
+        /// The state-of-the-world note the server would add (`WorldSnapshot.promptText`).
+        public var world: String
 
         public struct Covered: Codable, Hashable, Sendable {
             public var topic: String
@@ -67,6 +69,7 @@ public enum PromptReplay {
             self.scheduleMinutes = scheduleMinutes
             self.covered = []
             self.digest = ""
+            self.world = ""
         }
 
         public init(from decoder: Decoder) throws {
@@ -83,6 +86,7 @@ public enum PromptReplay {
             scheduleMinutes = try container.decodeIfPresent(Int.self, forKey: .scheduleMinutes)
             covered = try container.decodeIfPresent([Covered].self, forKey: .covered) ?? []
             digest = try container.decodeIfPresent(String.self, forKey: .digest) ?? ""
+            world = try container.decodeIfPresent(String.self, forKey: .world) ?? ""
         }
     }
 
@@ -234,7 +238,8 @@ public enum PromptReplay {
             coverage: CoverageIndex.promptBlock(setup.covered.map {
                 CoverageEntry(topic: $0.topic, facts: $0.facts, keywords: [], conversationID: UUID(), conversationTitle: $0.chat, messageID: UUID(), createdAt: now.addingTimeInterval(-Double($0.daysAgo) * 86_400))
             }, timeZone: zone),
-            digest: setup.digest
+            digest: setup.digest,
+            worldState: setup.world
         )
         let system = ConversationPrompts.directResponseSystem(coordinator: coordinator, context: context, connectorTools: tools.connectorTools, hasLinkedMissions: false, hasExtendedTools: setup.extended, store: store, language: replay.language)
         var messages = ConversationEngine.chatTurns(from: history)
