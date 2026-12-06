@@ -20,6 +20,8 @@ public enum ToolFamily: Sendable, Equatable {
     case memory
     /// Ada's read-only look back at her own recent work (`SelfReviewTools`).
     case selfReview
+    /// Ada's list of the tools she holds, their gates and what is held back (`SelfCheckTool`).
+    case selfCheck
     /// Small cards drawn in Ada's reply: stats, comparisons, charts (`InfoCardTools`).
     case card
     /// A card of tappable choices that ends Ada's reply (`ChoiceCardTools`).
@@ -84,6 +86,11 @@ public struct OfferedTools: Sendable {
 
     /// The tools Ada is told about and may call: sent and held, not hidden aliases.
     public var names: Set<String> { Set(entries.filter { $0.visibility != .hidden }.map(\.definition.function.name)) }
+
+    /// Every tool in the request with its family and whether it is sent, held or hidden, in list order.
+    public var inventory: [(name: String, family: ToolFamily, visibility: Visibility)] {
+        entries.map { ($0.definition.function.name, $0.family, $0.visibility) }
+    }
 
     /// The family of a tool that may run in this request, or nil when the name was not offered.
     public func family(of name: String) -> ToolFamily? { index[name].map { entries[$0].family } }
@@ -161,7 +168,8 @@ public struct OfferedTools: Sendable {
             (.mission, hasLinkedMissions ? ConversationMissionTools.definitions : []),
             (.skill, SkillTools.definitions),
             (.memory, MemoryTools.definitions),
-            (.selfReview, SelfReviewTools.definitions),
+            (.selfReview, SelfReviewTools.definitions + (hasExtendedAccess ? SelfEditTools.definitions : [])),
+            (.selfCheck, SelfCheckTool.definitions),
             (.workstation, hasWorkstation ? WorkstationTools.definitions : []),
             (.browser, hasBrowser ? BrowserTools.definitions : []),
             (.mcp, mcpTools),
@@ -291,6 +299,8 @@ public enum ToolCatalog {
         ToolSpec("show_card", .write, en: "Making a card", es: "Preparando una tarjeta"),
         ToolSpec("ask_choice", .write, en: "Preparing your options", es: "Preparando tus opciones"),
         ToolSpec("self_review_recent", .read, en: "Looking back at my recent work", es: "Revisando mi trabajo reciente"),
+        ToolSpec("self_edit_propose", .approval, en: "Proposing a change to my notes", es: "Proponiendo un cambio en mis notas"),
+        ToolSpec("self_check", .read, en: "Checking which tools I have", es: "Revisando qué herramientas tengo"),
         ToolSpec("workstation_status", .read, en: "Checking the workstation", es: "Revisando la estación de trabajo"),
         ToolSpec("workstation_run", .approval, en: "Preparing a workstation command", es: "Preparando un comando en la estación"),
         ToolSpec("workstation_start_job", .approval, en: "Preparing a workstation job", es: "Preparando una tarea en la estación"),

@@ -439,12 +439,14 @@ public actor WorkspaceKnowledgeStore {
         }
         lines += machines
         lines += ["", "## Direct chat tools"]
-        var directTools = ChatWorkspaceTools.definitions + TriggerTools.definitions + SkillTools.definitions + MemoryTools.definitions + SelfReviewTools.definitions + InfoCardTools.definitions + ChoiceCardTools.definitions
-        if includeExtendedTools { directTools += ExtendedWorkspaceTools.definitions }
+        var directTools = ChatWorkspaceTools.definitions + TriggerTools.definitions + SkillTools.definitions + MemoryTools.definitions + SelfReviewTools.definitions + SelfCheckTool.definitions + InfoCardTools.definitions + ChoiceCardTools.definitions
+        if includeExtendedTools { directTools += ExtendedWorkspaceTools.definitions + SelfEditTools.definitions }
         // Names only: Ada already receives each tool's full description with its definition.
         lines.append(directTools.map(\.function.name).sorted().map { "`\($0)`" }.joined(separator: ", "))
         lines.append("`show_card` is held back to save tokens, never missing: it joins Ada's tool list after her first tool call in a reply, when the person asks for a card, chart or infographic, and for a while after she showed one. When it is not in her list yet and a card would help, she first gets the data with a tool (reading a file, a search, a query); she never tells the person she cannot make cards.")
         lines.append("`ask_choice` is always in Ada's list in a chat reply: it shows tappable choices (one or several picks, an own-answer box, up to \(ChoiceCardTools.maxQuestions) questions one at a time, later ones can depend on earlier answers) and ends her reply; the answers come back as the person's next message. Voice mode reads it aloud. Not in scheduled or trigger runs, where nobody is there to tap.")
+        lines.append("`self_check` is always in Ada's list: it names every tool she holds in this reply, the switches that gate them (for example \"Allow Google Ads changes\") and the tools held back with how each joins her list. When she is unsure a tool exists, or before she says she cannot do something, she calls it instead of guessing. Each turn's <workspace_data> also carries a \"State of the world\" note when there is something to say: which machines answer, whether the browser is open, running automations and spend against the limits; a machine marked NOT ANSWERING is reported to the person, not tried.")
+        lines.append("`self_edit_propose` (only in a reply that ran `self_review_recent`, at most three) puts a concrete change to her notes about the person on an approval card: add, replace, remove or undo. Nothing changes until the person approves, only one such change is applied a day, each can be undone, and permissions, limits, keys and approvals can never be touched this way.")
         let skillNames = skills.map { Self.inline($0.name) + ($0.enabled ? "" : " (off)") }
         lines += [
             "",

@@ -25,6 +25,9 @@ public actor ConversationEngine {
     static let voiceMaxTokens = 8_000
     private let completionOverride: Completion?
     private var running: [UUID: Task<Void, Never>] = [:]
+    /// Whether a machine answered lately, and the browser's state, so the state of the world costs one check a minute, not one per message.
+    private let machineProbes = StatusCache<Bool>(ttl: 60)
+    private let browserProbes = StatusCache<BrowserState>(ttl: 30)
     private var memoryJobs: [UUID: Task<Void, Never>] = [:]
     /// Running helper tasks: mission ID to the reply they run in, so a task can be stopped from its page.
     private var taskReplies: [UUID: (conversationID: UUID, ownerID: String)] = [:]
@@ -742,6 +745,7 @@ public actor ConversationEngine {
         var tasks = 0
         var delegations = 0
         var helperSaves = 0
+        var selfEdits = 0
         var cards = 0
         /// The choice card asked in this reply; the reply ends once it is shown.
         var choice: ChoiceCard?
@@ -867,10 +871,23 @@ public actor ConversationEngine {
             } else {
                 outcome = .failure("Choice cards need a chat reply to appear in.")
             }
+        case .selfReview where call.function.name == SelfEditTools.toolName:
+            state.selfEdits += 1
+            if !state.reviewed {
+                outcome = .failure("Self-edit proposals come out of a self-review: call self_review_recent first, then propose. Nothing was proposed.")
+            } else if state.selfEdits > SelfEditTools.maxPerReply {
+                outcome = .failure("Proposal limit reached for this reply (\(SelfEditTools.maxPerReply)). Say the rest in your review.")
+            } else if let ref, let access {
+                outcome = await proposeSelfEdit(call: call, access: access, ref: ref, conversationID: conversationID, language: language)
+            } else {
+                outcome = .failure("Proposals need a user-owned conversation with approvals.")
+            }
         case .selfReview:
             // From here on this reply only suggests; memory and skill tools refuse until the user picks.
             state.reviewed = true
             outcome = await SelfReviewTools.run(call: call, ownerID: ref?.ownerID, conversations: conversations, missions: store, actions: access?.actions, spend: access?.spend)
+        case .selfCheck:
+            outcome = await selfCheck(offered: offeredTools, ref: ref, context: context)
         case .mission:
             outcome = await ConversationMissionTools.run(call: call, store: store, allowedMissionIDs: Set(context.missionIDs))
         case .workstation:
@@ -1030,6 +1047,89 @@ public actor ConversationEngine {
         let saved = await access.actions.request(action)
         await access.audit.record(ownerID: ref.ownerID, action: "helper.proposed", detail: "\(request.name)\(request.undo ? " undo" : ""): \(request.reason.prefix(200))")
         return ToolOutcome(resultText: "Approval requested (\(saved.id.uuidString)). The user sees the proposed role on an approval card and approves or denies it there; this is the routine flow. Do not retry this call. Nothing has changed yet; until it is approved, specialists keep their current role.")
+    }
+
+    /// Puts one proposed change to Ada's own notes on an approval card. It always asks: no standing
+    /// permission covers it, and the approval route applies it (see AccessRoutes).
+    private func proposeSelfEdit(call: APIToolCall, access: ConversationAccess, ref: ResponseRef, conversationID: UUID, language: String) async -> ToolOutcome {
+        let request: SelfEditTools.Request
+        switch SelfEditTools.request(from: call) {
+        case .failure(let error): return .failure(error.message)
+        case .success(let valid): request = valid
+        }
+        let open = await access.actions.recent(ownerID: ref.ownerID, since: Date().addingTimeInterval(-3 * 86_400)).filter { $0.kind == .selfEdit && $0.status == .pending }.count
+        if open >= SelfEditTools.maxOpen {
+            return .failure("\(open) of your proposals are still waiting for an answer (the limit is \(SelfEditTools.maxOpen)). Mention the rest in your review and wait.")
+        }
+        let notes = await memory.state(ownerID: ref.ownerID)
+        guard notes.enabled else { return .failure("Workspace memory is turned off, so notes cannot change. Nothing was proposed.") }
+        var current: PinnedMemory?
+        var undoing: SelfEditEntry?
+        switch request.kind {
+        case .add:
+            if notes.pinned.contains(where: { $0.text.caseInsensitiveCompare(request.text) == .orderedSame }) { return .failure("That note is already remembered. Nothing was proposed.") }
+        case .replace, .remove:
+            switch SelfEditTools.resolve(request.target, in: notes.pinned) {
+            case .failure(let error): return .failure(error.message)
+            case .success(let found): current = found
+            }
+        case .undo:
+            guard let entry = await SelfEditLog(root: store.root).entry(ownerID: ref.ownerID, matching: request.change), entry.kind != .undo, entry.undoneAt == nil else {
+                return .failure("There is no applied self-edit \(request.change) left to undo. Nothing was proposed.")
+            }
+            undoing = entry
+        }
+        let card = SelfEditTools.card(for: request, current: current, undoing: undoing, language: language)
+        let lifetime = await access.permissions.approvalLifetime(ownerID: ref.ownerID)
+        let action = AgentActionRequest(
+            ownerID: ref.ownerID, conversationID: conversationID, kind: .selfEdit,
+            title: card.title, detail: card.detail,
+            toolName: call.function.name, arguments: .object([("raw", .string(call.function.arguments))]), lifetime: lifetime
+        )
+        let saved = await access.actions.request(action)
+        await access.audit.record(ownerID: ref.ownerID, action: "self.edit.proposed", detail: "\(request.kind.rawValue): \(request.reason.prefix(200)) (\(saved.id.uuidString.prefix(8)))")
+        return ToolOutcome(resultText: SelfEditTools.proposedMessage)
+    }
+
+    /// What `self_check` answers: the tools in this reply's list, the gates behind them and what is held back.
+    private func selfCheck(offered: OfferedTools, ref: ResponseRef?, context: ConversationPromptContext) async -> ToolOutcome {
+        var gates: [SelfCheckTool.Gate] = []
+        let ownerID = ref?.ownerID
+        let shared = await mayUseSharedAccounts(ownerID: ownerID)
+        gates.append(.init(name: "Shared accounts (Gmail, Google Ads, GitHub, Cloudflare, MCP servers)", isOn: shared, detail: shared ? "you may use them." : "an admin has not given this person access, so those tools are not offered."))
+        if let connectors, shared {
+            for id in ConnectorID.allCases where id != .web {
+                let status = await connectors.status(for: id)
+                guard status.enabled, status.configured else {
+                    gates.append(.init(name: status.name, isOn: false, detail: status.enabled ? "not connected; the person or an admin connects it in Settings > Connections." : "switched off in Settings > Connections."))
+                    continue
+                }
+                let writes: [(String, Bool)]
+                switch id {
+                case .gmail: writes = [("send email", status.permissions.sendEmail), ("create drafts", status.permissions.createDraft)]
+                case .googleads: writes = [("\"Allow Google Ads changes\"", status.permissions.adsWrite)]
+                case .cloudflare: writes = [("DNS writes and cache purge", status.permissions.dnsWrite)]
+                case .github: writes = [("branch writes and comments", status.permissions.githubWrite)]
+                case .web: writes = []
+                }
+                let offOnes = writes.filter { !$0.1 }.map(\.0)
+                gates.append(.init(name: status.name, isOn: offOnes.isEmpty, detail: offOnes.isEmpty ? "connected; changes still need the person's approval." : "connected, reading only: \(offOnes.joined(separator: ", ")) switched off. An admin turns it on in Settings > Connections > \(status.name)."))
+            }
+        }
+        let hasMachine = await workstation(ownerID: ownerID) != nil
+        gates.append(.init(name: "Workstation", isOn: hasMachine, detail: hasMachine ? "you can run commands on it; each command needs approval unless a standing permission allows it." : "not available to this person (an admin allows it per person), or switched off on this server."))
+        let hasBrowser = await browser(ownerID: ownerID) != nil
+        gates.append(.init(name: "Browser", isOn: hasBrowser, detail: hasBrowser ? "you can drive it." : "not available to this person, or switched off on this server."))
+        if let ownerID, let access {
+            let policy = await access.permissions.policy(ownerID: ownerID)
+            if policy.paused { gates.append(.init(name: "\"Pause all\"", isOn: true, detail: "every action asks first, whatever the standing permissions say.")) }
+            if let cap = policy.dailySpendCapUSD {
+                let spent = await access.spend.today(ownerID: ownerID)
+                gates.append(.init(name: "Daily spending limit", isOn: true, detail: String(format: "$%.2f spent of $%.2f today (UTC).", spent, cap)))
+            }
+        }
+        if context.scheduled { gates.append(.init(name: "Scheduled run", isOn: true, detail: "nobody is here to tap a choice card; decide yourself or say it in text.")) }
+        return ToolOutcome(resultText: SelfCheckTool.report(offered: offered, gates: gates))
     }
 
     /// Runs one `delegate` call to the end: the helper gets the tools Ada handed it (a subset of her
@@ -1664,8 +1764,34 @@ public actor ConversationEngine {
             personName: personName,
             approvals: approvals,
             triggers: linked.compactMap(\.trigger),
-            event: event
+            event: event,
+            worldState: await worldSnapshot(ownerID: conversation.ownerID).promptText
         )
+    }
+
+    /// What is true about the person's world right now. Machines and the browser are checked at most
+    /// once a minute; everything else is read from stores.
+    func worldSnapshot(ownerID: String) async -> WorldSnapshot {
+        var snapshot = WorldSnapshot()
+        if let access {
+            if let machine = await workstation(ownerID: ownerID) {
+                let key = "\(ownerID)|\(await machine.location)"
+                let online = await machineProbes.value(for: key) { await machine.answers() }
+                snapshot.machines = [.init(name: "Ada's workstation", location: await machine.location, online: online)]
+                if online, let link = await browser(ownerID: ownerID) {
+                    snapshot.browser = await browserProbes.value(for: key) { await link.state() }
+                }
+            }
+            snapshot.spentTodayUSD = await access.spend.today(ownerID: ownerID)
+            let policy = await access.permissions.policy(ownerID: ownerID)
+            snapshot.dailyCapUSD = policy.dailySpendCapUSD
+            snapshot.replyCapUSD = policy.replySpendCapUSD
+            snapshot.approvalsPaused = policy.paused
+        }
+        let all = await automations.list(ownerID: ownerID)
+        snapshot.automationsRunning = all.filter { $0.isRunning && !$0.isOff }.map(\.name)
+        snapshot.automationsPaused = all.filter { $0.isPaused && !$0.isOff }.count
+        return snapshot
     }
 
     /// Every model call the engine makes goes through here, so each one is costed and logged.

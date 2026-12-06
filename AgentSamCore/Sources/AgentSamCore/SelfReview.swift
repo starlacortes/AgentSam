@@ -27,8 +27,11 @@ public enum SelfReviewTools {
                 short review: at most three problems, worst first; for each, the evidence (chat titles and dates), \
                 the likely cause, and one numbered suggestion: a lesson to remember, a skill to save or change, or \
                 a code change for the developer to consider. Never suggest changing your own permissions, spending \
-                limits, keys or connections. Do not save memories or skills in the same reply: the user picks which \
-                numbered suggestions to apply. If nothing went wrong, say so in one line.
+                limits, keys or connections. Do not save memories or skills in the same reply. When a suggestion \
+                is a concrete change to your notes about the person (a preference to remember, a note to fix or \
+                drop), also call self_edit_propose for it (at most three): the person approves or denies each on \
+                a card, and you do not explain the card. Other suggestions stay numbered for the person to pick. \
+                If nothing went wrong, say so in one line.
                 """,
                 parameters: .object([
                     ("type", .string("object")),
@@ -206,5 +209,5 @@ public enum SelfReviewTools {
     static func stamp(_ date: Date) -> String { formatter.string(from: date) }
 
     /// What memory and skill tools answer in a reply that already ran a self-review.
-    static let applyLaterMessage = "Nothing was saved. In a reply that ran a self-review you only suggest changes; the user picks which numbered suggestions to apply in a later message."
+    static let applyLaterMessage = "Nothing was saved. In a reply that ran a self-review you only suggest changes; the user picks which numbered suggestions to apply in a later message. A change to your own notes goes through self_edit_propose, which asks the person on a card."
 }
