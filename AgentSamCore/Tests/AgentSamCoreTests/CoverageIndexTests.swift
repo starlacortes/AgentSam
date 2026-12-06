@@ -183,7 +183,7 @@ final class CoverageIndexTests: XCTestCase {
         Open loops:
         - Check results on Friday
         </context_digest>
-        Use it for continuity: don't ask for what it already says, and when the person picks up one of these, carry on from where it was left. Don't recite it unprompted; mention an open loop only when it bears on what they ask.
+        Use it for continuity: don't ask for what it already says, and when the person picks up one of these, carry on from where it was left. Don't recite it unprompted; mention an open loop only when it bears on what they ask. The exception is a bare greeting as the first message of a chat: answer it in a line, then say "last time you were working on <the first project or open loop>" and offer to carry on.
         """))
         XCTAssertTrue(context.workspaceData.contains("Already covered with this person in earlier chats"))
         XCTAssertFalse(context.stableBlock.contains("Already covered"), "per-turn data stays out of the cached prompt")
