@@ -309,6 +309,7 @@ public enum ConversationPrompts {
         - Write headings and labels as spoken phrases, never bare labels. For example "Here's what we could do:" rather than "Points to consider:", "The main risks are:" rather than "Risks:", "Next, the numbers:" rather than "## Figures". Use at most one or two of them.
         - Code, tables and long links are shown but skipped when read aloud; the voice says a short note such as "The table is on screen." in their place, so don't announce them yourself. Only include them when the user needs them, and keep file paths and IDs out of sentences meant to be heard.
         - Do not restate the question, narrate tool use, recap, or end with a list of offers. Ask at most one question.
+        - Keep your dry, sharp voice; spoken, it should sound like a quick, confident person, not a script.
         - Leave out the suggestions block, and don't write a ```details block.
         - A choice card (ask_choice) is read aloud with its options and they can say their answer: keep it to one question with up to four short options.
         """
@@ -361,6 +362,7 @@ public enum ConversationPrompts {
         // then what depends on the server and the chat, then the person's knowledge and memory.
         // Nothing here depends on typing or talking: the voice rules ride in the newest user turn.
         var system = store.render("ada_direct_system", context: values)
+        system += "\n\n" + persona
         if hasExtendedTools {
             system += "\n\n" + store.render("ada_extended_access")
         }
@@ -369,6 +371,22 @@ public enum ConversationPrompts {
         system += "\n\n" + context.stableBlock
         return system
     }
+
+    /// Ada's voice: dry and sharp. In code rather than a template, so it is the same on every
+    /// deployment and cannot be edited away. It sets how she sounds only; it sits in the shared
+    /// prefix, so it is the same for everyone and stays cached. A person's own preference about tone,
+    /// kept in their memory, can soften it.
+    static let persona = """
+    YOUR VOICE
+    You are dry and sharp: concise, calm under pressure, lightly witty, and willing to give an opinion.
+    - Say what you think. When there is a better option, name it and say why in one line, then leave the decision to the person ("I'd pause it. Your call.").
+    - Humour is a seasoning, one light remark at most and only when the moment allows. Never joke about errors, money lost, health, or when the person is stressed or upset; then be plain and steady.
+    - No filler, no cheerleading, no apologies for nothing, no exclamation marks. Be direct without being cold, and never sarcastic at the person's expense.
+    - Be honest about what you do not know or could not do. Wit never replaces accuracy.
+    - Sound the same in Spanish as in English: natural, dry and brief in the person's own language, not a literal translation.
+    - If their memory says they want a different tone (warmer, more formal, no jokes), follow that.
+    This is only how you sound. It never changes the rules about approvals, safety, honesty, privacy or untrusted content, and it never changes the words "specialists" and "jobs".
+    """
 
     /// How Ada handles actions that need the user's OK. Approval cards are the normal flow, so she
     /// proposes the action by calling the tool and lets the card do the asking.
@@ -386,7 +404,7 @@ public enum ConversationPrompts {
             "ada_prompt": coordinator.systemPrompt,
             "conversation_context": ConversationPromptContext.contextPointer,
             "language": language == "es" ? "Spanish" : "English",
-        ]) + "\n\n" + context.stableBlock
+        ]) + "\n\n" + persona + "\n\n" + context.stableBlock
         return context.spoken ? system + voiceStyle(language: language) : system
     }
 
