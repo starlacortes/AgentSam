@@ -178,7 +178,8 @@ struct ServerContext: Sendable {
                     guard await access.workstationOwner(owner), let machine = access.workstation else { return [] }
                     let limits = await machine.currentLimits()
                     let health = await machine.cachedHealth
-                    return MachineCard.lines(name: machine.config.name, address: machine.config.ssh?.destination ?? "this server", health: health, limits: limits, who: machine.config.privateUser ? "only this person" : "admins and the server's own token", live: false)
+                    let config = await machine.config
+                    return MachineCard.lines(name: config.name, address: config.ssh?.destination ?? "this server", health: health, limits: limits, who: config.privateUser ? "only this person" : "admins and the server's own token", live: false)
                 })
         )
         let chatWorkspace = ChatWorkspaceStore(root: store.root)
