@@ -302,7 +302,7 @@ final class WorkstationTests: XCTestCase {
         if let rule { await access.permissions.save(ownerID: "owner", policy: PermissionPolicy(rules: ["workstation_run": rule])) }
         let conversations = ConversationStore(root: directory)
         let results = LockedStrings()
-        let arguments = String(data: try JSONSerialization.data(withJSONObject: ["command": command]), encoding: .utf8)!
+        let arguments = String(data: try JSONSerialization.data(withJSONObject: ["command": command, "what_changes": "Changes something for the test", "how_to_undo": "Nothing to undo in the test"]), encoding: .utf8)!
         let engine = ConversationEngine(store: store, conversations: conversations, memory: WorkspaceMemoryStore(root: directory), keyRing: keys, access: access, completion: { _, _, _, system, messages, _ in
             if system.contains("Decide how to handle") {
                 return LLMReply(message: .assistant(#"{"action":"DIRECT"}"#), inputTokens: 0, outputTokens: 0, model: "stub")

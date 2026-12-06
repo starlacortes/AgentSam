@@ -1,0 +1,23 @@
+/** Spanish for the machines card in Settings. */
+export const machinesSpanish: Record<string, string> = {
+  'Ada’s machines': 'Las máquinas de Ada',
+  'Machine access is switched off{who}. Nothing runs until it is turned back on.': 'El acceso a las máquinas está apagado{who}. No se ejecuta nada hasta que lo vuelvas a encender.',
+  'Ada checks a machine before she works on it, says what a change does and how to undo it, and keeps a journal on it.': 'Ada revisa una máquina antes de trabajar en ella, dice qué hace un cambio y cómo deshacerlo, y lleva un diario en ella.',
+  'Switch off all of Ada’s machine access?': '¿Apagar todo el acceso de Ada a las máquinas?',
+  'Running jobs stop, and nothing runs on any machine or in the browser until you turn it back on.': 'Los trabajos en marcha se detienen y no se ejecuta nada en ninguna máquina ni en el navegador hasta que lo vuelvas a encender.',
+  'Switch off': 'Apagar',
+  'Switch off everything': 'Apagar todo',
+  'Turn back on': 'Volver a encender',
+  'Reachable.': 'Responde.',
+  'Not checked yet.': 'Aún sin revisar.',
+  'Paused.': 'En pausa.',
+  'yours': 'tuya',
+  'Check now': 'Revisar ahora',
+  'Resume': 'Reanudar',
+  'Pause': 'Pausar',
+  'Hide details': 'Ocultar detalles',
+  'Details': 'Detalles',
+  'Folders Ada may work in (one per line, empty means anywhere)': 'Carpetas donde Ada puede trabajar (una por línea; vacío significa en cualquier sitio)',
+  'Longest command, in seconds (5 to 600)': 'Orden más larga, en segundos (de 5 a 600)',
+  'Save limits': 'Guardar límites',
+}

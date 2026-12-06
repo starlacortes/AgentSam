@@ -48,6 +48,8 @@ public enum PromptReplay {
         public var digest: String
         /// The state-of-the-world note the server would add (`WorldSnapshot.promptText`).
         public var world: String
+        /// The per-person block (`PersonProfile.promptText`): how they work, what they answered, where the message came from.
+        public var person: String
 
         public struct Covered: Codable, Hashable, Sendable {
             public var topic: String
@@ -70,6 +72,7 @@ public enum PromptReplay {
             self.covered = []
             self.digest = ""
             self.world = ""
+            self.person = ""
         }
 
         public init(from decoder: Decoder) throws {
@@ -87,6 +90,7 @@ public enum PromptReplay {
             covered = try container.decodeIfPresent([Covered].self, forKey: .covered) ?? []
             digest = try container.decodeIfPresent(String.self, forKey: .digest) ?? ""
             world = try container.decodeIfPresent(String.self, forKey: .world) ?? ""
+            person = try container.decodeIfPresent(String.self, forKey: .person) ?? ""
         }
     }
 
@@ -239,7 +243,8 @@ public enum PromptReplay {
                 CoverageEntry(topic: $0.topic, facts: $0.facts, keywords: [], conversationID: UUID(), conversationTitle: $0.chat, messageID: UUID(), createdAt: now.addingTimeInterval(-Double($0.daysAgo) * 86_400))
             }, timeZone: zone),
             digest: setup.digest,
-            worldState: setup.world
+            worldState: setup.world,
+            person: setup.person
         )
         let system = ConversationPrompts.directResponseSystem(coordinator: coordinator, context: context, connectorTools: tools.connectorTools, hasLinkedMissions: false, hasExtendedTools: setup.extended, store: store, language: replay.language)
         var messages = ConversationEngine.chatTurns(from: history)

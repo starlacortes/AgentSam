@@ -386,10 +386,13 @@ public actor WorkspaceMemoryStore {
     /// What earlier answers covered, and the digest a new chat starts with. Kept beside memory and
     /// switched with it.
     public nonisolated let coverage: CoverageIndexStore
+    /// How this person likes to work, and the questions they already answered. Same switch as memory.
+    public nonisolated let profile: PersonProfileStore
 
     public init(root: URL) {
         self.root = root
         self.coverage = CoverageIndexStore(root: root)
+        self.profile = PersonProfileStore(root: root)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
@@ -563,6 +566,19 @@ public actor WorkspaceMemoryStore {
         return pinned
     }
 
+    /// Rewrites a remembered fact in place (same rules as `pin`). Returns nil when it is gone.
+    public func editPin(ownerID: String, id: UUID, text raw: String) throws -> WorkspaceMemory? {
+        var memory = state(ownerID: ownerID)
+        guard memory.enabled else { throw MemoryEditError.disabled }
+        guard let index = memory.pinned.firstIndex(where: { $0.id == id }) else { return nil }
+        switch PinnedMemory.clean(raw) {
+        case .success(let cleaned): memory.pinned[index].text = cleaned
+        case .failure(let error): throw error
+        }
+        try saveMetadata(memory, ownerID: ownerID)
+        return state(ownerID: ownerID)
+    }
+
     public func unpin(ownerID: String, id: UUID) throws -> WorkspaceMemory {
         var memory = state(ownerID: ownerID)
         memory.pinned.removeAll { $0.id == id }
@@ -575,7 +591,7 @@ public actor WorkspaceMemoryStore {
     public func forget(ownerID: String, matching needle: String) async throws -> MemoryForgetResult {
         let term = needle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard term.count >= 3 else { return MemoryForgetResult(pinnedRemoved: 0, summaryLinesRemoved: 0, pendingRemoved: 0) }
-        let indexRemoved = try await coverage.forget(ownerID: ownerID, matching: term)
+        let indexRemoved = try await coverage.forget(ownerID: ownerID, matching: term) + profile.forget(ownerID: ownerID, matching: term)
         let matches: (String) -> Bool = { $0.range(of: term, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
         var memory = state(ownerID: ownerID)
         let pinnedBefore = memory.pinned.count

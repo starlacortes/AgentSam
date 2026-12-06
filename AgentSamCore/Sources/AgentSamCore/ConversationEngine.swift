@@ -72,7 +72,7 @@ public actor ConversationEngine {
     /// `choice` answers a choice card Ada asked: its answers become the message text, and the card
     /// shows them. Any other message the person sends closes a waiting card, showing what they
     /// picked when their words clearly name its options.
-    public func send(conversationID: UUID, ownerID: String, text rawText: String, launchedBy: String, language: String, scheduled: Bool = false, photos: [PhotoAttachment] = [], files: [String] = [], spoken: Bool = false, timeZone: String? = nil, trigger: TriggerEvent? = nil, choice: ChoiceReply? = nil) async throws -> Conversation {
+    public func send(conversationID: UUID, ownerID: String, text rawText: String, launchedBy: String, language: String, scheduled: Bool = false, photos: [PhotoAttachment] = [], files: [String] = [], spoken: Bool = false, timeZone: String? = nil, trigger: TriggerEvent? = nil, choice: ChoiceReply? = nil, source: MessageSource? = nil) async throws -> Conversation {
         var text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         let photos = Array(photos.prefix(ConversationPhotoStore.maxPerMessage))
         // Project files the user uploaded and attached to this message, as `project:<path>`.
@@ -112,6 +112,14 @@ public actor ConversationEngine {
             }
         }
         let userMessage = ConversationMessage(role: .user, text: text, fileIDs: files, scheduled: scheduled || trigger != nil, photos: photos, spoken: spoken, trigger: trigger, choiceReply: choiceReply)
+        let messageSource = source ?? MessageSource(channel: spoken ? .voice : .typed)
+        // Learn from real messages only; automatic runs say nothing about how the person works.
+        if !scheduled, trigger == nil, await memory.state(ownerID: ownerID).enabled {
+            try? await memory.profile.observe(ownerID: ownerID, language: lang, source: messageSource)
+            if let choiceReply {
+                try? await memory.profile.recordAnswers(ownerID: ownerID, items: choiceReply.items.map { ($0.question, $0.value(language: lang)) })
+            }
+        }
         let thinking = StepLabel.thinking(lang)
         let pending = ConversationMessage(role: .assistant, text: "", status: .running, activity: [AgentActivity(agentID: UUID(), agentName: "Ada", summary: thinking, state: "working")], steps: [MessageStep(label: thinking)])
         _ = try await conversations.append(id: conversationID, ownerID: ownerID, message: userMessage)
@@ -122,7 +130,7 @@ public actor ConversationEngine {
             let trace = ReplyTrace(conversationID: conversationID)
             await CostMeter.$current.withValue(meter) {
                 await ReplyTrace.$current.withValue(trace) {
-                    await self.drive(conversationID: conversationID, ownerID: ownerID, userMessage: userMessage, responseID: pending.id, launchedBy: launchedBy, language: lang)
+                    await self.drive(conversationID: conversationID, ownerID: ownerID, userMessage: userMessage, responseID: pending.id, launchedBy: launchedBy, language: lang, source: messageSource)
                 }
             }
             EngineLog.write(.info, trace.summaryLine(costUSD: meter.total))
@@ -333,7 +341,7 @@ public actor ConversationEngine {
     /// How long workspace knowledge is reused between messages before the workspace is looked at again.
     static let knowledgeFreshSeconds: TimeInterval = 300
 
-    private func drive(conversationID: UUID, ownerID: String, userMessage: ConversationMessage, responseID: UUID, launchedBy: String, language: String) async {
+    private func drive(conversationID: UUID, ownerID: String, userMessage: ConversationMessage, responseID: UUID, launchedBy: String, language: String, source: MessageSource = MessageSource()) async {
         defer { running[conversationID] = nil }
         let ref = ResponseRef(conversationID: conversationID, ownerID: ownerID, responseID: responseID, spoken: userMessage.spoken, launchedBy: launchedBy, language: language == "es" ? "es" : "en", answeredChoice: userMessage.choiceReply != nil)
         do {
@@ -365,7 +373,9 @@ public actor ConversationEngine {
             // Knowledge written in the last few minutes is used as it is; looking again reads every chat.
             let currentKnowledge = await knowledge?.refresh(ownerID: ownerID, freshFor: Self.knowledgeFreshSeconds)
             var context = await promptContext(conversation: conversation, history: history, memory: memoryText, knowledge: currentKnowledge?.stablePromptSummary ?? "", activity: currentKnowledge?.activityPromptSummary ?? "", scheduled: userMessage.scheduled, spoken: userMessage.spoken, personName: userMessage.scheduled ? nil : launchedBy, event: userMessage.trigger)
-            if workspaceMemory.enabled { await addContinuity(to: &context, conversation: conversation, history: history, userMessage: userMessage) }
+            if workspaceMemory.enabled { await addContinuity(to: &context, conversation: conversation, history: history, userMessage: userMessage, source: source) }
+            // Where the message came from still matters with memory off; nothing is learned or recalled then.
+            else if !userMessage.scheduled, userMessage.trigger == nil { context.person = PersonProfile().promptText(source: source, now: context.now) }
             // Photos: only Ada's direct reply looks at them; specialists and jobs get a note that they exist.
             // Photos go to the configured vision model when there is one; otherwise Ada's own model looks.
             let replyCoordinator = await visionCoordinator(for: coordinator, providers: providers, hasPhotos: !userMessage.photos.isEmpty)
@@ -647,7 +657,17 @@ public actor ConversationEngine {
             let reply = try await completeDirect(coordinator: coordinator, system: system, messages: messages, tools: offeredTools.definitions, contextAllowance: allowance, summaries: summaries, onDelta: stream?.handler)
             messages.append(reply.message)
             let calls = reply.message.tool_calls ?? []
-            if calls.isEmpty { return reply.message.content ?? "" }
+            if calls.isEmpty {
+                // Machine or browser work that nobody looked at is not done: ask once for a check.
+                if state.evidence.shouldNudge {
+                    state.evidence.markNudged()
+                    stream?.close()
+                    if stream != nil { await publishPartial("", in: ref) }
+                    messages.append(.user(state.evidence.nudgeText(language: language)))
+                    continue
+                }
+                return reply.message.content ?? ""
+            }
             // Text before a tool call is a preamble, not the answer; drop it so the next turn starts clean.
             // Closing the stream keeps a late flush from bringing the preamble back over a tool's step.
             stream?.close()
@@ -732,6 +752,8 @@ public actor ConversationEngine {
         /// Set once a self-review runs: memory and skill tools then only suggest.
         var reviewed = false
         var writtenFiles: [String] = []
+        /// Machine and browser changes made in this reply that nothing has checked yet.
+        var evidence = MachineEvidence()
     }
 
     /// Runs one tool call. The call must have been offered in this request: the family it was
@@ -872,6 +894,8 @@ public actor ConversationEngine {
             guard let workstation, let access, let ref else { outcome = .failure("Workstation access is not available here."); break }
             guard WorkstationTools.approvalNames.contains(call.function.name) else {
                 outcome = await WorkstationTools.run(call: call, workstation: workstation)
+                if outcome.succeeded, ["workstation_status", "workstation_job", "workstation_jobs"].contains(call.function.name) { state.evidence.recordCheck() }
+                if call.function.name == "workstation_status" { state.evidence.journalRead.insert(await workstation.limitsKey) }
                 break
             }
             state.runs += 1
@@ -882,14 +906,35 @@ public actor ConversationEngine {
             let command = (AgentTools.arguments(of: call)["command"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !command.isEmpty else { outcome = .failure("A command is required. Nothing ran."); break }
             let shown = command.count > 80 ? String(command.prefix(77)) + "…" : command
+            // The machine is checked before a card is made: kill switch, health probe, folder limits and,
+            // for a change, the statement of what changes and how to undo it.
+            if let refused = await WorkstationTools.review(call: call, workstation: workstation) { outcome = refused; break }
+            let changes = WorkstationTools.changesMachine(call)
+            // Before changing a machine again, Ada reads what was changed on it before.
+            let machineKey = await workstation.limitsKey
+            if changes, !state.evidence.journalRead.contains(machineKey) {
+                state.evidence.journalRead.insert(machineKey)
+                let lines = await workstation.journalTail()
+                if !lines.isEmpty {
+                    outcome = .failure(MachineSafety.journalReport(lines, machine: workstation.config.name ?? machineKey) + "\nIf your command still fits after reading this, call it again unchanged. Nothing ran.")
+                    break
+                }
+            }
+            let machineLocation = await workstation.location
+            let machineName = workstation.config.name ?? machineLocation
             outcome = await gatedWrite(
                 call: call, kind: .workstation, access: access, ownerID: ref.ownerID, conversationID: conversationID,
-                title: "Run on the workstation: \(shown)", ranTitle: "Ran on the workstation: \(shown)", detail: "Ada wants to run this on her Linux workstation, outside the sandbox. Nothing has run yet."
+                title: "Run on the workstation: \(shown)", ranTitle: "Ran on the workstation: \(shown)", detail: WorkstationTools.cardDetail(call: call, machine: machineName)
             ) {
-                await WorkstationTools.execute(toolName: call.function.name, rawArguments: call.function.arguments, workstation: workstation)
+                let result = await WorkstationTools.execute(toolName: call.function.name, rawArguments: call.function.arguments, workstation: workstation, by: String(ref.ownerID.prefix(8)))
+                if result.succeeded {
+                    if MachineSafety.isCheck(command) { state.evidence.recordCheck() } else if changes { state.evidence.recordChange("workstation: \(shown)") }
+                }
+                return result
             }
         case .browser:
             guard let access, let ref, let link = await browser(ownerID: ref.ownerID) else { outcome = .failure("Ada's browser is not available here."); break }
+            if let workstation, let stop = await workstation.stopReason() { outcome = .failure(stop); break }
             await markUsedBrowser(in: ref)
             let workspace = self.workspace
             let see = call.function.name == "browser_screenshot" ? await screenshotViewer(for: coordinator) : nil
@@ -901,6 +946,14 @@ public actor ConversationEngine {
             switch step {
             case .done(let result):
                 outcome = result
+                if result.succeeded {
+                    // A picture or a look at the page checks earlier work; typing, pasting and uploading are changes to check.
+                    if ["browser_look", "browser_screenshot"].contains(call.function.name) {
+                        state.evidence.recordCheck()
+                    } else if ["browser_type", "browser_paste", "browser_upload_file", "browser_select", "browser_drag"].contains(call.function.name) {
+                        state.evidence.recordChange("browser: " + BrowserTools.auditLine(call: call))
+                    }
+                }
                 if !result.wroteFiles.isEmpty { state.writtenFiles.append(contentsOf: result.wroteFiles) }
                 if !BrowserTools.readNames.contains(call.function.name) {
                     await access.audit.record(ownerID: ref.ownerID, action: "browser.action", detail: BrowserTools.auditLine(call: call) + (result.succeeded ? "" : " (did not run)"))
@@ -1135,6 +1188,11 @@ public actor ConversationEngine {
                 messages.append(reply.message)
                 let calls = reply.message.tool_calls ?? []
                 if calls.isEmpty {
+                    if helperState.evidence.shouldNudge {
+                        helperState.evidence.markNudged()
+                        messages.append(.user(helperState.evidence.nudgeText(language: language)))
+                        continue
+                    }
                     report = reply.message.content ?? ""
                     finished = true
                     break
@@ -1161,6 +1219,9 @@ public actor ConversationEngine {
                 report = try await completeDirect(coordinator: profile, system: system, messages: messages, tools: nil, purpose: "helper", summaries: summaries).message.content ?? ""
                 rounds += 1
             }
+            // Changes the specialist left unchecked go to its report, to the reply that asked, and to a job's check.
+            if let unchecked = helperState.evidence.reportLine { report += "\n\n" + unchecked }
+            state.evidence.absorb(helperState.evidence)
             line.state = report.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "failed" : "done"
             line.summary = HelperTools.firstLine(report, limit: 160, fallback: line.summary)
             line.updatedAt = Date()
@@ -1575,6 +1636,7 @@ public actor ConversationEngine {
             var reports: [(name: String, report: String)] = []
             var files: [String] = []
             var failures = 0
+            var uncheckedMachine: [String] = []
             for step in steps {
                 try Task.checkCancellation()
                 let task = TaskTools.stepTask(step, objective: request.objective, earlier: reports)
@@ -1586,6 +1648,7 @@ public actor ConversationEngine {
                 let outcome = await runHelper(call: stepCall, parent: parent, state: stepState, context: context, language: language, ref: ref, conversationID: conversationID, coordinator: coordinator, workstation: workstation, maxRounds: TaskTools.stepRounds)
                 let report = TaskTools.reportBody(outcome)
                 reports.append((step.name, report))
+                for item in stepState.evidence.unchecked where !uncheckedMachine.contains(item) { uncheckedMachine.append(item) }
                 state.writtenFiles.append(contentsOf: stepState.writtenFiles)
                 for name in stepState.writtenFiles where !files.contains(name) {
                     files.append(name)
@@ -1605,6 +1668,20 @@ public actor ConversationEngine {
             // Check: judgeAda reads the files and reports, read-only. A job Ada planned as a single
             // step skips it: there is one report, and Ada reads it herself before she answers.
             try Task.checkCancellation()
+            // Work done on a machine or in the browser gets its own check by a specialist that looks, because
+            // judgeAda only reads files. Without a real look, the job stays unverified.
+            let verifyGroups = [("workstation", ToolFamily.workstation), ("browser", ToolFamily.browser)].filter { entry in parent.definitions.contains { parent.family(of: $0.function.name) == entry.1 } }.map { $0.0 }
+            if !uncheckedMachine.isEmpty, !verifyGroups.isEmpty {
+                await store.appendEvent(mission.id, kind: .phase, text: MissionPhase.verifying.rawValue)
+                await beginStep(es ? "Comprobando los cambios en la máquina" : "Checking the changes on the machine", in: ref)
+                let verifyArguments = TaskTools.json(.object([
+                    ("function", .string("verify")), ("task", .string(MachineEvidence.verifyTask(objective: request.objective, unchecked: uncheckedMachine))), ("tools", .array(verifyGroups.map { .string($0) })),
+                ]))
+                let verifyState = ToolRunState()
+                let verified = await runHelper(call: APIToolCall(id: UUID().uuidString, function: .init(name: "delegate", arguments: verifyArguments)), parent: parent, state: verifyState, context: context, language: language, ref: ref, conversationID: conversationID, coordinator: coordinator, workstation: workstation, maxRounds: 6)
+                reports.append(("verifyAda", TaskTools.reportBody(verified)))
+                if verifyState.evidence.checks > 0 { uncheckedMachine = [] }
+            }
             var verdict: VerificationReport.Verdict?
             var check = ""
             // A skill that names Judge in its procedure always gets the check.
@@ -1612,7 +1689,7 @@ public actor ConversationEngine {
                 await store.appendEvent(mission.id, kind: .phase, text: MissionPhase.verifying.rawValue)
                 await beginStep(es ? "judgeAda está revisando el resultado" : "judgeAda is checking the result", in: ref)
                 let judgeArguments = TaskTools.json(.object([
-                    ("function", .string("judge")), ("task", .string(TaskTools.judgeTask(objective: request.objective, reports: reports, files: files))), ("tools", .array([])),
+                    ("function", .string("judge")), ("task", .string(TaskTools.judgeTask(objective: request.objective, reports: reports, files: files, unchecked: uncheckedMachine))), ("tools", .array([])),
                 ]))
                 let judgeCall = APIToolCall(id: UUID().uuidString, function: .init(name: "delegate", arguments: judgeArguments))
                 let judged = await runHelper(call: judgeCall, parent: parent, state: ToolRunState(), context: context, language: language, ref: ref, conversationID: conversationID, coordinator: coordinator, workstation: workstation)
@@ -1623,6 +1700,10 @@ public actor ConversationEngine {
                 await store.writeDeliverable(missionID: mission.id, name: "verification.md", content: "# Check by judgeAda: \(found.rawValue.uppercased())\n\n\(check)\n")
             } else {
                 await store.appendEvent(mission.id, kind: .notice, text: "One-step job: judgeAda's check is skipped, and Ada reads the result herself.")
+            }
+            if !uncheckedMachine.isEmpty {
+                verdict = MachineEvidence.adjusted(verdict, unchecked: uncheckedMachine)
+                await store.appendEvent(mission.id, kind: .notice, text: "Changes on a machine or in the browser were never checked: " + uncheckedMachine.prefix(6).joined(separator: "; "))
             }
 
             // Report.
@@ -1994,11 +2075,13 @@ public actor ConversationEngine {
 
     /// Adds the digest (as of the chat's start) and the coverage index's matches for this message.
     /// The server looks these up itself on every message, so Ada never has to remember to.
-    private func addContinuity(to context: inout ConversationPromptContext, conversation: Conversation, history: [ConversationMessage], userMessage: ConversationMessage) async {
+    private func addContinuity(to context: inout ConversationPromptContext, conversation: Conversation, history: [ConversationMessage], userMessage: ConversationMessage, source: MessageSource) async {
         let ownerID = conversation.ownerID
         context.digest = await memory.coverage.digest(ownerID: ownerID, asOf: conversation.createdAt).promptText(timeZone: context.timeZone)
         // Scheduled and triggered runs are automations: no "as we covered" there.
         guard !userMessage.scheduled, userMessage.trigger == nil else { return }
+        let profile = await memory.profile.profile(ownerID: ownerID)
+        context.person = profile.promptText(source: source, now: context.now)
         let query = userMessage.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard query.count >= 12 else { return }
         // Replies still in the chat window are already in front of Ada.

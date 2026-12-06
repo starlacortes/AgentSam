@@ -430,6 +430,31 @@ export interface DigestProject {
   name: string
   lastActive: string
   answers: number
+  /** The chat of its newest answer, and what that answer covered ("last time you were working on…"). */
+  conversationID?: string
+  conversationTitle?: string
+  lastTopic?: string
+}
+
+export type ProfileLength = 'brief' | 'normal' | 'detailed'
+export type ProfileApproval = 'careful' | 'balanced' | 'light'
+export type ProfileLanguage = 'en' | 'es'
+
+export interface AnsweredItem {
+  id: string
+  question: string
+  answer: string
+  createdAt: string
+}
+
+/** What Ada has learned about how this person works, what they chose, and what they already answered. */
+export interface PersonProfileView {
+  enabled: boolean
+  learned: string[]
+  length?: ProfileLength
+  approval?: ProfileApproval
+  language?: ProfileLanguage
+  answered: AnsweredItem[]
 }
 
 /** Where things stand across the person's chats: shown at the start of every new chat. */

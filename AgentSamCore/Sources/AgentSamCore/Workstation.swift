@@ -51,8 +51,11 @@ public struct WorkstationConfig: Sendable {
     /// A person's own account on the machine: everything it creates (in /tmp too) is readable by that
     /// account only, so other people on the same machine cannot read it.
     public var privateUser: Bool
+    /// What people call this machine ("Kokofast"); shown on cards and in Ada's notes.
+    public var name: String?
 
-    public init(enabled: Bool, home: URL, ssh: SSHTarget? = nil, problem: String? = nil, privateUser: Bool = false) {
+    public init(enabled: Bool, home: URL, ssh: SSHTarget? = nil, problem: String? = nil, privateUser: Bool = false, name: String? = nil) {
+        self.name = name
         self.enabled = enabled
         self.home = home
         self.ssh = ssh
@@ -64,6 +67,7 @@ public struct WorkstationConfig: Sendable {
         let on = ["1", "true", "yes", "on"].contains((env["AGENTSAM_WORKSTATION"] ?? "").lowercased())
         let home = env["AGENTSAM_WORKSTATION_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? env["HOME"] ?? "/"
         var config = WorkstationConfig(enabled: on, home: URL(fileURLWithPath: home, isDirectory: true))
+        config.name = env["AGENTSAM_WORKSTATION_NAME"].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : String($0.prefix(40)) }
         let destination = (env["AGENTSAM_WORKSTATION_SSH"] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !destination.isEmpty {
             guard SSHTarget.valid(destination) else {
@@ -109,9 +113,14 @@ public actor Workstation {
     private let sshDirectory: URL
     private var processes: [UUID: Process] = [:]
     private var jobs: [UUID: WorkstationJob] = [:]
+    /// The kill switch and the limits; nil leaves the machine without either.
+    public let safety: MachineSafetyStore?
+    /// The last health probe, so a run does not probe every time.
+    var healthCache: MachineHealth?
 
-    public init(config: WorkstationConfig, dataDir: URL) {
+    public init(config: WorkstationConfig, dataDir: URL, safety: MachineSafetyStore? = nil) {
         self.config = config
+        self.safety = safety
         jobsDirectory = dataDir.appendingPathComponent("workstation", isDirectory: true)
         sshDirectory = jobsDirectory.appendingPathComponent("ssh", isDirectory: true)
         if let data = try? Data(contentsOf: jobsDirectory.appendingPathComponent("jobs.json")),
@@ -215,7 +224,7 @@ public actor Workstation {
     }
 
     /// Runs a shell script where the workstation is: here, or on the SSH machine.
-    private func execute(script requestedScript: String, directory requested: String?, timeout: TimeInterval) async -> ToolOutcome {
+    func execute(script requestedScript: String, directory requested: String?, timeout: TimeInterval) async -> ToolOutcome {
         let script = (config.privateUser ? "umask 077\n" : "") + requestedScript
         let env = environment()
         let plan: CodeRunner.Plan
@@ -258,11 +267,17 @@ public actor Workstation {
 
     // MARK: Foreground commands
 
-    public func run(command raw: String, directory requested: String?, timeout requestedTimeout: TimeInterval?) async -> ToolOutcome {
+    public func run(command raw: String, directory named: String?, timeout requestedTimeout: TimeInterval?, checkFolders: Bool = true) async -> ToolOutcome {
         guard config.enabled else { return Self.offMessage }
         let command = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !command.isEmpty, command.utf8.count <= 20_000 else { return .failure("A command of at most 20,000 bytes is required.") }
-        let timeout = min(max(requestedTimeout ?? Self.defaultRunSeconds, 1), Self.maxRunSeconds)
+        // The kill switch, the folder limits and the health probe come first: a machine that cannot be
+        // used is reported in plain words instead of as a failed command.
+        let limits = await currentLimits()
+        if let refused = await preflight(command: command, directory: named, limits: limits, checkFolders: checkFolders) { return refused }
+        let requested = checkFolders ? MachineSafety.startFolder(requested: named, limits: limits) : named
+        let ceiling = min(Self.maxRunSeconds, limits.maxTimeoutSeconds.map(Double.init) ?? Self.maxRunSeconds)
+        let timeout = min(max(requestedTimeout ?? Self.defaultRunSeconds, 1), ceiling)
         // The machine stops the command itself at the limit, so its output so far still comes back;
         // the server's own limit, a little later, only catches a connection that hangs.
         let seconds = Int(timeout.rounded())
@@ -330,7 +345,18 @@ public actor Workstation {
         if command -v pacman >/dev/null 2>&1; then echo "== packages"; echo "$(pacman -Qq 2>/dev/null | wc -l) installed, $(pacman -Qu 2>/dev/null | wc -l) upgradable (local database)"; fi
         if sudo -n true 2>/dev/null; then echo "== sudo: available without a password"; else echo "== sudo: not available without a password"; fi
         """
-        return await run(command: script, directory: nil, timeout: 30)
+        _ = await health(force: true)
+        let outcome = await run(command: script, directory: nil, timeout: 30, checkFolders: false)
+        guard outcome.succeeded else { return outcome }
+        return ToolOutcome(resultText: outcome.resultText + "\n\n" + (await statusNotes()), succeeded: true)
+    }
+
+    /// Stops every background job on this machine; the kill switch calls it. Returns how many were running.
+    public func stopAllJobs() async -> Int {
+        refresh()
+        let running = jobs.values.filter { $0.state == .running }.map(\.id)
+        for id in running { _ = await stopJob(id: id) }
+        return running.count
     }
 
     // MARK: Personal accounts
@@ -347,10 +373,13 @@ public actor Workstation {
 
     // MARK: Background jobs
 
-    public func startJob(command raw: String, directory requested: String?, label: String?) async -> ToolOutcome {
+    public func startJob(command raw: String, directory named: String?, label: String?) async -> ToolOutcome {
         guard config.enabled else { return Self.offMessage }
         let command = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !command.isEmpty, command.utf8.count <= 20_000 else { return .failure("A command of at most 20,000 bytes is required.") }
+        let limits = await currentLimits()
+        if let refused = await preflight(command: command, directory: named, limits: limits, checkFolders: true) { return refused }
+        let requested = MachineSafety.startFolder(requested: named, limits: limits)
         refresh()
         guard jobs.values.filter({ $0.state == .running }).count < Self.maxJobs else {
             return .failure("\(Self.maxJobs) jobs are already running. Stop one with workstation_stop_job first.")
@@ -493,7 +522,7 @@ public actor Workstation {
         save()
     }
 
-    private func refresh() {
+    func refresh() {
         for (id, process) in processes where !process.isRunning {
             finished(id: id, code: process.terminationStatus)
         }
@@ -528,8 +557,21 @@ public actor Workstation {
 #else
 public actor Workstation {
     public let config: WorkstationConfig
-    public init(config: WorkstationConfig, dataDir: URL) { self.config = config }
+    public let safety: MachineSafetyStore?
+    public init(config: WorkstationConfig, dataDir: URL, safety: MachineSafetyStore? = nil) { self.config = config; self.safety = safety }
     public var enabled: Bool { false }
+    public var limitsKey: String { "local" }
+    public var cachedHealth: MachineHealth? { nil }
+    public func stopReason() async -> String? { nil }
+    public func currentLimits() async -> MachineLimits { MachineLimits() }
+    public func safetyStore() async -> MachineSafetyStore? { safety }
+    public func refusal(command: String, directory: String?) async -> ToolOutcome? { nil }
+    public static let maxRunSeconds: TimeInterval = 600
+    public static let defaultRunSeconds: TimeInterval = 120
+    public func stopAllJobs() async -> Int { 0 }
+    public func probe(force: Bool = false) async -> MachineHealth { MachineHealth(reachable: false, checkedAt: Date(), problem: "Workstation access is not supported on this device.") }
+    public func journalTail(limit: Int = 12) async -> [String] { [] }
+    public func appendJournal(_ line: String) async {}
     public func run(command: String, directory: String?, timeout: TimeInterval?) async -> ToolOutcome { .failure("Workstation access is not supported on this device.") }
     public func status() async -> ToolOutcome { .failure("Workstation access is not supported on this device.") }
     public var location: String { "this device" }

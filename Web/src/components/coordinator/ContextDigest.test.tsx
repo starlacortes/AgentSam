@@ -22,6 +22,22 @@ const digest: Digest = {
   updatedAt: '2026-11-30T10:00:00Z',
 }
 
+describe('last time you were working on', () => {
+  it('names the newest project and carries on from it', () => {
+    const onStarter = vi.fn()
+    const withTopic: Digest = { ...digest, projects: [{ name: 'Google Ads', lastActive: '2026-11-30T10:00:00Z', answers: 3, conversationID: 'c1', conversationTitle: 'Ads budget', lastTopic: 'Spring Google Ads budget' }] }
+    render(<I18nProvider><ContextDigest digest={withTopic} onChange={vi.fn()} onStarter={onStarter} onOpenChat={vi.fn()} /></I18nProvider>)
+    expect(screen.getByText(/Last time you were working on/).textContent).toContain('Spring Google Ads budget')
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(onStarter).toHaveBeenCalledWith('Where are we with Google Ads?')
+  })
+
+  it('says nothing when there is no topic yet', () => {
+    render(<I18nProvider><ContextDigest digest={digest} onChange={vi.fn()} onStarter={vi.fn()} onOpenChat={vi.fn()} /></I18nProvider>)
+    expect(screen.queryByText(/Last time you were working on/)).toBeNull()
+  })
+})
+
 describe('where we left off', () => {
   it('shows projects, loops and decisions, and picks one up as a starter', () => {
     const onStarter = vi.fn()

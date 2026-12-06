@@ -18,7 +18,8 @@ import { PermissionsPanel } from '../components/PermissionsPanel'
 import { PushAlertsCard } from '../components/PushAlertsCard'
 import { MCPServersPanel } from '../components/MCPServersPanel'
 import { WorkstationCard } from '../components/WorkstationCard'
-import { CoveragePanel, RememberedPanel } from '../components/RememberedPanel'
+import { MachinesCard } from '../components/MachinesCard'
+import { CoveragePanel, ProfilePanel, RememberedPanel } from '../components/RememberedPanel'
 import { HelpersPanel } from '../components/HelpersPanel'
 import { SkillsPanel } from '../components/SkillsPanel'
 
@@ -72,7 +73,7 @@ export function SettingsPage() {
       </nav>
       <section className="settings-body">
         {current.id === 'connections' ? <ConnectionsSettings /> : null}
-        {current.id === 'permissions' ? <SectionHead title={t('What Ada can do alone')} lede={t('Choose which actions Ada may take without asking, and the limits that keep them small.')}><PushAlertsCard />{isAdmin ? <WorkstationCard /> : null}<PermissionsPanel /></SectionHead> : null}
+        {current.id === 'permissions' ? <SectionHead title={t('What Ada can do alone')} lede={t('Choose which actions Ada may take without asking, and the limits that keep them small.')}><PushAlertsCard /><MachinesCard />{isAdmin ? <WorkstationCard /> : null}<PermissionsPanel /></SectionHead> : null}
         {current.id === 'memory' ? <MemorySettings /> : null}
         {current.id === 'skills' ? <SectionHead title={t('Skills & specialists')} lede={t('Routines Ada has learned, and the specialists she brings in for part of a job.')}><SkillsPanel /><HelpersPanel /></SectionHead> : null}
         {current.id === 'preferences' ? <PreferenceSettings /> : null}
@@ -132,6 +133,7 @@ function MemorySettings() {
     <SectionHead title={t('Memory & knowledge')} lede={t('What Ada remembers across your chats, and what she knows about your workspace.')}>
       <ErrorBanner message={error} />
       <RememberedPanel memory={memory} onChange={setMemory} />
+      {memory ? <ProfilePanel enabled={memory.enabled} /> : null}
       {memory ? <CoveragePanel enabled={memory.enabled} /> : null}
       <MemoryPanel memory={memory} onChange={setMemory} />
       <KnowledgePanel knowledge={knowledge} onChange={setKnowledge} />

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { finishShare, hasShares, installAppShare, onShare, receiveShare, resetShares, sharedFiles, takeShares, withSharedText } from './appShare'
+import { markShareComposed, takeShareOrigin, finishShare, hasShares, installAppShare, onShare, receiveShare, resetShares, sharedFiles, takeShares, withSharedText } from './appShare'
 
 afterEach(() => {
   resetShares()
@@ -67,5 +67,14 @@ describe('shares from the iPhone app', () => {
 
   it('does nothing outside the app', () => {
     expect(() => finishShare('g')).not.toThrow()
+  })
+})
+
+describe('where a message came from', () => {
+  it('marks only the first message after a share', () => {
+    expect(takeShareOrigin()).toBeUndefined()
+    markShareComposed()
+    expect(takeShareOrigin()).toBe('share')
+    expect(takeShareOrigin()).toBeUndefined()
   })
 })

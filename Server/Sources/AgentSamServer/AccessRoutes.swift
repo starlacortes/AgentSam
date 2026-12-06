@@ -223,7 +223,7 @@ func accessRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
                 let actions = ctx.access.actions
                 let tool = action.toolName
                 Task {
-                    let outcome = await WorkstationTools.execute(toolName: tool, rawArguments: raw, workstation: machine)
+                    let outcome = await WorkstationTools.execute(toolName: tool, rawArguments: raw, workstation: machine, by: String(owner.prefix(8)))
                     await actions.finish(ownerID: owner, id: id, result: outcome.resultText, succeeded: outcome.succeeded)
                 }
             case .browser:
