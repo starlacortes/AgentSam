@@ -26,7 +26,8 @@ import { canvasForFinishedFiles, chatTitle, connectorLabel, pollDelay, shouldPol
 import { pickEntry } from '../lib/preview'
 import { isPhotoFile, MAX_PHOTOS, preparePhoto, type PendingPhoto } from '../lib/photos'
 import { fileBadge, fileSize, MAX_FILE_BYTES, MAX_FILES, type PendingFile } from '../lib/files'
-import { finishShare, hasShares, onShare, sharedFiles, takeShares, withSharedText } from '../lib/appShare'
+import { finishShare, hasShares, markShareComposed, onShare, sharedFiles, takeShareOrigin, takeShares, withSharedText } from '../lib/appShare'
+import { deviceKind } from '../lib/device'
 import { transcribeConversation } from '../lib/voice'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 
@@ -447,7 +448,8 @@ export function CoordinatorPage() {
         if (!id) return null
         fileIDs.push(id)
       }
-      const body = { text, language: lang, timeZone: browserTimeZone(), ...(photoIDs.length ? { photoIDs } : {}), ...(fileIDs.length ? { fileIDs } : {}), ...(waitForCompletion ? { spoken: true } : {}), ...(choice ? { choice } : {}) }
+      const origin = takeShareOrigin()
+      const body = { text, language: lang, timeZone: browserTimeZone(), device: deviceKind(), ...(origin ? { origin } : {}), ...(photoIDs.length ? { photoIDs } : {}), ...(fileIDs.length ? { fileIDs } : {}), ...(waitForCompletion ? { spoken: true } : {}), ...(choice ? { choice } : {}) }
       const result = await api<Conversation>(`conversations/${current.id}/messages`, { method: 'POST', body })
       if (!mounted.current) return null
       replaceConversation(result)
@@ -618,6 +620,7 @@ export function CoordinatorPage() {
       const files = sharedFiles(item)
       if (files.length) void attach(files)
       if (item.text) setDraft((current) => withSharedText(current, item.text))
+      markShareComposed()
       finishShare(item.id)
     }
     window.setTimeout(() => input.current?.focus(), 0)

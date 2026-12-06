@@ -763,6 +763,9 @@
 .covered-list small { display: -webkit-box; margin-top: 2px; color: var(--dim); font-size: var(--t-label); -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .remembered-form { display: flex; gap: 8px; margin-top: 8px; }
 .remembered-form input { flex: 1; min-width: 0; }
+.profile-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
+.profile-choices label { display: grid; gap: 4px; color: var(--mut); font-size: 12px; }
+.profile-choices select { min-width: 0; }
 
 /* Plain fields inside Settings (permissions, spending limits, remembered facts) look like every other field. */
 .settings-body select:not(.select),
@@ -1360,6 +1363,9 @@
 .co-digest-action { flex: none; border: 1px solid var(--line2); border-radius: 8px; padding: 4px 10px; background: transparent; color: var(--ink2); font-size: 12px; font-weight: 560; }
 .co-digest-action:hover { border-color: var(--em); color: var(--em2); }
 .co-digest-more { display: block; margin: 0 0 8px 14px; font-size: 12px; }
+.co-digest-last { display: flex; align-items: center; gap: 10px; margin: 0 14px 10px; color: var(--ink2); font-size: 13px; line-height: 1.4; }
+.co-digest-last > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.co-digest-last b { color: var(--ink); font-weight: 600; }
 .co-digest-error { margin: 0 14px 10px; color: var(--danger); font-size: 12px; }
 
 /* ---------- Phone comfort ----------
@@ -1507,4 +1513,7 @@
   .co-digest-action { min-height: 44px; padding: 8px 12px; font-size: 14px; }
   .co-digest-link { min-height: 0; }
   .co-digest-more { min-height: 44px; font-size: 14px; }
+  /* Where we left off: last time */
+  .co-digest-last { font-size: 15px; flex-wrap: wrap; }
+  .profile-choices select { min-height: 44px; font-size: 16px; }
 }

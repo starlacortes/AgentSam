@@ -133,7 +133,7 @@ final class CoverageIndexTests: XCTestCase {
             openLoops: [DigestItem(text: "Check results on Friday", conversationTitle: "Ads", createdAt: date("2026-11-28T10:00:00Z"))]
         )
         XCTAssertEqual(digest.promptText(timeZone: utc), """
-        Active projects: Google Ads (last Nov 28)
+        Active projects (most recent first): Google Ads (last Nov 28)
         Recent decisions:
         - Keep display paused [Nov 27, chat "Ads"]
         Open loops:
@@ -232,7 +232,7 @@ final class CoverageIndexTests: XCTestCase {
         _ = try await engine.send(conversationID: second.id, ownerID: "owner", text: "What budget did we pick for Google Ads?", launchedBy: "Owner", language: "en")
         for _ in 0..<250 where calls.of("ada").count < 2 { try await Task.sleep(nanoseconds: 20_000_000) }
         let call = try XCTUnwrap(calls.of("ada").last)
-        XCTAssertTrue(call.system.contains("<context_digest>\nActive projects: Google Ads"), call.system)
+        XCTAssertTrue(call.system.contains("<context_digest>\nActive projects (most recent first): Google Ads"), call.system)
         XCTAssertTrue(call.system.contains("- Check search results on Friday"), call.system)
         XCTAssertTrue(call.turn.contains("Already covered with this person in earlier chats"), call.turn)
         XCTAssertTrue(call.turn.contains("Spring Google Ads budget. Daily budget $40"), call.turn)

@@ -33,6 +33,10 @@ export function ContextDigest({ digest, onChange, onStarter, onOpenChat }: { dig
 
   return <section className="co-digest" aria-label={t('Where we left off')}>
     <header><b>{t('Where we left off')}</b>{digest.updatedAt ? <span>{t('Updated {date}', { date: day(digest.updatedAt) })}</span> : <span />}</header>
+    {digest.projects[0]?.lastTopic ? <p className="co-digest-last">
+      <span>{t('Last time you were working on')} <b>{digest.projects[0].name}</b>{`: ${digest.projects[0].lastTopic}`}</span>
+      <button type="button" className="co-digest-action" onClick={() => onStarter(t('Where are we with {name}?', { name: digest.projects[0]!.name }))}>{t('Continue')}</button>
+    </p> : null}
     {digest.projects.length ? <div className="co-digest-projects" aria-label={t('Active projects')}>
       {digest.projects.map((project) => <button type="button" key={project.name} className="co-digest-chip" title={t('Ask where things stand')} onClick={() => onStarter(t('Where are we with {name}?', { name: project.name }))}>{project.name}</button>)}
     </div> : null}
