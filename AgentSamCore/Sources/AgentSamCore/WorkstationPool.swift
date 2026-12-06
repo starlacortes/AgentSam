@@ -41,6 +41,9 @@ public actor WorkstationPool {
         return key.unicodeScalars.allSatisfy { allowed.contains($0) }
     }
 
+    /// The personal machines set up since the server started, for the kill switch.
+    public func personalMachines() -> [Workstation] { Array(personal.values) }
+
     /// A person's own machine, set up the first time it is needed. Nil with a reason when it cannot be.
     public func machine(ownerID: String) async -> Result<Workstation, WorkstationPoolError> {
         guard await operatorMachine.enabled, let ssh = operatorMachine.config.ssh else {
@@ -52,8 +55,8 @@ public actor WorkstationPool {
             machine = existing
         } else {
             let target = SSHTarget(destination: "\(name)@\(ssh.host)", port: ssh.port, hostKey: ssh.hostKey, directory: nil, binary: ssh.binary)
-            let config = WorkstationConfig(enabled: true, home: operatorMachine.config.home, ssh: target, privateUser: true)
-            machine = Workstation(config: config, dataDir: dataDir.appendingPathComponent("workstation/people/\(name)", isDirectory: true))
+            let config = WorkstationConfig(enabled: true, home: operatorMachine.config.home, ssh: target, privateUser: true, name: operatorMachine.config.name.map { $0 + " (personal account)" })
+            machine = Workstation(config: config, dataDir: dataDir.appendingPathComponent("workstation/people/\(name)", isDirectory: true), safety: operatorMachine.safety)
             personal[name] = machine
         }
         if !ready.contains(name) {

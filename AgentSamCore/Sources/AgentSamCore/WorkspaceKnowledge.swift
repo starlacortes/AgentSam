@@ -99,8 +99,11 @@ public struct WorkspaceMachines: Sendable {
     public var permissions: PermissionStore?
     /// The person's own workstation account (`adau…`), for people an admin gave a workstation of their own.
     public var personalAccount: @Sendable (String) async -> String?
+    /// The capability card of the machine this owner's Ada works on, from its last health check (no live numbers).
+    public var card: @Sendable (String) async -> [String]
 
-    public init(workstation: WorkstationConfig, browser: BrowserConfig, browserDrivable: Bool = false, mayUse: @escaping @Sendable (String) async -> Bool, permissions: PermissionStore? = nil, personalAccount: @escaping @Sendable (String) async -> String? = { _ in nil }) {
+    public init(workstation: WorkstationConfig, browser: BrowserConfig, browserDrivable: Bool = false, mayUse: @escaping @Sendable (String) async -> Bool, permissions: PermissionStore? = nil, personalAccount: @escaping @Sendable (String) async -> String? = { _ in nil }, card: @escaping @Sendable (String) async -> [String] = { _ in [] }) {
+        self.card = card
         self.workstation = workstation
         self.browser = browser
         self.browserDrivable = browserDrivable
@@ -324,6 +327,18 @@ public actor WorkspaceKnowledgeStore {
         "- Pictures and files: browser_paste with image_url or file pastes a picture where the focus is; browser_upload_file gives a file (from a public web address, or this chat's files) to a file field or to the chooser an upload or \"insert image\" button opens; when a click already opened a chooser (the result says so), call it without ref or x and y. Both take at most 15 MB. In CryptPad documents and other OnlyOffice editors, pasted pictures come out as empty frames: use the editor's Insert > Image > from file with browser_upload_file. Before pasting text at the end of a document, press Control+End. Files on the workstation are not reachable from the browser; put them on the web or in the chat first.",
     ]
 
+    /// How Ada works a machine safely, and the machine's capability card.
+    static func safetyLines(card: [String]) -> [String] {
+        var lines = [
+            "- Before changing a machine: the machine is checked first (kill switch, a health probe, folder limits), and an unreachable machine comes back as a plain message, not a failed command. A command that changes anything needs `what_changes` and `how_to_undo`: the approval card shows them with the machine. Read-only looks need neither.",
+            "- Journal: every change Ada makes is written to `~/.ada/journal.log` on that machine. Before her first change in a reply she is shown its newest lines, so she does not repeat or undo earlier work; `workstation_status` shows them too.",
+            "- Done means checked: after changing a machine or typing into a page, she looks (a command that only looks, a test, a diff, `workstation_status`, `browser_look` or a screenshot) before she says it is done, or she says plainly that it is not verified.",
+            "- Limits and the kill switch: an admin can set allowed folders and a longest command time per machine, and anyone with a workstation can pause it from Settings (works on a phone). When switched off, nothing runs and Ada says so.",
+        ]
+        if !card.isEmpty { lines.append("- Machine card:"); lines += card.map { "  - " + $0.replacingOccurrences(of: "- ", with: "", options: .anchored) } }
+        return lines
+    }
+
     /// What Ada can do on her workstation and in her browser, for this owner.
     private func machinesSection(ownerID: String) async -> [String] {
         guard let machines else { return [] }
@@ -340,6 +355,7 @@ public actor WorkspaceKnowledgeStore {
                 lines.append("- On: this person has a workstation account of their own, `\(Self.inline(account))@\(Self.inline(ssh.host))`, reached over SSH from the server. Other people's files and jobs on that machine are not visible from it, and theirs are not visible to others.")
                 lines.append("- Commands start in that account's home folder. There is no sudo: installing system packages or managing services needs an admin. Files Ada creates there (in /tmp too) are private to the account.")
                 lines.append("- Tools: `workstation_status`, `workstation_jobs` and `workstation_job` only look; `workstation_stop_job` stops a job she started; `workstation_run` and `workstation_start_job` change the machine and ask on an approval card unless a standing permission allows them.")
+                lines += Self.safetyLines(card: await machines.card(ownerID))
                 if browser.enabled {
                     lines += ["", "## Browser",
                               "- On: this person has a Chromium window of their own, running as their workstation account (`\(Self.inline(BrowserPool.service(account: account)))`). Its sign-ins, history and VNC password are theirs alone; nobody else's Ada can see or use it, and it never sees anyone else's.",
@@ -365,6 +381,7 @@ public actor WorkspaceKnowledgeStore {
         lines.append("- Use it to create files, run programs and publish to git: the server's own sandbox (`run_program`, `run_terminal`) may be unavailable, so when it refuses, write the files and run the commands here with `workstation_run` instead of giving up. Git on that machine is her route for branches, commits, pushes and pull requests; when the GitHub connector refuses a write (for example HTTP 403), do it here instead. Read `~/GIT.md` on the workstation (`cat ~/GIT.md`) before any git work: it says which identity she uses, which repositories she can reach and how she gets short-lived GitHub tokens. Work on a branch, push it, and open a pull request (with `gh pr create`, or the GitHub REST API with that token) rather than pushing to main.")
         lines.append("- Specialists and jobs have it too: a specialist given the `workstation` tool group gets the same workstation tools, with the same permissions and approval cards.")
         lines.append("- Tools: `workstation_status`, `workstation_jobs` and `workstation_job` only look; `workstation_stop_job` stops a job she started; `workstation_run` and `workstation_start_job` change the machine.")
+        lines += Self.safetyLines(card: await machines.card(ownerID))
         let policy = await machines.permissions?.policy(ownerID: ownerID)
         let runRules = WorkstationTools.approvalNames.sorted().map { name -> String in
             guard let rule = policy?.rules[name] else { return "`\(name)`: asks every time (approval card)" }
