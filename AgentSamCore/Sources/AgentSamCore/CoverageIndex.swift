@@ -64,6 +64,11 @@ public struct DigestProject: Codable, Hashable, Sendable {
     public var lastActive: Date
     /// How many substantive answers were about it in the digest's window.
     public var answers: Int
+    /// The chat of its newest answer, so the new-chat card can offer to carry on there.
+    public var conversationID: UUID? = nil
+    public var conversationTitle: String? = nil
+    /// What that newest answer covered ("last time you were working on ...").
+    public var lastTopic: String? = nil
 }
 
 /// The card at the start of a new chat: what is going on, what was decided, what is still open.
@@ -100,7 +105,7 @@ public struct ContextDigest: Codable, Hashable, Sendable {
         }
         var parts: [String] = []
         if !projects.isEmpty {
-            parts.append("Active projects: " + projects.map { "\($0.name) (last \(CoverageIndex.day($0.lastActive, in: timeZone)))" }.joined(separator: "; "))
+            parts.append("Active projects (most recent first): " + projects.map { "\($0.name) (last \(CoverageIndex.day($0.lastActive, in: timeZone)))" }.joined(separator: "; "))
         }
         if !decisions.isEmpty {
             parts.append("Recent decisions:\n" + decisions.map { "- \($0.text) [\(source($0))]" }.joined(separator: "\n"))
@@ -382,10 +387,13 @@ public actor CoverageIndexStore {
             let key = name.lowercased()
             if var project = projects[key] {
                 project.answers += 1
-                if entry.createdAt > project.lastActive { project.lastActive = entry.createdAt; project.name = name }
+                if entry.createdAt > project.lastActive {
+                    project.lastActive = entry.createdAt; project.name = name
+                    project.conversationID = entry.conversationID; project.conversationTitle = entry.conversationTitle; project.lastTopic = entry.topic
+                }
                 projects[key] = project
             } else {
-                projects[key] = DigestProject(name: name, lastActive: entry.createdAt, answers: 1)
+                projects[key] = DigestProject(name: name, lastActive: entry.createdAt, answers: 1, conversationID: entry.conversationID, conversationTitle: entry.conversationTitle, lastTopic: entry.topic)
             }
         }
         let decisions = state.decisions

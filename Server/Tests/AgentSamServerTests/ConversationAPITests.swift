@@ -205,6 +205,58 @@ final class ConversationAPITests: XCTestCase {
         })
     }
 
+    func testProfileRoutesEditAndForgetWhatAdaKnowsAboutYou() async throws {
+        // Seed one answer and one remembered fact through the same stores the server uses.
+        let memory = try XCTUnwrap(app.storage[ServerContextKey.self]).memory
+        try await memory.profile.recordAnswers(ownerID: "shared-server-token", items: [("Which city?", "Lisbon")])
+        let pinned = try await memory.pin(ownerID: "shared-server-token", text: "I prefer Lisbon", origin: .person)
+
+        try await app.test(.GET, "api/workspace/profile", beforeRequest: authorize, afterResponse: { res async throws in
+            let view = try res.content.decode(ProfileView.self)
+            XCTAssertTrue(view.enabled)
+            XCTAssertEqual(view.answered.map(\.answer), ["Lisbon"])
+        })
+        try await app.test(.PUT, "api/workspace/profile", beforeRequest: { req in
+            self.authorize(&req)
+            try req.content.encode(ProfileUpdateBody(length: .brief, approval: .light, language: nil, clear: nil), as: .json)
+        }, afterResponse: { res async throws in
+            let view = try res.content.decode(ProfileView.self)
+            XCTAssertEqual(view.length, .brief)
+            XCTAssertEqual(view.approval, .light)
+        })
+        try await app.test(.PUT, "api/workspace/profile", beforeRequest: { req in
+            self.authorize(&req)
+            try req.content.encode(ProfileUpdateBody(length: nil, approval: nil, language: nil, clear: ["length"]), as: .json)
+        }, afterResponse: { res async throws in
+            XCTAssertNil(try res.content.decode(ProfileView.self).length)
+        })
+        try await app.test(.PUT, "api/workspace/memory/pinned/\(pinned.id.uuidString)", beforeRequest: { req in
+            self.authorize(&req)
+            try req.content.encode(MemoryPinBody(text: "I prefer Porto"), as: .json)
+        }, afterResponse: { res async throws in
+            XCTAssertEqual(try res.content.decode(WorkspaceMemory.self).pinned.map(\.text), ["I prefer Porto"])
+        })
+        try await app.test(.PUT, "api/workspace/memory/pinned/\(pinned.id.uuidString)", beforeRequest: { req in
+            self.authorize(&req)
+            try req.content.encode(MemoryPinBody(text: "my password is hunter2"), as: .json)
+        }, afterResponse: { res async in
+            XCTAssertEqual(res.status, .badRequest, "secrets are refused on edit too")
+        })
+        let seeded = await memory.profile.profile(ownerID: "shared-server-token")
+        let answerID = try XCTUnwrap(seeded.answered.first?.id)
+        try await app.test(.DELETE, "api/workspace/profile/answered/\(answerID.uuidString)", beforeRequest: authorize, afterResponse: { res async throws in
+            XCTAssertTrue(try res.content.decode(ProfileView.self).answered.isEmpty)
+        })
+        // Forgetting by topic reaches answers too.
+        try await memory.profile.recordAnswers(ownerID: "shared-server-token", items: [("Seat?", "Aisle")])
+        try await app.test(.POST, "api/workspace/memory/forget", beforeRequest: { req in
+            self.authorize(&req)
+            try req.content.encode(MemoryForgetBody(about: "aisle"), as: .json)
+        }, afterResponse: { res async throws in
+            XCTAssertEqual(try res.content.decode(MemoryForgetView.self).result.indexRemoved, 1)
+        })
+    }
+
     private func postAutomation(_ body: AutomationBody, expect status: HTTPResponseStatus = .created) async throws -> AutomationView? {
         var view: AutomationView?
         try await app.test(.POST, "api/automations", beforeRequest: { req in

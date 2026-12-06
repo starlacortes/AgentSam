@@ -69,7 +69,7 @@ public actor ConversationEngine {
     /// `choice` answers a choice card Ada asked: its answers become the message text, and the card
     /// shows them. Any other message the person sends closes a waiting card, showing what they
     /// picked when their words clearly name its options.
-    public func send(conversationID: UUID, ownerID: String, text rawText: String, launchedBy: String, language: String, scheduled: Bool = false, photos: [PhotoAttachment] = [], files: [String] = [], spoken: Bool = false, timeZone: String? = nil, trigger: TriggerEvent? = nil, choice: ChoiceReply? = nil) async throws -> Conversation {
+    public func send(conversationID: UUID, ownerID: String, text rawText: String, launchedBy: String, language: String, scheduled: Bool = false, photos: [PhotoAttachment] = [], files: [String] = [], spoken: Bool = false, timeZone: String? = nil, trigger: TriggerEvent? = nil, choice: ChoiceReply? = nil, source: MessageSource? = nil) async throws -> Conversation {
         var text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
         let photos = Array(photos.prefix(ConversationPhotoStore.maxPerMessage))
         // Project files the user uploaded and attached to this message, as `project:<path>`.
@@ -109,6 +109,14 @@ public actor ConversationEngine {
             }
         }
         let userMessage = ConversationMessage(role: .user, text: text, fileIDs: files, scheduled: scheduled || trigger != nil, photos: photos, spoken: spoken, trigger: trigger, choiceReply: choiceReply)
+        let messageSource = source ?? MessageSource(channel: spoken ? .voice : .typed)
+        // Learn from real messages only; automatic runs say nothing about how the person works.
+        if !scheduled, trigger == nil, await memory.state(ownerID: ownerID).enabled {
+            try? await memory.profile.observe(ownerID: ownerID, language: lang, source: messageSource)
+            if let choiceReply {
+                try? await memory.profile.recordAnswers(ownerID: ownerID, items: choiceReply.items.map { ($0.question, $0.value(language: lang)) })
+            }
+        }
         let thinking = StepLabel.thinking(lang)
         let pending = ConversationMessage(role: .assistant, text: "", status: .running, activity: [AgentActivity(agentID: UUID(), agentName: "Ada", summary: thinking, state: "working")], steps: [MessageStep(label: thinking)])
         _ = try await conversations.append(id: conversationID, ownerID: ownerID, message: userMessage)
@@ -119,7 +127,7 @@ public actor ConversationEngine {
             let trace = ReplyTrace(conversationID: conversationID)
             await CostMeter.$current.withValue(meter) {
                 await ReplyTrace.$current.withValue(trace) {
-                    await self.drive(conversationID: conversationID, ownerID: ownerID, userMessage: userMessage, responseID: pending.id, launchedBy: launchedBy, language: lang)
+                    await self.drive(conversationID: conversationID, ownerID: ownerID, userMessage: userMessage, responseID: pending.id, launchedBy: launchedBy, language: lang, source: messageSource)
                 }
             }
             EngineLog.write(.info, trace.summaryLine(costUSD: meter.total))
@@ -330,7 +338,7 @@ public actor ConversationEngine {
     /// How long workspace knowledge is reused between messages before the workspace is looked at again.
     static let knowledgeFreshSeconds: TimeInterval = 300
 
-    private func drive(conversationID: UUID, ownerID: String, userMessage: ConversationMessage, responseID: UUID, launchedBy: String, language: String) async {
+    private func drive(conversationID: UUID, ownerID: String, userMessage: ConversationMessage, responseID: UUID, launchedBy: String, language: String, source: MessageSource = MessageSource()) async {
         defer { running[conversationID] = nil }
         let ref = ResponseRef(conversationID: conversationID, ownerID: ownerID, responseID: responseID, spoken: userMessage.spoken, launchedBy: launchedBy, language: language == "es" ? "es" : "en", answeredChoice: userMessage.choiceReply != nil)
         do {
@@ -362,7 +370,9 @@ public actor ConversationEngine {
             // Knowledge written in the last few minutes is used as it is; looking again reads every chat.
             let currentKnowledge = await knowledge?.refresh(ownerID: ownerID, freshFor: Self.knowledgeFreshSeconds)
             var context = await promptContext(conversation: conversation, history: history, memory: memoryText, knowledge: currentKnowledge?.stablePromptSummary ?? "", activity: currentKnowledge?.activityPromptSummary ?? "", scheduled: userMessage.scheduled, spoken: userMessage.spoken, personName: userMessage.scheduled ? nil : launchedBy, event: userMessage.trigger)
-            if workspaceMemory.enabled { await addContinuity(to: &context, conversation: conversation, history: history, userMessage: userMessage) }
+            if workspaceMemory.enabled { await addContinuity(to: &context, conversation: conversation, history: history, userMessage: userMessage, source: source) }
+            // Where the message came from still matters with memory off; nothing is learned or recalled then.
+            else if !userMessage.scheduled, userMessage.trigger == nil { context.person = PersonProfile().promptText(source: source, now: context.now) }
             // Photos: only Ada's direct reply looks at them; specialists and jobs get a note that they exist.
             // Photos go to the configured vision model when there is one; otherwise Ada's own model looks.
             let replyCoordinator = await visionCoordinator(for: coordinator, providers: providers, hasPhotos: !userMessage.photos.isEmpty)
@@ -1868,11 +1878,13 @@ public actor ConversationEngine {
 
     /// Adds the digest (as of the chat's start) and the coverage index's matches for this message.
     /// The server looks these up itself on every message, so Ada never has to remember to.
-    private func addContinuity(to context: inout ConversationPromptContext, conversation: Conversation, history: [ConversationMessage], userMessage: ConversationMessage) async {
+    private func addContinuity(to context: inout ConversationPromptContext, conversation: Conversation, history: [ConversationMessage], userMessage: ConversationMessage, source: MessageSource) async {
         let ownerID = conversation.ownerID
         context.digest = await memory.coverage.digest(ownerID: ownerID, asOf: conversation.createdAt).promptText(timeZone: context.timeZone)
         // Scheduled and triggered runs are automations: no "as we covered" there.
         guard !userMessage.scheduled, userMessage.trigger == nil else { return }
+        let profile = await memory.profile.profile(ownerID: ownerID)
+        context.person = profile.promptText(source: source, now: context.now)
         let query = userMessage.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard query.count >= 12 else { return }
         // Replies still in the chat window are already in front of Ada.

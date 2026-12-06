@@ -18,7 +18,7 @@ import { PermissionsPanel } from '../components/PermissionsPanel'
 import { PushAlertsCard } from '../components/PushAlertsCard'
 import { MCPServersPanel } from '../components/MCPServersPanel'
 import { WorkstationCard } from '../components/WorkstationCard'
-import { CoveragePanel, RememberedPanel } from '../components/RememberedPanel'
+import { CoveragePanel, ProfilePanel, RememberedPanel } from '../components/RememberedPanel'
 import { HelpersPanel } from '../components/HelpersPanel'
 import { SkillsPanel } from '../components/SkillsPanel'
 
@@ -132,6 +132,7 @@ function MemorySettings() {
     <SectionHead title={t('Memory & knowledge')} lede={t('What Ada remembers across your chats, and what she knows about your workspace.')}>
       <ErrorBanner message={error} />
       <RememberedPanel memory={memory} onChange={setMemory} />
+      {memory ? <ProfilePanel enabled={memory.enabled} /> : null}
       {memory ? <CoveragePanel enabled={memory.enabled} /> : null}
       <MemoryPanel memory={memory} onChange={setMemory} />
       <KnowledgePanel knowledge={knowledge} onChange={setKnowledge} />

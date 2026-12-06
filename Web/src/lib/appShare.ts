@@ -60,6 +60,18 @@ export function takeShares(): SharedItem[] {
   return waiting.splice(0, waiting.length)
 }
 
+let shareWaitingToSend = false
+
+/** A share was put in the composer: the next message sent belongs to it. */
+export function markShareComposed(): void { shareWaitingToSend = true }
+
+/** "share" once, for the first message sent after a share; undefined after that. */
+export function takeShareOrigin(): 'share' | undefined {
+  if (!shareWaitingToSend) return undefined
+  shareWaitingToSend = false
+  return 'share'
+}
+
 /** Tells the iPhone app the share is in the composer, so it can delete its copy. */
 export function finishShare(id: string): void {
   const handler = (window as unknown as { webkit?: { messageHandlers?: Record<string, { postMessage(body: unknown): void } | undefined> } })
@@ -98,5 +110,6 @@ export function installAppShare(): void {
 export function resetShares(): void {
   waiting.splice(0, waiting.length)
   received.clear()
+  shareWaitingToSend = false
   listeners.clear()
 }
