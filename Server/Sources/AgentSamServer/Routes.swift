@@ -107,6 +107,7 @@ func routes(_ app: Application, ctx: ServerContext) {
     conversationRoutes(api, ctx: ctx)
     automationRoutes(api, ctx: ctx)
     accessRoutes(api, ctx: ctx)
+    machineSafetyRoutes(api, ctx: ctx)
     pushRoutes(api, ctx: ctx)
     promptCardRoutes(api, ctx: ctx)
     mcpRoutes(api, ctx: ctx)

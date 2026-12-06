@@ -347,8 +347,11 @@ public struct ConversationAccess: Sendable {
     /// own workstation account, with their own sign-ins) for a person an admin gave a workstation,
     /// nil for anyone else. Defaults to the operator's browser for owners `workstationOwner` allows.
     public let browserFor: @Sendable (String) async -> BrowserLink?
+    /// Stops every running background job on every machine (the kill switch); returns how many were running.
+    public let stopAllJobs: @Sendable () async -> Int
 
-    public init(root: URL, workstation: Workstation? = nil, workstationOwner: @escaping @Sendable (String) async -> Bool = { _ in false }, sharedAccountsOwner: @escaping @Sendable (String) async -> Bool = { _ in true }, workstationFor: (@Sendable (String) async -> Workstation?)? = nil, mcp: MCPRegistry? = nil, browser: BrowserLink? = nil, browserFor: (@Sendable (String) async -> BrowserLink?)? = nil) {
+    public init(root: URL, workstation: Workstation? = nil, workstationOwner: @escaping @Sendable (String) async -> Bool = { _ in false }, sharedAccountsOwner: @escaping @Sendable (String) async -> Bool = { _ in true }, workstationFor: (@Sendable (String) async -> Workstation?)? = nil, mcp: MCPRegistry? = nil, browser: BrowserLink? = nil, browserFor: (@Sendable (String) async -> BrowserLink?)? = nil, stopAllJobs: (@Sendable () async -> Int)? = nil) {
+        self.stopAllJobs = stopAllJobs ?? { await workstation?.stopAllJobs() ?? 0 }
         self.mcp = mcp
         self.browser = browser
         self.browserFor = browserFor ?? { owner in await workstationOwner(owner) ? browser : nil }

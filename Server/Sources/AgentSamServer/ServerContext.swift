@@ -75,7 +75,7 @@ struct ServerContext: Sendable {
         let connectors = ConnectorHub(store: store, keyRing: keyRing, google: google)
         let accounts = AccountStore(dataDir: store.root)
         let workstationConfig = WorkstationConfig.fromEnvironment()
-        let workstation = workstationConfig.enabled ? Workstation(config: workstationConfig, dataDir: store.root) : nil
+        let workstation = workstationConfig.enabled ? Workstation(config: workstationConfig, dataDir: store.root, safety: MachineSafetyStore(root: store.root)) : nil
         // People an admin gave a workstation get an account of their own on the SSH machine.
         let pool = workstationConfig.ssh == nil ? nil : workstation.map { WorkstationPool(operatorMachine: $0, dataDir: store.root) }
         let browserConfig = BrowserConfig.fromEnvironment(workstation: workstationConfig)
@@ -136,8 +136,20 @@ struct ServerContext: Sendable {
                         return nil
                     }
                 }
+            },
+            stopAllJobs: {
+                var stopped = await workstation?.stopAllJobs() ?? 0
+                if let pool { for machine in await pool.personalMachines() { stopped += await machine.stopAllJobs() } }
+                return stopped
             }
         )
+        // Check the machine once at startup, so a problem shows in the log and the capability card is ready.
+        if let workstation {
+            Task {
+                let found = await workstation.probe()
+                print(found.reachable ? "Workstation check: reachable." + (found.warnings.isEmpty ? "" : " " + found.warnings.joined(separator: " ")) : "Workstation check: \(found.problem ?? "not reachable").")
+            }
+        }
         if let problem = workstationConfig.problem { print(problem) }
         if let problem = browserConfig.problem { print(problem) }
         let googleAdsMCPConfig = GoogleAdsMCPConfig.fromEnvironment()
@@ -161,6 +173,11 @@ struct ServerContext: Sendable {
                     guard workstationConfig.ssh != nil, let id = UUID(uuidString: owner), let user = await accounts.user(id: id),
                           !user.disabled, !user.usesOperatorWorkstation, user.mayUseWorkstation else { return nil }
                     return WorkstationPool.unixName(ownerID: owner)
+                },
+                card: { owner in
+                    guard await access.workstationOwner(owner), let machine = access.workstation else { return [] }
+                    let limits = await machine.safety?.limits(for: await machine.limitsKey) ?? MachineLimits()
+                    return MachineCard.lines(name: machine.config.name, address: machine.config.ssh?.destination ?? "this server", health: await machine.cachedHealth, limits: limits, who: machine.config.privateUser ? "only this person" : "admins and the server's own token", live: false)
                 })
         )
         let chatWorkspace = ChatWorkspaceStore(root: store.root)

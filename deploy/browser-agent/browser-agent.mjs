@@ -19,6 +19,10 @@ import { tmpdir } from 'node:os'
 import { join, basename } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+// Ada's server reads this from the installed file (its health check) to tell when the agent is older
+// than the server expects. Raise it, and MachineHealth.expectedBrowserAgentVersion, when a server change needs it.
+export const AGENT_VERSION = '2'
+
 // ---------------------------------------------------------------------------------------------
 // Page scripts. They run inside the page, so they must be self-contained functions.
 

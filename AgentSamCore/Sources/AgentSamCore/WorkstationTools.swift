@@ -11,6 +11,8 @@ public enum WorkstationTools {
     public static var definitions: [APIToolDef] {
         let command: (String, JSONValue) = ("command", .object([("type", .string("string")), ("description", .string("The shell command, run with /bin/sh -c. Use non-interactive flags (pacman --noconfirm, systemctl --no-pager). sudo never prompts: it fails if a password would be needed."))]))
         let directory: (String, JSONValue) = ("directory", .object([("type", .string("string")), ("description", .string("Optional working directory: absolute, or relative to the workstation home."))]))
+        let whatChanges: (String, JSONValue) = ("what_changes", .object([("type", .string("string")), ("description", .string("Required when the command changes anything (installs, edits, deletes, restarts, writes, pushes): one plain sentence on what will change. The person reads it on the approval card. Leave out for a command that only looks."))]))
+        let howToUndo: (String, JSONValue) = ("how_to_undo", .object([("type", .string("string")), ("description", .string("Required with what_changes: how to put it back (for example the reverse command), or \"cannot be undone\" and why."))]))
         let jobID: (String, JSONValue) = ("job_id", .object([("type", .string("string")), ("description", .string("The job ID workstation_start_job returned."))]))
         return [
             APIToolDef(
@@ -26,12 +28,16 @@ public enum WorkstationTools {
                 machine, so unless a standing permission allows the command it creates an approval card and \
                 nothing runs until the user approves; the output then appears under approval requests on a later \
                 turn. Do not retry while a card is pending. Prefer one clear command per call. For anything that \
-                takes more than a couple of minutes, use workstation_start_job.
+                takes more than a couple of minutes, use workstation_start_job. A command that changes anything needs \
+                what_changes and how_to_undo (the card shows them with the machine); the machine is checked first, so an \
+                unreachable machine comes back as a plain message, and what you change is written to a journal on the machine \
+                that you read before changing it again. After a change, check it (a command that only looks, a test, a diff) \
+                before you say it is done.
                 """,
                 parameters: .object([
                     ("type", .string("object")),
                     ("properties", .object([
-                        command, directory,
+                        command, directory, whatChanges, howToUndo,
                         ("timeout_seconds", .object([("type", .string("integer")), ("description", .string("Optional time limit, 1 to 600 seconds (default 120)."))])),
                     ])),
                     ("required", .array([.string("command")])),
@@ -43,7 +49,7 @@ public enum WorkstationTools {
                 parameters: .object([
                     ("type", .string("object")),
                     ("properties", .object([
-                        command, directory,
+                        command, directory, whatChanges, howToUndo,
                         ("label", .object([("type", .string("string")), ("description", .string("A short name for the job."))])),
                     ])),
                     ("required", .array([.string("command")])),
@@ -92,19 +98,53 @@ public enum WorkstationTools {
     }
 
     /// Runs an approval tool that a person or a standing permission has allowed.
-    public static func execute(toolName: String, rawArguments: String, workstation: Workstation) async -> ToolOutcome {
+    public static func execute(toolName: String, rawArguments: String, workstation: Workstation, by person: String = "Ada") async -> ToolOutcome {
         let args = AgentTools.arguments(of: APIToolCall(id: "approved", function: .init(name: toolName, arguments: rawArguments)))
         let command = args["command"]?.stringValue ?? ""
         let directory = args["directory"]?.stringValue
+        var outcome: ToolOutcome
         switch toolName {
         case "workstation_run":
             let timeout = args["timeout_seconds"]?.numberValue ?? args["timeout_seconds"]?.stringValue.flatMap(Double.init)
-            return await workstation.run(command: command, directory: directory, timeout: timeout)
+            outcome = await workstation.run(command: command, directory: directory, timeout: timeout)
         case "workstation_start_job":
-            return await workstation.startJob(command: command, directory: directory, label: args["label"]?.stringValue)
+            outcome = await workstation.startJob(command: command, directory: directory, label: args["label"]?.stringValue)
         default:
             return .failure("Unknown workstation tool.")
         }
+        // A command that ran and changes the machine goes in the journal kept on that machine.
+        // Refusals (kill switch, unreachable, folder limits) did not run, so they leave no entry.
+        guard MachineSafety.risk(of: command) == .changes else { return outcome }
+        let ran = outcome.resultText.contains("\nRan on ") || outcome.resultText.hasPrefix("Started job")
+        guard ran else { return outcome }
+        await workstation.appendJournal(MachineSafety.journalLine(person: person, tool: toolName, succeeded: outcome.succeeded, change: MachineSafety.dryRun(from: args)?.change, command: command))
+        if outcome.succeeded { outcome.resultText += "\n\nNot checked yet: look at the result (a command that only looks, a test run, a diff or a status) before telling the person it is done." }
+        return outcome
+    }
+
+    /// Whether the call changes the machine, as far as its command can tell.
+    public static func changesMachine(_ call: APIToolCall) -> Bool {
+        let command = (AgentTools.arguments(of: call)["command"]?.stringValue ?? "")
+        return MachineSafety.risk(of: command) == .changes
+    }
+
+    /// The checks that come before an approval card: the machine's state (kill switch, health probe, folder
+    /// limits) and, for a command that changes something, its dry-run statement. A refusal is a plain
+    /// message; nothing has run and no card is made.
+    public static func review(call: APIToolCall, workstation: Workstation) async -> ToolOutcome? {
+        let args = AgentTools.arguments(of: call)
+        let command = (args["command"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if let refused = await workstation.refusal(command: command, directory: args["directory"]?.stringValue) { return refused }
+        if MachineSafety.risk(of: command) == .changes, MachineSafety.dryRun(from: args) == nil { return .failure(MachineSafety.dryRunRequired) }
+        return nil
+    }
+
+    /// The text of the approval card for a call: what changes, where, how to undo it, and when it stops itself.
+    public static func cardDetail(call: APIToolCall, machine: String) -> String {
+        let args = AgentTools.arguments(of: call)
+        let command = (args["command"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let timeout = call.function.name == "workstation_run" ? Int(min(max(args["timeout_seconds"]?.numberValue ?? args["timeout_seconds"]?.stringValue.flatMap(Double.init) ?? Workstation.defaultRunSeconds, 1), Workstation.maxRunSeconds)) : nil
+        return MachineSafety.cardDetail(base: "Ada wants to run this on her Linux workstation, outside the sandbox. Nothing has run yet.", machine: machine, directory: args["directory"]?.stringValue, dryRun: MachineSafety.risk(of: command) == .changes ? MachineSafety.dryRun(from: args) : nil, timeoutSeconds: timeout)
     }
 
     /// Characters that let one command become several, or redirect into files. A command with any of

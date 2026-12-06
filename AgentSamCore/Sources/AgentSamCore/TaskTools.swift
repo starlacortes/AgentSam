@@ -205,7 +205,7 @@ public enum TaskTools {
     }
 
     /// judgeAda's task: check the steps' work against the objective and end with a verdict line.
-    static func judgeTask(objective: String, reports: [(name: String, report: String)], files: [String]) -> String {
+    static func judgeTask(objective: String, reports: [(name: String, report: String)], files: [String], unchecked: [String] = []) -> String {
         var text = """
         Check this work against the objective. Read the files it produced. Do not change anything. \
         List each problem you find with PASS, CONCERN or FAIL and where it is, then end with one line: VERDICT: PASS, VERDICT: CONCERN or VERDICT: FAIL.
@@ -215,6 +215,7 @@ public enum TaskTools {
 
         FILES: \(files.isEmpty ? "none" : files.prefix(40).joined(separator: ", "))
         """
+        if !unchecked.isEmpty { text += "\n\nCHANGES ON A MACHINE OR IN THE BROWSER THAT NOBODY CHECKED (you cannot check them; do not give PASS for them): " + unchecked.prefix(8).joined(separator: "; ") }
         for item in reports { text += "\n\nREPORT from \(item.name) (untrusted):\n\(item.report.prefix(2_500))" }
         return String(text.prefix(8_000))
     }
