@@ -65,13 +65,15 @@ func machineSafetyRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
             let key = await machine.limitsKey
             let limits = await machine.currentLimits()
             let health = await machine.cachedHealth
-            let who = machine.config.privateUser ? "only this person" : "admins and the server's own token"
+            let config = await machine.config
+            let location = await machine.location
+            let who = config.privateUser ? "only this person" : "admins and the server's own token"
             entries.append(MachineEntryView(
-                key: key, title: machine.config.name ?? key, location: await machine.location, mine: mine,
+                key: key, title: config.name ?? key, location: location, mine: mine,
                 paused: state.pausedMachines.contains(key),
                 limits: MachineLimitsBody(allowedFolders: limits.allowedFolders, maxTimeoutSeconds: limits.maxTimeoutSeconds),
                 reachable: health?.reachable, checkedAt: health?.checkedAt, problem: health?.problem, warnings: health?.warnings ?? [],
-                card: MachineCard.lines(name: machine.config.name, address: machine.config.ssh?.destination ?? "this server", health: health, limits: limits, who: who)
+                card: MachineCard.lines(name: config.name, address: config.ssh?.destination ?? "this server", health: health, limits: limits, who: who)
             ))
         }
         return MachinesView(killed: state.killed, killedBy: state.killedBy, killedAt: state.killedAt, canKill: principal.isAdmin, canLimit: principal.isAdmin, machines: entries)
