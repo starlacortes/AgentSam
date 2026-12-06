@@ -242,7 +242,8 @@ final class ConversationAPITests: XCTestCase {
         }, afterResponse: { res async in
             XCTAssertEqual(res.status, .badRequest, "secrets are refused on edit too")
         })
-        let answerID = try XCTUnwrap(await memory.profile.profile(ownerID: "shared-server-token").answered.first?.id)
+        let seeded = await memory.profile.profile(ownerID: "shared-server-token")
+        let answerID = try XCTUnwrap(seeded.answered.first?.id)
         try await app.test(.DELETE, "api/workspace/profile/answered/\(answerID.uuidString)", beforeRequest: authorize, afterResponse: { res async throws in
             XCTAssertTrue(try res.content.decode(ProfileView.self).answered.isEmpty)
         })

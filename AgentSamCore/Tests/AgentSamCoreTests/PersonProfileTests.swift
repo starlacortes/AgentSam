@@ -78,8 +78,10 @@ final class PersonProfileTests: XCTestCase {
         let text = profile.promptText(source: MessageSource())
         XCTAssertTrue(text.contains("don't ask these again"))
         XCTAssertTrue(text.contains("Budget? → $40 a day"))
-        XCTAssertEqual(try await store.forget(ownerID: "ana", matching: "madrid"), 1)
-        let id = try XCTUnwrap(await store.profile(ownerID: "ana").answered.first?.id)
+        let forgotten = try await store.forget(ownerID: "ana", matching: "madrid")
+        XCTAssertEqual(forgotten, 1)
+        let remaining = await store.profile(ownerID: "ana")
+        let id = try XCTUnwrap(remaining.answered.first?.id)
         profile = try await store.removeAnswer(ownerID: "ana", id: id)
         XCTAssertTrue(profile.answered.isEmpty)
     }
@@ -88,7 +90,8 @@ final class PersonProfileTests: XCTestCase {
         let store = PersonProfileStore(root: directory)
         for _ in 0..<7 { try await store.observe(ownerID: "ana", language: "es", source: MessageSource(channel: .voice)) }
         _ = try await store.update(ownerID: "ana", length: .detailed)
-        XCTAssertEqual(await store.profile(ownerID: "bo"), PersonProfile())
+        let other = await store.profile(ownerID: "bo")
+        XCTAssertEqual(other, PersonProfile())
         let reset = try await store.resetLearned(ownerID: "ana")
         XCTAssertTrue(reset.learnedFacts.isEmpty)
         XCTAssertEqual(reset.length, .detailed)
@@ -137,15 +140,17 @@ final class PersonProfileTests: XCTestCase {
         XCTAssertEqual(profile.observed.shared, 1)
         XCTAssertEqual(profile.observed.spanish, 1)
         XCTAssertEqual(profile.observed.phone, 1)
-        XCTAssertEqual(await memory.profile.profile(ownerID: "someone-else").observed.total, 0, "owner-scoped")
+        let stranger = await memory.profile.profile(ownerID: "someone-else")
+        XCTAssertEqual(stranger.observed.total, 0, "owner-scoped")
 
         // With memory off nothing is learned, but the message's origin still counts.
         _ = try await memory.setEnabled(ownerID: "ana", false)
-        for _ in 0..<250 where await engine.isRunning(chat.id) { try await Task.sleep(nanoseconds: 20_000_000) }
+        while await engine.isRunning(chat.id) { try await Task.sleep(nanoseconds: 20_000_000) }
         _ = try await engine.send(conversationID: chat.id, ownerID: "ana", text: "and this one", launchedBy: "Ana", language: "es", source: MessageSource(channel: .share))
         for _ in 0..<250 where turns.all.count < 2 { try await Task.sleep(nanoseconds: 20_000_000) }
         XCTAssertTrue(turns.all.last?.contains("iPhone share sheet") ?? false)
-        XCTAssertEqual(await memory.profile.profile(ownerID: "ana").observed.total, 1, "memory off: nothing more learned")
+        let after = await memory.profile.profile(ownerID: "ana")
+        XCTAssertEqual(after.observed.total, 1, "memory off: nothing more learned")
         await engine.shutdown()
     }
 }
