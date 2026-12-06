@@ -38,6 +38,37 @@ struct ConversationMessageBody: Content {
     var timeZone: String?
     /// Answers to a choice card Ada asked; then `text` may be empty.
     var choice: ChoiceReply?
+    /// Where the message came from: "typed", "voice", "share" (iPhone share sheet) or "whatsapp".
+    var origin: String?
+    /// "phone" or "desktop".
+    var device: String?
+}
+
+struct ProfileUpdateBody: Content {
+    var length: PersonProfile.Length?
+    var approval: PersonProfile.Approval?
+    var language: PersonProfile.Language?
+    /// Settings to unset: "length", "approval", "language".
+    var clear: [String]?
+}
+
+/// What Settings shows about a person: what was learned, what they chose, what they already answered.
+struct ProfileView: Content {
+    var enabled: Bool
+    var learned: [String]
+    var length: PersonProfile.Length?
+    var approval: PersonProfile.Approval?
+    var language: PersonProfile.Language?
+    var answered: [AnsweredItem]
+
+    init(enabled: Bool, profile: PersonProfile = PersonProfile()) {
+        self.enabled = enabled
+        learned = profile.learnedFacts
+        length = profile.length
+        approval = profile.approval
+        language = profile.language
+        answered = profile.answered.sorted { $0.createdAt > $1.createdAt }
+    }
 }
 
 /// `retentionDays` is 7, 30, 90, or 365; null (or absent) keeps archived chats forever.
@@ -161,7 +192,8 @@ func conversationRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
             files: files,
             spoken: body.spoken ?? false,
             timeZone: body.timeZone.map { String($0.prefix(64)) },
-            choice: body.choice
+            choice: body.choice,
+            source: MessageSource.parse(origin: body.origin, device: body.device, spoken: body.spoken ?? false)
         )
         return try req.json(conversation, status: .accepted)
     }
@@ -262,6 +294,44 @@ func conversationRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
             throw Abort(.badRequest, reason: error.errorDescription ?? "Nothing was remembered.")
         }
         return try req.json(await ctx.memory.state(ownerID: owner), status: .created)
+    }
+
+    api.put("workspace", "memory", "pinned", ":pinID") { req async throws -> Response in
+        let owner = try req.requirePrincipal().conversationOwnerID
+        guard let raw = req.parameters.get("pinID"), let id = UUID(uuidString: raw) else { throw Abort(.badRequest, reason: "Invalid memory ID.") }
+        let body = try req.decodeJSON(MemoryPinBody.self)
+        do {
+            guard let memory = try await ctx.memory.editPin(ownerID: owner, id: id, text: body.text) else { throw Abort(.notFound, reason: "That memory is already gone.") }
+            return try req.json(memory)
+        } catch let error as MemoryEditError {
+            throw Abort(.badRequest, reason: error.errorDescription ?? "Nothing was changed.")
+        }
+    }
+
+    // How this person likes to work, and the questions they already answered. Per person; off with memory.
+    api.get("workspace", "profile") { req async throws -> Response in
+        let owner = try req.requirePrincipal().conversationOwnerID
+        guard await ctx.memory.state(ownerID: owner).enabled else { return try req.json(ProfileView(enabled: false)) }
+        return try req.json(ProfileView(enabled: true, profile: await ctx.memory.profile.profile(ownerID: owner)))
+    }
+
+    api.put("workspace", "profile") { req async throws -> Response in
+        let owner = try req.requirePrincipal().conversationOwnerID
+        guard await ctx.memory.state(ownerID: owner).enabled else { throw Abort(.badRequest, reason: "Workspace memory is turned off in Settings.") }
+        let body = try req.decodeJSON(ProfileUpdateBody.self)
+        let profile = try await ctx.memory.profile.update(ownerID: owner, length: body.length, approval: body.approval, language: body.language, clear: Set(body.clear ?? []))
+        return try req.json(ProfileView(enabled: true, profile: profile))
+    }
+
+    api.delete("workspace", "profile", "answered", ":itemID") { req async throws -> Response in
+        let owner = try req.requirePrincipal().conversationOwnerID
+        guard let raw = req.parameters.get("itemID"), let id = UUID(uuidString: raw) else { throw Abort(.badRequest, reason: "Invalid ID.") }
+        return try req.json(ProfileView(enabled: true, profile: try await ctx.memory.profile.removeAnswer(ownerID: owner, id: id)))
+    }
+
+    api.post("workspace", "profile", "reset") { req async throws -> Response in
+        let owner = try req.requirePrincipal().conversationOwnerID
+        return try req.json(ProfileView(enabled: true, profile: try await ctx.memory.profile.resetLearned(ownerID: owner)))
     }
 
     api.delete("workspace", "memory", "pinned", ":pinID") { req async throws -> Response in
