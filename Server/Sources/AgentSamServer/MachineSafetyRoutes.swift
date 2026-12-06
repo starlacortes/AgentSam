@@ -58,11 +58,13 @@ func machineSafetyRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
     }
 
     @Sendable func view(_ principal: Principal) async -> MachinesView {
-        let state = await ctx.access.workstation?.safety?.state() ?? MachineSafetyState()
+        var state = MachineSafetyState()
+        if let safety = ctx.access.workstation?.safety { state = await safety.state() }
         var entries: [MachineEntryView] = []
         for (machine, mine) in await visibleMachines(principal) {
             let key = await machine.limitsKey
-            let limits = await machine.safety?.limits(for: key) ?? MachineLimits()
+            var limits = MachineLimits()
+            if let safety = machine.safety { limits = await safety.limits(for: key) }
             let health = await machine.cachedHealth
             let who = machine.config.privateUser ? "only this person" : "admins and the server's own token"
             entries.append(MachineEntryView(
