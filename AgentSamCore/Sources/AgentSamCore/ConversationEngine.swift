@@ -893,7 +893,8 @@ public actor ConversationEngine {
                     break
                 }
             }
-            let machineName = workstation.config.name ?? (await workstation.location)
+            let machineLocation = await workstation.location
+            let machineName = workstation.config.name ?? machineLocation
             outcome = await gatedWrite(
                 call: call, kind: .workstation, access: access, ownerID: ref.ownerID, conversationID: conversationID,
                 title: "Run on the workstation: \(shown)", ranTitle: "Ran on the workstation: \(shown)", detail: WorkstationTools.cardDetail(call: call, machine: machineName)
