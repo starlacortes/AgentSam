@@ -9,7 +9,10 @@ extension Workstation {
 
     public var cachedHealth: MachineHealth? { healthCache }
 
-    func currentLimits() async -> MachineLimits {
+    /// The shared safety store, for the server's routes.
+    public func safetyStore() async -> MachineSafetyStore? { safety }
+
+    public func currentLimits() async -> MachineLimits {
         guard let safety else { return MachineLimits() }
         return await safety.limits(for: limitsKey)
     }

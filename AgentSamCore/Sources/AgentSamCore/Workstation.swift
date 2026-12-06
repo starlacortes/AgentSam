@@ -556,6 +556,8 @@ public actor Workstation {
     public var limitsKey: String { "local" }
     public var cachedHealth: MachineHealth? { nil }
     public func stopReason() async -> String? { nil }
+    public func currentLimits() async -> MachineLimits { MachineLimits() }
+    public func safetyStore() async -> MachineSafetyStore? { safety }
     public func refusal(command: String, directory: String?) async -> ToolOutcome? { nil }
     public static let maxRunSeconds: TimeInterval = 600
     public static let defaultRunSeconds: TimeInterval = 120

@@ -59,12 +59,11 @@ func machineSafetyRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
 
     @Sendable func view(_ principal: Principal) async -> MachinesView {
         var state = MachineSafetyState()
-        if let safety = ctx.access.workstation?.safety { state = await safety.state() }
+        if let safety = (await ctx.access.workstation?.safetyStore()) { state = await safety.state() }
         var entries: [MachineEntryView] = []
         for (machine, mine) in await visibleMachines(principal) {
             let key = await machine.limitsKey
-            var limits = MachineLimits()
-            if let safety = machine.safety { limits = await safety.limits(for: key) }
+            let limits = await machine.currentLimits()
             let health = await machine.cachedHealth
             let who = machine.config.privateUser ? "only this person" : "admins and the server's own token"
             entries.append(MachineEntryView(
@@ -92,7 +91,7 @@ func machineSafetyRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
     api.post("access", "machines", "kill") { req async throws -> Response in
         let principal = try req.requirePrincipal()
         guard principal.isAdmin else { throw Abort(.forbidden, reason: "Only admins can use the kill switch.") }
-        guard let safety = ctx.access.workstation?.safety else { throw Abort(.notFound, reason: "Workstation access is off on this server.") }
+        guard let safety = (await ctx.access.workstation?.safetyStore()) else { throw Abort(.notFound, reason: "Workstation access is off on this server.") }
         let body = try req.decodeJSON(MachineSwitchBody.self)
         await safety.setKilled(body.on, by: principal.name)
         var stopped = 0
@@ -103,7 +102,7 @@ func machineSafetyRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
 
     api.post("access", "machines", "pause") { req async throws -> Response in
         let principal = try req.requirePrincipal()
-        guard let safety = ctx.access.workstation?.safety else { throw Abort(.notFound, reason: "Workstation access is off on this server.") }
+        guard let safety = (await ctx.access.workstation?.safetyStore()) else { throw Abort(.notFound, reason: "Workstation access is off on this server.") }
         let body = try req.decodeJSON(MachineSwitchBody.self)
         // A person can pause only the machine their own Ada works on; admins can pause any they see.
         let allowed = await visibleMachines(principal).filter { principal.isAdmin || $0.mine }
@@ -121,7 +120,7 @@ func machineSafetyRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
     api.put("access", "machines", "limits") { req async throws -> Response in
         let principal = try req.requirePrincipal()
         guard principal.isAdmin else { throw Abort(.forbidden, reason: "Only admins can set machine limits.") }
-        guard let safety = ctx.access.workstation?.safety else { throw Abort(.notFound, reason: "Workstation access is off on this server.") }
+        guard let safety = (await ctx.access.workstation?.safetyStore()) else { throw Abort(.notFound, reason: "Workstation access is off on this server.") }
         let body = try req.decodeJSON(MachineLimitsUpdate.self)
         var key = body.key ?? MachineSafetyStore.allMachines
         if key != MachineSafetyStore.allMachines {

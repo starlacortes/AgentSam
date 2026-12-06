@@ -176,9 +176,7 @@ struct ServerContext: Sendable {
                 },
                 card: { owner in
                     guard await access.workstationOwner(owner), let machine = access.workstation else { return [] }
-                    let key = await machine.limitsKey
-                    var limits = MachineLimits()
-                    if let safety = machine.safety { limits = await safety.limits(for: key) }
+                    let limits = await machine.currentLimits()
                     let health = await machine.cachedHealth
                     return MachineCard.lines(name: machine.config.name, address: machine.config.ssh?.destination ?? "this server", health: health, limits: limits, who: machine.config.privateUser ? "only this person" : "admins and the server's own token", live: false)
                 })
