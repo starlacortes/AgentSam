@@ -273,6 +273,23 @@ public actor ConversationStore {
         return difference == 0
     }
 
+    // MARK: Rename
+
+    /// The longest title a chat keeps, the same limit as the title taken from the first message.
+    public static let maxTitleLength = 72
+
+    /// Gives the chat a title of the person's choosing. Spaces and line breaks collapse to one space;
+    /// a blank title is refused so the chat never loses its name.
+    @discardableResult
+    public func rename(id: UUID, ownerID: String, title: String) throws -> Conversation {
+        let clean = title.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+        guard !clean.isEmpty else { throw ConversationError.persistence("Give the chat a name.") }
+        guard var conversation = try get(id: id, ownerID: ownerID) else { throw ConversationError.notFound }
+        conversation.title = String(clean.prefix(Self.maxTitleLength))
+        try save(conversation)
+        return conversation
+    }
+
     // MARK: Archive
 
     /// Archives the chat (or restores it with `archived: false`). The chat keeps its messages,

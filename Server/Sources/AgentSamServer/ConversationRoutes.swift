@@ -24,6 +24,11 @@ struct ConversationCreateBody: Content {
     var projectName: String?
 }
 
+/// Renames a chat. Other fields may join later; each is optional.
+struct ConversationPatchBody: Content {
+    var title: String?
+}
+
 struct ConversationMessageBody: Content {
     var text: String?
     var language: String?
@@ -149,6 +154,15 @@ func conversationRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
         let owner = try req.requirePrincipal().conversationOwnerID
         guard let conversation = try await ctx.conversations.get(id: req.conversationID, ownerID: owner) else { throw ConversationError.notFound }
         return try req.json(conversation)
+    }
+
+    // Rename from the chat list. Only the title changes; the chat keeps its place and messages.
+    api.patch("conversations", ":id") { req async throws -> Response in
+        let owner = try req.requirePrincipal().conversationOwnerID
+        let body = try req.decodeJSON(ConversationPatchBody.self)
+        guard let title = body.title else { throw Abort(.badRequest, reason: "Nothing to change.") }
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw Abort(.badRequest, reason: "Give the chat a name.") }
+        return try req.json(try await ctx.conversations.rename(id: req.conversationID, ownerID: owner, title: title))
     }
 
     api.post("conversations", ":id", "messages") { req async throws -> Response in
