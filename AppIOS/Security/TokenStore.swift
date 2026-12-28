@@ -14,9 +14,9 @@ enum TokenStoreError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .unexpectedData:
-            "The saved app token could not be read."
+            String(localized: "The saved app token could not be read.")
         case .unhandledStatus:
-            "The Keychain could not save or read the app token."
+            String(localized: "The Keychain could not save or read the app token.")
         }
     }
 }

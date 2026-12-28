@@ -1,0 +1,677 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "  " : {
+      "shouldTranslate" : false
+    },
+    "%@ couldn't be read. Remove it and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer %@. Quítalo e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "%@, done" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, hecho"
+          }
+        }
+      }
+    },
+    "%@, failed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, falló"
+          }
+        }
+      }
+    },
+    "%@, in progress" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, en curso"
+          }
+        }
+      }
+    },
+    "%lld." : {
+      "shouldTranslate" : false
+    },
+    "A" : {
+      "shouldTranslate" : false
+    },
+    "Account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta"
+          }
+        }
+      }
+    },
+    "Ada" : {
+      "shouldTranslate" : false
+    },
+    "Ada could not complete this reply." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada no pudo completar esta respuesta."
+          }
+        }
+      }
+    },
+    "Ada is working…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada está trabajando…"
+          }
+        }
+      }
+    },
+    "Ada rejected the request (HTTP %lld)." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada rechazó la solicitud (HTTP %lld)."
+          }
+        }
+      }
+    },
+    "Ada returned an unexpected response. Check the server address and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada devolvió una respuesta inesperada. Comprueba la dirección del servidor e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Ada returned data this app version could not read." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada devolvió datos que esta versión de la app no puede leer."
+          }
+        }
+      }
+    },
+    "Ada will reconnect as soon as this iPhone is back online. You're still signed in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada se volverá a conectar en cuanto este iPhone tenga conexión. Sigues con la sesión iniciada."
+          }
+        }
+      }
+    },
+    "Add a question if you like, then send it to Ada." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade una pregunta si quieres y envíaselo a Ada."
+          }
+        }
+      }
+    },
+    "Admin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrador"
+          }
+        }
+      }
+    },
+    "Ask Ada a question or start something new." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hazle una pregunta a Ada o empieza algo nuevo."
+          }
+        }
+      }
+    },
+    "Can't reach Ada" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede conectar con Ada"
+          }
+        }
+      }
+    },
+    "Change server or token" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar servidor o token"
+          }
+        }
+      }
+    },
+    "Code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código"
+          }
+        }
+      }
+    },
+    "Connect to Ada" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectar con Ada"
+          }
+        }
+      }
+    },
+    "Connect to your Ada server with a personal app token. Your conversations and work stay on your server." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conéctate a tu servidor de Ada con un token personal de app. Tus conversaciones y tu trabajo se quedan en tu servidor."
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectando…"
+          }
+        }
+      }
+    },
+    "Conversation" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversación"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar"
+          }
+        }
+      }
+    },
+    "Copy code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar código"
+          }
+        }
+      }
+    },
+    "Could not reach Ada. Check your connection and server address, then try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo conectar con Ada. Comprueba tu conexión y la dirección del servidor, e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Dismiss" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar"
+          }
+        }
+      }
+    },
+    "Enter a personal app token." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe un token personal de app."
+          }
+        }
+      }
+    },
+    "Enter a valid server address without a path, query, or embedded credentials." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe una dirección de servidor válida, sin ruta, consulta ni credenciales."
+          }
+        }
+      }
+    },
+    "Enter your Ada server address." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe la dirección de tu servidor de Ada."
+          }
+        }
+      }
+    },
+    "In Ada on the web, open Account → App tokens and create a token for this iPhone. You can revoke it there at any time." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Ada en la web, abre Cuenta → Tokens de apps y crea un token para este iPhone. Puedes revocarlo allí cuando quieras."
+          }
+        }
+      }
+    },
+    "Jump to latest message" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ir al último mensaje"
+          }
+        }
+      }
+    },
+    "Loading conversations…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando conversaciones…"
+          }
+        }
+      }
+    },
+    "Loading conversation…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando conversación…"
+          }
+        }
+      }
+    },
+    "Member" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Miembro"
+          }
+        }
+      }
+    },
+    "Message Ada" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mensaje para Ada"
+          }
+        }
+      }
+    },
+    "New conversation" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva conversación"
+          }
+        }
+      }
+    },
+    "No conversations yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay conversaciones"
+          }
+        }
+      }
+    },
+    "Personal app token" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token personal de app"
+          }
+        }
+      }
+    },
+    "Reconnecting to Ada…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconectando con Ada…"
+          }
+        }
+      }
+    },
+    "Refresh" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar"
+          }
+        }
+      }
+    },
+    "Refresh conversation" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar conversación"
+          }
+        }
+      }
+    },
+    "Remove %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar %@"
+          }
+        }
+      }
+    },
+    "Reply in progress" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respuesta en curso"
+          }
+        }
+      }
+    },
+    "Role" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rol"
+          }
+        }
+      }
+    },
+    "Saved on this iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado en este iPhone"
+          }
+        }
+      }
+    },
+    "Send a message to Ada below." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe abajo un mensaje para Ada."
+          }
+        }
+      }
+    },
+    "Send message" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar mensaje"
+          }
+        }
+      }
+    },
+    "Server URL" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL del servidor"
+          }
+        }
+      }
+    },
+    "Shared with Ada" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartido con Ada"
+          }
+        }
+      }
+    },
+    "Sign out" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar sesión"
+          }
+        }
+      }
+    },
+    "Start a conversation" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar una conversación"
+          }
+        }
+      }
+    },
+    "Start the conversation" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza la conversación"
+          }
+        }
+      }
+    },
+    "Stop reply" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener la respuesta"
+          }
+        }
+      }
+    },
+    "Stopping reply" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deteniendo la respuesta"
+          }
+        }
+      }
+    },
+    "Suggested replies" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Respuestas sugeridas"
+          }
+        }
+      }
+    },
+    "Table" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabla"
+          }
+        }
+      }
+    },
+    "The Keychain could not save or read the app token." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El llavero no pudo guardar ni leer el token de app."
+          }
+        }
+      }
+    },
+    "The saved app token could not be read." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer el token de app guardado."
+          }
+        }
+      }
+    },
+    "This app token is invalid or has been revoked. Enter a new personal app token." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este token de app no es válido o se ha revocado. Escribe un token personal de app nuevo."
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intentar de nuevo"
+          }
+        }
+      }
+    },
+    "Use HTTPS for your Ada server. Plain HTTP is available only for local development." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa HTTPS para tu servidor de Ada. HTTP sin cifrar solo está disponible para desarrollo local."
+          }
+        }
+      }
+    },
+    "You're offline" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estás sin conexión"
+          }
+        }
+      }
+    },
+    "You're offline. Ada will catch up when you're back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estás sin conexión. Ada se pondrá al día cuando vuelvas."
+          }
+        }
+      }
+    },
+    "You're offline. Chats will refresh when you're back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estás sin conexión. Los chats se actualizarán cuando vuelvas."
+          }
+        }
+      }
+    },
+    "You: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tú: %@"
+          }
+        }
+      }
+    },
+    "Your assistant, wherever you are." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu asistente, estés donde estés."
+          }
+        }
+      }
+    },
+    "ada.example.com" : {
+      "shouldTranslate" : false
+    },
+    "asam_…" : {
+      "shouldTranslate" : false
+    },
+    "•" : {
+      "shouldTranslate" : false
+    }
+  },
+  "version" : "1.0"
+}

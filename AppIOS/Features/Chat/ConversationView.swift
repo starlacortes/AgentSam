@@ -111,7 +111,7 @@ struct ConversationView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 1) {
-                    Text(model.conversation?.title ?? "Conversation")
+                    Text(model.conversation?.title ?? String(localized: "Conversation"))
                         .font(AdaFont.headline)
                         .foregroundStyle(AdaTheme.bright)
                         .lineLimit(1)
@@ -150,12 +150,12 @@ struct ConversationView: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 0) {
                 if !network.isOnline {
-                    ChatNoticeBar(kind: .offline, message: "You're offline. Ada will catch up when you're back.")
+                    ChatNoticeBar(kind: .offline, message: String(localized: "You're offline. Ada will catch up when you're back."))
                 } else if let errorMessage = model.errorMessage {
                     ChatNoticeBar(
                         kind: .error,
                         message: errorMessage,
-                        actionTitle: model.errorIsFailedSend ? "Try again" : "Refresh",
+                        actionTitle: model.errorIsFailedSend ? String(localized: "Try again") : String(localized: "Refresh"),
                         action: { Task { await model.retryAfterError() } },
                         dismiss: { model.dismissError() }
                     )
@@ -303,7 +303,7 @@ private struct QuickRepliesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            AdaSectionLabel(text: "Suggested replies")
+            AdaSectionLabel(text: String(localized: "Suggested replies"))
             FlowLayout(spacing: 8) {
                 ForEach(replies, id: \.self) { reply in
                     Button(reply) { select(reply) }

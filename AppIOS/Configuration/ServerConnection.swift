@@ -8,11 +8,11 @@ enum ServerURLValidationError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .empty:
-            "Enter your Ada server address."
+            String(localized: "Enter your Ada server address.")
         case .invalid:
-            "Enter a valid server address without a path, query, or embedded credentials."
+            String(localized: "Enter a valid server address without a path, query, or embedded credentials.")
         case .insecureRemoteServer:
-            "Use HTTPS for your Ada server. Plain HTTP is available only for local development."
+            String(localized: "Use HTTPS for your Ada server. Plain HTTP is available only for local development.")
         }
     }
 }

@@ -8,7 +8,7 @@ struct WorkProgressView: View {
     private var steps: [MessageStep] { message.steps ?? [] }
     private var currentStep: MessageStep? { steps.last { $0.state == "working" } }
     private var headline: String {
-        currentStep?.label ?? message.activity.last?.summary ?? "Ada is working…"
+        currentStep?.label ?? message.activity.last?.summary ?? String(localized: "Ada is working…")
     }
 
     var body: some View {
@@ -99,9 +99,9 @@ private struct StepRow: View {
 
     private var accessibilityText: String {
         switch state {
-        case .working: "\(label), in progress"
-        case .done: "\(label), done"
-        case .failed: "\(label), failed"
+        case .working: String(localized: "\(label), in progress")
+        case .done: String(localized: "\(label), done")
+        case .failed: String(localized: "\(label), failed")
         }
     }
 }

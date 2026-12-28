@@ -160,14 +160,14 @@ struct AdaAPIClient: AdaAPIClientProtocol {
         } catch let error as URLError {
             throw AdaAPIError.transport(error.localizedDescription)
         } catch {
-            throw AdaAPIError.transport("Could not reach Ada. Check your connection and server address, then try again.")
+            throw AdaAPIError.transport(String(localized: "Could not reach Ada. Check your connection and server address, then try again."))
         }
     }
 
     private static func error(for response: HTTPResponse) -> AdaAPIError {
         struct ErrorPayload: Decodable { var reason: String? }
         let reason = try? JSONDecoder().decode(ErrorPayload.self, from: response.data).reason
-        let fallback = "Ada rejected the request (HTTP \(response.statusCode))."
+        let fallback = String(localized: "Ada rejected the request (HTTP \(response.statusCode)).")
         let message = reason ?? fallback
 
         switch response.statusCode {

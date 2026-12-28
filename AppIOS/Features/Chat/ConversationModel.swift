@@ -210,7 +210,7 @@ final class ConversationModel {
         do {
             data = try Data(contentsOf: attachment.fileURL)
         } catch {
-            throw AdaAPIError.badRequest("\(attachment.name) couldn't be read. Remove it and try again.")
+            throw AdaAPIError.badRequest(String(localized: "\(attachment.name) couldn't be read. Remove it and try again."))
         }
         let id = attachment.isPhoto
             ? try await client.uploadPhoto(data, conversationID: conversationID)

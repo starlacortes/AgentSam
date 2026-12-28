@@ -54,7 +54,7 @@ struct MessageView: View {
                 case .running:
                     WorkProgressView(message: message)
                 case .failed:
-                    Label(message.text.isEmpty ? "Ada could not complete this reply." : message.text,
+                    Label(message.text.isEmpty ? String(localized: "Ada could not complete this reply.") : message.text,
                           systemImage: "exclamationmark.circle")
                         .foregroundStyle(AdaTheme.danger)
                         .fixedSize(horizontal: false, vertical: true)
