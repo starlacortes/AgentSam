@@ -1,0 +1,170 @@
+import XCTest
+import Network
+
+final class ConversationUITests: XCTestCase {
+    private var server: AdaFixtureServer!
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        server = try AdaFixtureServer()
+        try server.start()
+    }
+
+    override func tearDownWithError() throws {
+        server.stop()
+    }
+
+    func testConnectOpenReadMarkdownAndSend() throws {
+        let app = XCUIApplication()
+        app.launch()
+        connect(app)
+
+        let conversation = app.staticTexts["Research notes"]
+        XCTAssertTrue(conversation.waitForExistence(timeout: 5))
+        conversation.tap()
+        XCTAssertTrue(app.staticTexts["Key findings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["This is fictional simulator content."].exists)
+        XCTAssertTrue(app.buttons["Copy code"].exists)
+
+        let composer = app.textViews["chat.composer"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 3))
+        composer.tap()
+        composer.typeText("A simulator question")
+        app.buttons["chat.send"].tap()
+        XCTAssertTrue(app.buttons["Tell me more"].waitForExistence(timeout: 5))
+        XCTAssertEqual(composer.value as? String, "Message Ada")
+    }
+
+    func testRunningReplyCanBeStopped() throws {
+        server.isRunning = true
+        let app = XCUIApplication()
+        app.launch()
+        connect(app)
+
+        let conversation = app.staticTexts["Research notes"]
+        XCTAssertTrue(conversation.waitForExistence(timeout: 5))
+        conversation.tap()
+        let stop = app.buttons["chat.stop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        stop.tap()
+        XCTAssertTrue(app.buttons["chat.send"].waitForExistence(timeout: 5))
+        XCTAssertEqual(server.stopCount, 1)
+    }
+
+    private func connect(_ app: XCUIApplication) {
+        let serverField = app.textFields["connection.serverURL"]
+        XCTAssertTrue(serverField.waitForExistence(timeout: 5))
+        serverField.tap()
+        serverField.typeText("http://127.0.0.1:\(server.port)")
+        let tokenField = app.secureTextFields["connection.token"]
+        tokenField.tap()
+        tokenField.typeText("fictional-ui-test-token")
+        app.buttons["connection.connect"].tap()
+    }
+}
+
+private final class AdaFixtureServer {
+    private let listener: NWListener
+    private let queue = DispatchQueue(label: "AdaFixtureServer")
+    private let lock = NSLock()
+    private var running = false
+    private var stops = 0
+    private(set) var port = 0
+
+    init() throws {
+        listener = try NWListener(using: .tcp, on: .any)
+    }
+
+    var isRunning: Bool {
+        get { lock.withLock { running } }
+        set { lock.withLock { running = newValue } }
+    }
+
+    var stopCount: Int { lock.withLock { stops } }
+
+    func start() throws {
+        let ready = DispatchSemaphore(value: 0)
+        var startupError: Error?
+        listener.stateUpdateHandler = { state in
+            switch state {
+            case .ready: ready.signal()
+            case .failed(let error): startupError = error; ready.signal()
+            default: break
+            }
+        }
+        listener.newConnectionHandler = { [weak self] connection in
+            connection.start(queue: self?.queue ?? .global())
+            self?.receive(connection)
+        }
+        listener.start(queue: queue)
+        guard ready.wait(timeout: .now() + 3) == .success else { throw AdaFixtureError.timeout }
+        if let startupError { throw startupError }
+        guard let port = listener.port?.rawValue else { throw AdaFixtureError.noPort }
+        self.port = Int(port)
+    }
+
+    func stop() { listener.cancel() }
+
+    private func receive(_ connection: NWConnection) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, _, _ in
+            guard let self, let data, let request = String(data: data, encoding: .utf8),
+                  let line = request.components(separatedBy: "\r\n").first else {
+                connection.cancel()
+                return
+            }
+            let parts = line.split(separator: " ")
+            let method = parts.count > 0 ? String(parts[0]) : ""
+            let path = parts.count > 1 ? String(parts[1]) : ""
+            self.respond(method: method, path: path, connection: connection)
+        }
+    }
+
+    private func respond(method: String, path: String, connection: NWConnection) {
+        let id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        let date = "2026-12-21T20:00:00Z"
+        let isRunning = self.isRunning
+        let status = isRunning ? "running" : "complete"
+        let text = isRunning ? "" : "## Key findings\n\nThe notes support **two conclusions**.\n\n> This is fictional simulator content.\n\n```swift\nlet product = \"Ada\"\n```"
+        let message: [String: Any] = [
+            "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd", "role": "assistant", "text": text,
+            "createdAt": date, "status": status, "quickReplies": isRunning ? [] : ["Tell me more"]
+        ]
+        let conversation: [String: Any] = [
+            "id": id, "ownerID": "fictional-owner", "title": "Research notes", "projectName": "Research",
+            "createdAt": date, "updatedAt": date, "messages": [message]
+        ]
+        let summary: [String: Any] = [
+            "id": id, "title": "Research notes", "projectName": "Research", "updatedAt": date,
+            "running": isRunning
+        ]
+        let me: [String: Any] = [
+            "user": NSNull(), "via": "apiToken", "name": "Simulator Person", "role": "member"
+        ]
+
+        let value: Any
+        let code: Int
+        switch (method, path) {
+        case ("GET", "/api/auth/me"): (value, code) = (me, 200)
+        case ("GET", "/api/conversations"): (value, code) = ([summary], 200)
+        case ("GET", "/api/conversations/\(id)"):
+            if !isRunning { self.isRunning = false }
+            (value, code) = (conversation, 200)
+        case ("POST", "/api/conversations"): (value, code) = (conversation, 201)
+        case ("POST", "/api/conversations/\(id)/messages"): (value, code) = (conversation, 202)
+        case ("POST", "/api/conversations/\(id)/stop"):
+            lock.withLock { stops += 1 }
+            self.isRunning = false
+            (value, code) = (["ok": true], 202)
+        default: (value, code) = (["reason": "Unknown fixture route"], 404)
+        }
+        let body = try! JSONSerialization.data(withJSONObject: value)
+        var response = "HTTP/1.1 \(code) Fixture\r\nContent-Type: application/json\r\nContent-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+        response.append(String(decoding: body, as: UTF8.self))
+        connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in connection.cancel() })
+    }
+}
+
+private enum AdaFixtureError: Error {
+    case timeout
+    case noPort
+}
