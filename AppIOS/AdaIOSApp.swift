@@ -7,6 +7,14 @@ struct AdaIOSApp: App {
 
     init() {
         AdaAppearance.apply()
+        #if DEBUG
+        // UI tests start every launch signed out, since a token saved by an earlier test
+        // points at a fixture server that has already closed.
+        if ProcessInfo.processInfo.arguments.contains("-AdaResetConnection") {
+            try? KeychainTokenStore().removeToken()
+            UserDefaultsServerURLStore().saveServerURL("")
+        }
+        #endif
     }
 
     var body: some Scene {

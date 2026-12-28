@@ -16,6 +16,7 @@ final class ConversationUITests: XCTestCase {
 
     func testConnectOpenReadMarkdownAndSend() throws {
         let app = XCUIApplication()
+        app.launchArguments.append("-AdaResetConnection")
         app.launch()
         connect(app)
 
@@ -40,6 +41,7 @@ final class ConversationUITests: XCTestCase {
     func testRunningReplyCanBeStopped() throws {
         server.isRunning = true
         let app = XCUIApplication()
+        app.launchArguments.append("-AdaResetConnection")
         app.launch()
         connect(app)
 
