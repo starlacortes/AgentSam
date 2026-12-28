@@ -83,6 +83,7 @@ struct ConversationListView: View {
                 }
             }
             .navigationTitle("Ada")
+            .automationsEntry(client: client)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
