@@ -11,6 +11,8 @@ final class ConversationModel {
     private(set) var isRefreshing = false
     var draft = ""
     var errorMessage: String?
+    /// True when `errorMessage` is about a message that didn't send, so Try again sends it again.
+    private(set) var errorIsFailedSend = false
     /// Files and photos that go with the next message from the composer.
     private(set) var attachments: [PendingAttachment] = []
     /// Set while the composer holds something shared from another app; cleared once it is sent.
@@ -112,6 +114,22 @@ final class ConversationModel {
         await send(text: text, clearMatchingDraft: false, withAttachments: false)
     }
 
+    /// The banner's Try again: resend the draft after a failed send, otherwise reload the conversation.
+    func retryAfterError() async {
+        if errorIsFailedSend, !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty {
+            await send()
+        } else {
+            errorMessage = nil
+            errorIsFailedSend = false
+            await refresh()
+        }
+    }
+
+    func dismissError() {
+        errorMessage = nil
+        errorIsFailedSend = false
+    }
+
     func stopReply() async {
         guard !isStopping, conversation?.running == true else { return }
         isStopping = true
@@ -137,6 +155,7 @@ final class ConversationModel {
         let currentGeneration = generation
         isSending = true
         errorMessage = nil
+        errorIsFailedSend = false
         defer { isSending = false }
         do {
             let result: Conversation
@@ -174,11 +193,13 @@ final class ConversationModel {
                 errorMessage = message
             } else {
                 handle(error)
+                errorIsFailedSend = clearMatchingDraft && errorMessage != nil
             }
         } catch is CancellationError {
             return
         } catch {
             errorMessage = error.localizedDescription
+            errorIsFailedSend = clearMatchingDraft
         }
     }
 
@@ -246,7 +267,8 @@ final class ConversationModel {
 
     private func replace(with result: Conversation, schedulePoll: Bool = true) {
         conversation = result
-        errorMessage = nil
+        // A refresh that works doesn't hide a message that failed to send: the draft is still waiting.
+        if !errorIsFailedSend { errorMessage = nil }
         if schedulePoll { schedulePollingIfNeeded() }
     }
 

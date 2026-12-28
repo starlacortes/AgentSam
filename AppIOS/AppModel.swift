@@ -6,6 +6,8 @@ enum ConnectionState: Equatable {
     case restoring
     case validating
     case connected(Me)
+    /// A saved connection couldn't reach the server, for example when the phone is offline. The token stays saved.
+    case unreachable(message: String)
     case failed(message: String, canEditCredentials: Bool)
 }
 
@@ -15,6 +17,8 @@ final class AppModel {
     private(set) var state: ConnectionState = .disconnected
     private(set) var connectedServerURL: URL?
     var savedServerURL: String? { serverURLStore.readServerURL() }
+    /// True when a token is saved, so the connect form can leave its token field blank.
+    var hasSavedToken: Bool { ((try? tokenStore.readToken()) ?? nil)?.isEmpty == false }
     /// Something shared from another app's share sheet, waiting to open as a new chat.
     private(set) var incomingShare: IncomingShare?
     private var claimedShareIDs = Set<String>()
@@ -96,8 +100,26 @@ final class AppModel {
         }
     }
 
+    /// Tries the saved connection again, such as from the "Can't reach Ada" screen or when the network returns.
+    func retryRestore() async {
+        switch state {
+        case .unreachable, .disconnected, .failed:
+            await restore()
+        case .restoring, .validating, .connected:
+            return
+        }
+    }
+
+    /// Leaves the "Can't reach Ada" screen for the connect form, keeping the saved token.
+    func editConnection() {
+        operationID += 1
+        state = .disconnected
+    }
+
     func connect(rawURL: String, rawToken: String) async {
-        let token = rawToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        var token = rawToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A blank token field keeps the token already saved on this iPhone, so changing the address doesn't need it again.
+        if token.isEmpty, let saved = try? tokenStore.readToken(), !saved.isEmpty { token = saved }
         guard !token.isEmpty else {
             state = .failed(message: "Enter a personal app token.", canEditCredentials: true)
             return
@@ -137,7 +159,23 @@ final class AppModel {
             return
         } catch {
             guard currentOperation == operationID else { return }
-            state = .failed(message: error.localizedDescription, canEditCredentials: true)
+            if restoring, Self.isUnreachable(error) {
+                state = .unreachable(message: error.localizedDescription)
+            } else {
+                state = .failed(message: error.localizedDescription, canEditCredentials: true)
+            }
+        }
+    }
+
+    /// True for failures that say nothing about the token: no network, a timeout, or the server being down.
+    static func isUnreachable(_ error: Error) -> Bool {
+        switch error as? AdaAPIError {
+        case .transport:
+            true
+        case .server(let status, _):
+            status >= 500
+        default:
+            false
         }
     }
 

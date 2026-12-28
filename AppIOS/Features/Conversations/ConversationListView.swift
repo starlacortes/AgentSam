@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ConversationListView: View {
     @Environment(AppModel.self) private var appModel
+    @Environment(NetworkMonitor.self) private var network
     @State private var model: ConversationListModel
     @State private var path = NavigationPath()
     /// Shares from other apps, by the new chat they open in.
@@ -19,7 +20,15 @@ struct ConversationListView: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                if let errorMessage = model.errorMessage {
+                if !network.isOnline {
+                    Section {
+                        Label("You're offline. Chats will refresh when you're back.", systemImage: "wifi.slash")
+                            .font(.footnote)
+                            .foregroundStyle(AdaTheme.secondaryText)
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("conversations.offline")
+                    }
+                } else if let errorMessage = model.errorMessage {
                     Section {
                         VStack(alignment: .leading, spacing: 12) {
                             AdaErrorMessage(message: errorMessage)
@@ -121,6 +130,12 @@ struct ConversationListView: View {
             .task {
                 model.setAuthenticationFailedHandler { appModel.authenticationFailed() }
                 await model.refresh()
+            }
+            .onChange(of: network.isOnline) { _, online in
+                if online { Task { await model.refresh() } }
+            }
+            .sensoryFeedback(trigger: model.isCreating) { old, new in
+                !old && new ? .impact(weight: .light) : nil
             }
         }
         // On the NavigationStack, not the list, so a share also opens while a chat is on screen.

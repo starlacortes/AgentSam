@@ -115,6 +115,51 @@ final class ConversationModelTests: XCTestCase {
         XCTAssertEqual(model.conversation, accepted)
     }
 
+    func testTryAgainResendsAFailedMessageAndRefreshKeepsTheNotice() async {
+        let initial = makeConversation()
+        let accepted = makeConversation(messages: [makeMessage(role: .user, text: "Send me")])
+        let api = api(loading: initial)
+        var shouldFail = true
+        var sends = 0
+        api.sendHandler = { _, _, _ in
+            sends += 1
+            if shouldFail { throw AdaAPIError.transport("Offline") }
+            return accepted
+        }
+        let model = ConversationModel(conversationID: initial.id, client: api)
+        await model.start()
+        model.draft = "Send me"
+
+        await model.send()
+        XCTAssertTrue(model.errorIsFailedSend)
+
+        await model.refresh()
+        XCTAssertEqual(model.errorMessage, "Offline", "A working refresh must not hide that the message didn't send")
+
+        shouldFail = false
+        await model.retryAfterError()
+        XCTAssertEqual(sends, 2)
+        XCTAssertNil(model.errorMessage)
+        XCTAssertFalse(model.errorIsFailedSend)
+        XCTAssertEqual(model.draft, "")
+    }
+
+    func testDismissErrorClearsTheNotice() async {
+        let initial = makeConversation()
+        let api = api(loading: initial)
+        api.sendHandler = { _, _, _ in throw AdaAPIError.transport("Offline") }
+        let model = ConversationModel(conversationID: initial.id, client: api)
+        await model.start()
+        model.draft = "Hello"
+        await model.send()
+
+        model.dismissError()
+
+        XCTAssertNil(model.errorMessage)
+        XCTAssertFalse(model.errorIsFailedSend)
+        XCTAssertEqual(model.draft, "Hello")
+    }
+
     func testPollDelayMatchesStreamingState() {
         let waiting = makeConversation(messages: [makeMessage(status: .running, text: "")])
         let streaming = makeConversation(messages: [makeMessage(status: .running, text: "Partial")])
