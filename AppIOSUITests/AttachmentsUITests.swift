@@ -28,8 +28,7 @@ final class AttachmentsUITests: XCTestCase {
         waitForPhotos(app)
         attachScreenshot(app, named: "en-1-chat-attachments")
 
-        app.buttons["chat.attach"].tap()
-        XCTAssertTrue(app.buttons["Photo Library"].waitForExistence(timeout: 5))
+        openAttachMenu(app, showing: "Photo Library")
         XCTAssertTrue(app.buttons["Choose File"].exists)
         XCTAssertTrue(app.buttons["Paste Photo or File"].exists)
         attachScreenshot(app, named: "en-2-attach-menu")
@@ -49,30 +48,36 @@ final class AttachmentsUITests: XCTestCase {
         attachScreenshot(app, named: "en-4-project-file-chip")
     }
 
-    func testPastedPhotoUploadsWithRetryAndIsSent() throws {
+    /// Needs a photo in the simulator's library: `xcrun simctl addmedia <device> photo.jpg` (skipped otherwise).
+    func testPickedPhotoUploadsWithRetryAndIsSent() throws {
         server.failFirstPhoto = true
         server.uploadDelay = 2.5
         let app = launch(language: nil)
         openChat(app)
 
-        UIPasteboard.general.image = Self.samplePicture(color: .systemOrange)
-        app.buttons["chat.attach"].tap()
-        let paste = app.buttons["Paste Photo or File"]
-        XCTAssertTrue(paste.waitForExistence(timeout: 5))
-        paste.tap()
-        allowPaste()
+        openAttachMenu(app, showing: "Photo Library")
+        app.buttons["Photo Library"].tap()
+        // The photo picker runs outside Ada; its photos show up as images in Ada's window.
+        let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
+        guard photo.waitForExistence(timeout: 15) else {
+            throw XCTSkip("No photos in this simulator's library.")
+        }
+        attachScreenshot(app, named: "en-5-photo-picker")
+        photo.tap()
+        let add = app.buttons["Add"]
+        if add.waitForExistence(timeout: 3) { add.tap() }
 
         let chip = app.descendants(matching: .any).matching(identifier: "chat.attachment").firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 10))
         XCTAssertTrue(waitFor(chip, labelContaining: "Uploading", timeout: 5))
-        attachScreenshot(app, named: "en-5-uploading")
+        attachScreenshot(app, named: "en-6-uploading")
 
         let retry = app.buttons["chat.attachment.retry"]
         XCTAssertTrue(retry.waitForExistence(timeout: 10), "The first upload fails and offers Retry")
-        attachScreenshot(app, named: "en-6-upload-failed")
+        attachScreenshot(app, named: "en-7-upload-failed")
         retry.tap()
         XCTAssertTrue(waitFor(chip, labelContaining: "Ready", timeout: 10))
-        attachScreenshot(app, named: "en-7-ready")
+        attachScreenshot(app, named: "en-8-ready")
 
         app.buttons["chat.send"].tap()
         let sent = NSPredicate { _, _ in self.server.sentPhotoIDs == ["p3"] }
@@ -91,8 +96,7 @@ final class AttachmentsUITests: XCTestCase {
         waitForPhotos(app)
         attachScreenshot(app, named: "es-1-chat-attachments")
 
-        app.buttons["chat.attach"].tap()
-        XCTAssertTrue(app.buttons["Fototeca"].waitForExistence(timeout: 5))
+        openAttachMenu(app, showing: "Fototeca")
         XCTAssertTrue(app.buttons["Elegir archivo"].exists)
         attachScreenshot(app, named: "es-2-attach-menu")
 
@@ -129,6 +133,15 @@ final class AttachmentsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["chat.attach"].waitForExistence(timeout: 10))
     }
 
+    /// Opens the + menu. A tap while the chat is still settling can be lost, so it tries again.
+    private func openAttachMenu(_ app: XCUIApplication, showing item: String) {
+        for _ in 0..<3 where !app.buttons[item].exists {
+            app.buttons["chat.attach"].tap()
+            _ = app.buttons[item].waitForExistence(timeout: 4)
+        }
+        XCTAssertTrue(app.buttons[item].exists, "The + menu should open")
+    }
+
     /// Gives the message photos a moment to download, so screenshots show pictures rather than spinners.
     private func waitForPhotos(_ app: XCUIApplication) {
         let deadline = Date().addingTimeInterval(5)
@@ -139,15 +152,6 @@ final class AttachmentsUITests: XCTestCase {
     private func waitFor(_ element: XCUIElement, labelContaining text: String, timeout: TimeInterval) -> Bool {
         let predicate = NSPredicate { object, _ in (object as? XCUIElement)?.label.contains(text) == true }
         return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: element)], timeout: timeout) == .completed
-    }
-
-    /// iOS asks before an app reads what another app copied.
-    private func allowPaste() {
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for label in ["Allow Paste", "Permitir pegar"] where springboard.buttons[label].waitForExistence(timeout: 3) {
-            springboard.buttons[label].tap()
-            return
-        }
     }
 
     private func attachScreenshot(_ app: XCUIApplication, named name: String) {

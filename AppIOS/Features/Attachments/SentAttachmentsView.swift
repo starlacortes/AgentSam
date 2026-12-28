@@ -173,6 +173,8 @@ struct MessageFileChip: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(maxWidth: maxNameWidth, alignment: .leading)
+                    // As wide as the name needs, up to the limit.
+                    .fixedSize(horizontal: true, vertical: false)
                 FileBadge(name: name)
             }
             .padding(.horizontal, 10)

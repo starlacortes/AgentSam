@@ -58,6 +58,7 @@ private struct AttachmentChip: View {
                             .lineLimit(1)
                     }
                     .frame(maxWidth: nameWidth, alignment: .leading)
+                    .fixedSize(horizontal: true, vertical: false)
                 }
                 .contentShape(Rectangle())
             }
@@ -156,7 +157,7 @@ private struct AttachmentChip: View {
         case .waiting: return item.bytes > 0 ? AttachmentRules.sizeLabel(item.bytes) : String(localized: "Ready to send")
         case .uploading(let fraction): return String(localized: "Uploading \(fraction.formatted(.percent.precision(.fractionLength(0))))")
         case .ready:
-            if item.isExisting { return String(localized: "From project files") }
+            if item.isExisting { return String(localized: "From the project") }
             return String(localized: "Ready · \(AttachmentRules.sizeLabel(item.bytes))")
         case .failed: return String(localized: "Upload failed. Tap retry.")
         }
