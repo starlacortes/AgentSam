@@ -92,4 +92,75 @@ final class AppModelTests: XCTestCase {
         }
         XCTAssertEqual(message, "Enter a personal app token.")
     }
+    func testRestoreWhileOfflineKeepsTokenAndShowsUnreachable() async {
+        let tokens = InMemoryTokenStore(token: "saved-token")
+        let urls = InMemoryServerURLStore(value: "https://ada.example.com")
+        let api = FakeAdaAPIClient(result: .failure(AdaAPIError.transport("The Internet connection appears to be offline.")))
+        let model = AppModel(tokenStore: tokens, serverURLStore: urls) { _, _ in api }
+
+        await model.restore()
+
+        XCTAssertEqual(model.state, .unreachable(message: "The Internet connection appears to be offline."))
+        XCTAssertEqual(tokens.token, "saved-token", "Being offline must not cost the saved token")
+        XCTAssertTrue(model.hasSavedToken)
+    }
+
+    func testRestoreWhenServerIsDownShowsUnreachable() async {
+        let api = FakeAdaAPIClient(result: .failure(AdaAPIError.server(status: 502, message: "Bad gateway")))
+        let model = AppModel(
+            tokenStore: InMemoryTokenStore(token: "saved-token"),
+            serverURLStore: InMemoryServerURLStore(value: "https://ada.example.com")
+        ) { _, _ in api }
+
+        await model.restore()
+
+        XCTAssertEqual(model.state, .unreachable(message: "Bad gateway"))
+    }
+
+    func testRestoreWithRevokedTokenStillAsksForANewOne() async {
+        let api = FakeAdaAPIClient(result: .failure(AdaAPIError.invalidCredentials))
+        let model = AppModel(
+            tokenStore: InMemoryTokenStore(token: "revoked-token"),
+            serverURLStore: InMemoryServerURLStore(value: "https://ada.example.com")
+        ) { _, _ in api }
+
+        await model.restore()
+
+        guard case .failed = model.state else { return XCTFail("A revoked token should open the connect form") }
+    }
+
+    func testRetryRestoreConnectsOnceAdaIsReachable() async {
+        let api = FakeAdaAPIClient(result: .failure(AdaAPIError.transport("Offline")))
+        let model = AppModel(
+            tokenStore: InMemoryTokenStore(token: "saved-token"),
+            serverURLStore: InMemoryServerURLStore(value: "https://ada.example.com")
+        ) { _, _ in api }
+        await model.restore()
+
+        api.result = .success(makeMe(name: "Back Online"))
+        await model.retryRestore()
+
+        XCTAssertEqual(model.state, .connected(makeMe(name: "Back Online")))
+    }
+
+    func testEditConnectionKeepsTokenAndBlankTokenReusesIt() async {
+        let tokens = InMemoryTokenStore(token: "saved-token")
+        let api = FakeAdaAPIClient(result: .failure(AdaAPIError.transport("Offline")))
+        var usedTokens: [String] = []
+        let model = AppModel(tokenStore: tokens, serverURLStore: InMemoryServerURLStore(value: "https://old.example.com")) { _, token in
+            usedTokens.append(token)
+            return api
+        }
+        await model.restore()
+
+        model.editConnection()
+        XCTAssertEqual(model.state, .disconnected)
+        XCTAssertEqual(tokens.token, "saved-token")
+
+        api.result = .success(makeMe())
+        await model.connect(rawURL: "new.example.com", rawToken: "   ")
+
+        XCTAssertEqual(model.state, .connected(makeMe()))
+        XCTAssertEqual(usedTokens.last, "saved-token")
+    }
 }

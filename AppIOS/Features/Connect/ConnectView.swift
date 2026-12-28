@@ -57,7 +57,7 @@ struct ConnectView: View {
                             Text("Personal app token")
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(AdaTheme.ink)
-                            SecureField("asam_…", text: $token)
+                            SecureField(model.hasSavedToken ? "Saved on this iPhone" : "asam_…", text: $token)
                                 .textContentType(.password)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
