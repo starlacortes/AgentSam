@@ -21,6 +21,8 @@ Ada is one server that runs the agent engine and serves a web app. Use it in any
 
 The old native Mac and iPhone apps (full clients of the missions API) were retired to keep one product surface; they live in git history at commit `5a44abe`. `Apps/` holds their replacements: thin iPhone and Mac shells around this web app, shipped through TestFlight. See `Apps/README.md`.
 
+A new native SwiftUI iPhone client is being built separately in `AppIOS/` (project `AgentSam.xcodeproj`, scheme `AgentSamiOS`, tests in `AppIOSTests/`). It talks to the conversation API with a personal app token and keeps the engine on the server; its plan is in `docs/ada-ios-milestones-1-2.md`. It ships to TestFlight as bundle `com.starlacortes.ada` and includes the **AdaShare** share extension (`AppShareExtension/`, with `AppShared/AdaShareInbox.swift` shared with `Apps/`): share files, photos, text or a link to Ada and the app opens a new chat with them attached, ready to send.
+
 ## Skills: how Ada brings in specialists
 
 People never set up or pick teams. Ada has a catalog of **skills**: each says when to use it and gives a short step-by-step procedure. Ada hands a skill to a helper with `delegate` (`skill: "<id>"`) or to a task with `start_task`; the helper, or the task's steps, follow it. A skill whose procedure names its specialists (Scout, Quill, Plot, Bolt, Iris, Anchor, Judge) sets a job's steps itself, so no planning call is made.
