@@ -4,6 +4,8 @@ struct ConversationView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: ConversationModel
     @State private var visibleMessageID: UUID?
+    @State private var voiceOpen = false
+    private let voiceAPI: (any AdaVoiceAPI)?
 
     init(
         conversationID: UUID,
@@ -13,6 +15,7 @@ struct ConversationView: View {
         share: IncomingShare? = nil,
         shareSent: @escaping (String) -> Void = { _ in }
     ) {
+        voiceAPI = client as? any AdaVoiceAPI
         _model = State(initialValue: ConversationModel(
             conversationID: conversationID,
             client: client,
@@ -103,6 +106,16 @@ struct ConversationView: View {
                 // Two lines in a fixed-height bar: stop growing past the first accessibility size.
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
+            if voiceAPI != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { voiceOpen = true } label: {
+                        Image(systemName: "waveform")
+                            .accessibilityLabel(VoiceText.openVoice.text())
+                    }
+                    .disabled(model.conversation == nil)
+                    .accessibilityIdentifier("chat.voice")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     Task { await model.refresh() }
@@ -125,6 +138,11 @@ struct ConversationView: View {
                 send: { Task { await model.send() } },
                 stop: { Task { await model.stopReply() } }
             )
+        }
+        .fullScreenCover(isPresented: $voiceOpen, onDismiss: { Task { await model.refresh() } }) {
+            if let voiceAPI {
+                VoiceModeView(model: VoiceModeModel(conversationID: model.conversationID, conversation: model.conversation, api: voiceAPI))
+            }
         }
         .task { await model.start() }
         .onDisappear { model.stop() }

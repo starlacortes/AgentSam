@@ -119,7 +119,7 @@ struct AdaAPIClient: AdaAPIClientProtocol {
         return uploaded.path
     }
 
-    private func makeRequest(path: [String], method: String = "GET", body: Data? = nil, contentType: String = "application/json") -> URLRequest {
+    func makeRequest(path: [String], method: String = "GET", body: Data? = nil, contentType: String = "application/json") -> URLRequest {
         let url = path.reduce(baseURL.appendingPathComponent("api")) { partial, component in
             partial.appendingPathComponent(component)
         }
@@ -146,7 +146,7 @@ struct AdaAPIClient: AdaAPIClientProtocol {
         }
     }
 
-    private func perform(request: URLRequest) async throws -> Data {
+    func perform(request: URLRequest) async throws -> Data {
         do {
             let response = try await httpClient.data(for: request)
             guard (200..<300).contains(response.statusCode) else {
