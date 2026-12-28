@@ -1,0 +1,17 @@
+{
+  "user": {
+    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "email": "person@example.com",
+    "name": "Example Person",
+    "role": "member",
+    "disabled": false,
+    "createdAt": "2026-12-01T15:00:00Z",
+    "lastLoginAt": "2026-12-21T15:30:00Z",
+    "sharedAccounts": false,
+    "workstation": false,
+    "ownWorkspace": false
+  },
+  "via": "apiToken",
+  "name": "Example Person",
+  "role": "member"
+}

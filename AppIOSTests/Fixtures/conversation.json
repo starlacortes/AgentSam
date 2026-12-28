@@ -1,0 +1,53 @@
+{
+  "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "ownerID": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "title": "Research notes",
+  "projectName": "Personal",
+  "createdAt": "2026-12-21T15:00:00Z",
+  "updatedAt": "2026-12-21T15:30:00Z",
+  "archivedAt": null,
+  "messages": [
+    {
+      "id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "role": "user",
+      "text": "Summarize my research notes",
+      "createdAt": "2026-12-21T15:29:00Z",
+      "status": "complete",
+      "missionIDs": [],
+      "teamIDs": [],
+      "activity": []
+    },
+    {
+      "id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      "role": "assistant",
+      "text": "",
+      "createdAt": "2026-12-21T15:30:00Z",
+      "status": "running",
+      "missionIDs": [],
+      "teamIDs": [],
+      "activity": [
+        {
+          "id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+          "agentID": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+          "agentName": "researchAda",
+          "summary": "Reading the supplied notes",
+          "state": "waitingForFutureState",
+          "updatedAt": "2026-12-21T15:30:00Z",
+          "teamID": null,
+          "teamName": "Helper"
+        }
+      ],
+      "steps": [
+        {
+          "id": "99999999-9999-4999-8999-999999999999",
+          "label": "Reading notes",
+          "state": "working",
+          "startedAt": "2026-12-21T15:30:00Z",
+          "finishedAt": null
+        }
+      ],
+      "quickReplies": [],
+      "completedAt": null
+    }
+  ]
+}
