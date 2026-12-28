@@ -60,7 +60,13 @@ final class ConversationUITests: XCTestCase {
 
         let conversation = app.staticTexts["Research notes"]
         XCTAssertTrue(conversation.waitForExistence(timeout: 15))
-        conversation.tap()
+        // The running row animates, and a tap while the Save Password sheet is still closing can be lost,
+        // so tap again until the chat opens.
+        let composer = app.descendants(matching: .any).matching(identifier: "chat.composer").firstMatch
+        for _ in 0..<3 where !composer.exists {
+            conversation.tap()
+            _ = composer.waitForExistence(timeout: 5)
+        }
         let stop = app.buttons["chat.stop"]
         XCTAssertTrue(stop.waitForExistence(timeout: 15))
         stop.tap()
