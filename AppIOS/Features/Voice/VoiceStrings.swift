@@ -14,6 +14,9 @@ enum VoiceText: String, CaseIterable {
     case errorHearing, errorReply, errorMicDenied, errorMicUnavailable, errorSpeechDenied
     case readyInChat
     case openVoice
+    case approveOnce, deny, approvalRunsOnce, approvalCard
+    case statusWaiting, statusRunning, statusDone, statusDenied, statusExpired, statusFailed, statusAutomatic
+    case askHeading, askHint, askUnclear, approvedSpoken, deniedSpoken, chat, typeInstead, finishAndSend, startTalking, captionYou, captionAda
 
     func text(_ language: AppLanguage = .preferred) -> String {
         let pair = Self.table[self] ?? ("", "")
@@ -61,6 +64,28 @@ enum VoiceText: String, CaseIterable {
         .errorSpeechDenied: ("Speech recognition is off. Turn it on for Ada in Settings, or type your message instead.", "El reconocimiento de voz está desactivado. Actívalo para Ada en Ajustes o escribe tu mensaje."),
         .readyInChat: ("Your response is ready in the chat.", "Tu respuesta está lista en el chat."),
         .openVoice: ("Talk to Ada", "Hablar con Ada"),
+        .approveOnce: ("Approve once", "Aprobar una vez"),
+        .deny: ("Deny", "Denegar"),
+        .approvalRunsOnce: ("Approving runs this once. Nothing happens until you do.", "Al aprobarla, se ejecuta una sola vez. No pasa nada hasta entonces."),
+        .approvalCard: ("Action approval", "Aprobación de acción"),
+        .statusWaiting: ("waiting", "pendiente"),
+        .statusRunning: ("running", "en curso"),
+        .statusDone: ("done", "hecho"),
+        .statusDenied: ("denied", "denegada"),
+        .statusExpired: ("expired", "caducada"),
+        .statusFailed: ("failed", "falló"),
+        .statusAutomatic: ("ran automatically", "hecho automáticamente"),
+        .askHeading: ("Should I go ahead?", "¿Sigo adelante?"),
+        .askHint: ("Say “yes” or “no”, or tap below.", "Di «sí» o «no», o toca abajo."),
+        .askUnclear: ("I didn’t catch a clear yes or no. Tap Approve once or Deny.", "No entendí un sí o un no claro. Toca Aprobar una vez o Denegar."),
+        .approvedSpoken: ("Done, going ahead.", "Hecho, sigo adelante."),
+        .deniedSpoken: ("Okay, I won’t do that.", "De acuerdo, no lo haré."),
+        .chat: ("Chat", "Chat"),
+        .typeInstead: ("Type instead", "Escribir"),
+        .finishAndSend: ("Finish and send", "Terminar y enviar"),
+        .startTalking: ("Talk", "Hablar"),
+        .captionYou: ("You", "Tú"),
+        .captionAda: ("Ada", "Ada"),
     ]
 
     private static let fallbackAcks: [AppLanguage: [String]] = [

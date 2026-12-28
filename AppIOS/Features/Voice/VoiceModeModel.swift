@@ -35,10 +35,18 @@ final class VoiceModeModel {
     private(set) var setup: VoiceSetupInfo?
     /// True once the microphone and speech permissions are known to be usable.
     private(set) var canListen = true
+    /// What Ada is saying right now, for the read-along caption.
+    private(set) var speakingLine: String?
+    /// An approval Ada is waiting on. Voice mode asks out loud and listens for a clear yes or no.
+    private(set) var pendingAction: ActionRequest?
+    private(set) var decidingAction = false
+    /// True while the next thing they say answers the approval instead of being sent to Ada.
+    private(set) var awaitingDecision = false
 
     let conversationID: UUID
     let language: AppLanguage
     private let api: any AdaVoiceAPI
+    private let actionsAPI: (any AdaActionsAPI)?
     private let conversationChanged: (Conversation) -> Void
     /// Voice mode opens listening; tests and screenshots turn that off.
     private let autoListen: Bool
@@ -53,11 +61,12 @@ final class VoiceModeModel {
     /// What Ada said for the last reply, piece by piece, so Replay can read it the same way.
     private var spoken: [String] = []
 
-    init(conversationID: UUID, conversation: Conversation?, api: any AdaVoiceAPI, language: AppLanguage = .preferred, autoListen: Bool = true, conversationChanged: @escaping (Conversation) -> Void = { _ in }) {
+    init(conversationID: UUID, conversation: Conversation?, api: any AdaVoiceAPI, actionsAPI: (any AdaActionsAPI)? = nil, language: AppLanguage = .preferred, autoListen: Bool = true, conversationChanged: @escaping (Conversation) -> Void = { _ in }) {
         self.autoListen = autoListen
         self.conversationID = conversationID
         self.conversation = conversation
         self.api = api
+        self.actionsAPI = actionsAPI ?? (api as? any AdaActionsAPI)
         self.language = language
         self.conversationChanged = conversationChanged
         speaker.fetchAudio = { [api, conversationID] text, language in
@@ -66,8 +75,11 @@ final class VoiceModeModel {
         speaker.onChange = { [weak self] speaking in
             guard let self, self.active else { return }
             if speaking { self.closeMic() }
-            self.phase = speaking ? .speaking : (self.sending ? .thinking : .idle)
+            self.phase = speaking ? .speaking : (self.sending || self.decidingAction ? .thinking : .idle)
+            // Ada just asked "Should I go ahead?": listen for the answer.
+            if !speaking, self.awaitingDecision, !self.sending, !self.muted { self.listenAfterSpeech() }
         }
+        speaker.onSentence = { [weak self] line in self?.speakingLine = line }
         listener.onTranscript = { [weak self] text in
             guard let self, self.phase == .listening else { return }
             self.transcript = text
@@ -93,6 +105,8 @@ final class VoiceModeModel {
     func start() async {
         active = true
         setup = (try? await api.voiceSetup()) ?? VoiceSetupInfo.none
+        // An approval already waiting shows right away, without Ada saying it again.
+        await checkActions(announce: false)
         guard active, autoListen, !autoListened else { return }
         autoListened = true
         if phase == .idle, transcript.isEmpty { await openMic() }
@@ -117,7 +131,7 @@ final class VoiceModeModel {
             listener.finish()
             return
         }
-        if sending { return hush() }
+        if sending || decidingAction { return hush() }
         guard micTask == nil else { return }
         let wasSpeaking = speaker.speaking
         speaker.stop()
@@ -168,15 +182,17 @@ final class VoiceModeModel {
     }
 
     var heading: VoiceText {
+        if awaitingDecision, phase != .thinking { return .askHeading }
         switch phase {
-        case .listening: .headingListening
-        case .thinking: .headingThinking
-        case .speaking: sending && !canReplay ? .headingThinking : .headingFound
-        case .idle: rest == .replied ? .headingAgain : .headingStart
+        case .listening: return .headingListening
+        case .thinking: return .headingThinking
+        case .speaking: return sending && !canReplay ? .headingThinking : .headingFound
+        case .idle: return rest == .replied ? .headingAgain : .headingStart
         }
     }
 
     var hint: VoiceText? {
+        if awaitingDecision, phase == .listening || phase == .idle { return .askHint }
         switch phase {
         case .listening: return .hintListening
         case .idle:
@@ -196,7 +212,15 @@ final class VoiceModeModel {
         return phase == .thinking ? VoiceText.thinking.text(language) : nil
     }
 
-    var showReplay: Bool { canReplay && phase != .thinking }
+    var showReplay: Bool { canReplay && phase != .thinking && !awaitingDecision }
+
+    /// The read-along caption: what you're saying, what Ada is saying, or what you last said.
+    var caption: (speaker: VoiceText, text: String)? {
+        if phase == .listening, !transcript.isEmpty { return (.captionYou, transcript) }
+        if phase == .speaking, let speakingLine { return (.captionAda, speakingLine) }
+        if !said.isEmpty, phase != .listening { return (.captionYou, said) }
+        return nil
+    }
 
     var canSendTyped: Bool { phase != .thinking && !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -289,6 +313,82 @@ final class VoiceModeModel {
         }
     }
 
+    // MARK: - Approvals
+
+    /// Looks for an approval Ada is waiting on. With `announce`, Ada asks about it out loud.
+    func checkActions(announce: Bool) async {
+        guard let actionsAPI, active else { return }
+        guard let list = try? await actionsAPI.actions(conversationID: conversationID), active else { return }
+        let waiting = list.filter(\.isWaiting).sorted { $0.createdAt < $1.createdAt }.first
+        if let current = pendingAction, let updated = list.first(where: { $0.id == current.id }) {
+            pendingAction = updated
+            if updated.isWaiting { return }
+        }
+        guard let waiting else {
+            if pendingAction?.isWaiting != true { awaitingDecision = false }
+            return
+        }
+        let isNew = pendingAction?.id != waiting.id
+        pendingAction = waiting
+        awaitingDecision = true
+        guard isNew, announce else { return }
+        let question = waiting.title.trimmingCharacters(in: CharacterSet(charactersIn: " .")) + ". " + VoiceText.askHeading.text(language)
+        if muted {
+            listenAfterSpeech()
+        } else {
+            speaker.enqueue(question, language: language, useServer: serverSpeaks)
+        }
+    }
+
+    /// Approves (runs it once) or denies the waiting approval.
+    func decide(_ approve: Bool) {
+        guard let action = pendingAction, action.isWaiting, !decidingAction, let actionsAPI else { return }
+        stopListening()
+        speaker.stop()
+        awaitingDecision = false
+        decidingAction = true
+        error = nil
+        phase = .thinking
+        Task {
+            defer { decidingAction = false }
+            do {
+                let list = try await actionsAPI.decide(actionID: action.id, approve: approve, conversationID: conversationID)
+                guard active else { return }
+                pendingAction = list.first(where: { $0.id == action.id }) ?? action
+                approve ? VoiceHaptics.sent() : VoiceHaptics.listening()
+                phase = .idle
+                if !muted { speaker.enqueue((approve ? VoiceText.approvedSpoken : .deniedSpoken).text(language), language: language, useServer: serverSpeaks) }
+                if let (conversation, _) = try? await api.voiceConversation(id: conversationID) { show(conversation) }
+                await checkActions(announce: true)
+            } catch {
+                guard active else { return }
+                phase = .idle
+                awaitingDecision = pendingAction?.isWaiting == true
+                self.error = .errorReply
+            }
+        }
+    }
+
+    private func listenAfterSpeech() {
+        guard micTask == nil, !listener.isRunning, canListen else { return }
+        micTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.micAfterSpeech)
+            guard let self, !Task.isCancelled else { return }
+            self.micTask = nil
+            if self.active, !self.sending, !self.speaker.speaking { await self.openMic() }
+        }
+    }
+
+    private func answerDecision(_ text: String) {
+        transcript = text
+        switch SpokenDecision.parse(text) {
+        case .some(let approve): decide(approve)
+        case .none:
+            phase = .idle
+            error = .askUnclear
+        }
+    }
+
     private func transcribeAndSend(audio: URL?, heard: String) async {
         phase = .thinking
         var text = heard
@@ -312,6 +412,7 @@ final class VoiceModeModel {
             error = .errorHearing
             return
         }
+        if awaitingDecision { return answerDecision(text) }
         transcript = text
         await submit(text)
     }
@@ -350,6 +451,7 @@ final class VoiceModeModel {
             }
             rest = .replied
             if !speaker.speaking { phase = .idle }
+            await checkActions(announce: true)
         } catch {
             guard active else { return }
             phase = .idle
@@ -370,6 +472,7 @@ final class VoiceModeModel {
             guard let answer = conversation.messages.last, answer.role == .assistant, !knownIDs.contains(answer.id) else { continue }
             let running = answer.status == .running
             activity = running ? Self.currentActivity(of: answer) : nil
+            if running, attempt % 4 == 3 { await checkActions(announce: false) }
             speak(answer, extras: extras[answer.id], stream: &stream, startedAt: startedAt)
             if !running { return answer }
         }
@@ -449,7 +552,10 @@ final class VoiceModeModel {
 
     #if DEBUG
     /// Puts the screen in one state without a microphone or server, for screenshots and previews.
-    func showcase(phase: Phase, rest: Rest = .start, said: String = "", transcript: String = "", activity: String? = nil, canReplay: Bool = false, error: VoiceText? = nil) {
+    func showcase(phase: Phase, rest: Rest = .start, said: String = "", transcript: String = "", activity: String? = nil, canReplay: Bool = false, error: VoiceText? = nil, speakingLine: String? = nil, pendingAction: ActionRequest? = nil) {
+        self.speakingLine = speakingLine
+        self.pendingAction = pendingAction
+        self.awaitingDecision = pendingAction?.isWaiting == true
         self.phase = phase
         self.rest = rest
         self.said = said

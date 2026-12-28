@@ -20,7 +20,9 @@ final class VoiceModeScreenshots: XCTestCase {
         let shots: [(String, AppLanguage, Conversation?, (VoiceModeModel) -> Void)] = [
             ("1-listening", .english, nil, { $0.showcase(phase: .listening, transcript: "What's on my calendar today") }),
             ("2-thinking", .english, nil, { $0.showcase(phase: .thinking, said: "What's on my calendar today?", activity: "Checking Google Calendar") }),
-            ("3-speaking-chat", .english, chat, { $0.showcase(phase: .speaking, said: "What's on my calendar today?", canReplay: true) }),
+            ("3-speaking-chat", .english, chat, { $0.showcase(phase: .speaking, said: "What's on my calendar today?", canReplay: true, speakingLine: "You have two meetings today. The first is the design review at 10:00 with Marta.") }),
+            ("8-approval", .english, chat, { $0.showcase(phase: .listening, canReplay: true, pendingAction: api.action(status: .pending)) }),
+            ("9-approval-es", .spanish, chat, { $0.showcase(phase: .idle, canReplay: true, pendingAction: api.action(status: .pending)) }),
             ("4-replied-chat", .english, chat, { $0.showcase(phase: .idle, rest: .replied, said: "What's on my calendar today?", canReplay: true) }),
             ("5-error", .english, nil, { $0.showcase(phase: .idle, error: .errorHearing) }),
             ("6-ready-es", .spanish, nil, { $0.showcase(phase: .idle) }),

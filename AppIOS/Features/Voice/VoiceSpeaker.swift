@@ -11,6 +11,10 @@ final class VoiceSpeaker: NSObject {
     var fetchAudio: ((String, AppLanguage) async throws -> Data)?
 
     private(set) var speaking = false
+    /// The sentence being said right now, for the caption under the orb.
+    private(set) var currentText: String?
+    /// Called when the sentence being said changes.
+    var onSentence: (String?) -> Void = { _ in }
 
     private struct Item {
         var text: String
@@ -62,6 +66,7 @@ final class VoiceSpeaker: NSObject {
         player = nil
         if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
         playing = false
+        setCurrent(nil)
         setSpeaking(false)
     }
 
@@ -77,6 +82,7 @@ final class VoiceSpeaker: NSObject {
     private func pump() {
         guard !playing else { return }
         guard !queue.isEmpty else {
+            setCurrent(nil)
             setSpeaking(false)
             return
         }
@@ -86,6 +92,7 @@ final class VoiceSpeaker: NSObject {
         Task { [weak self] in
             let data = await item.audio?.value
             guard let self, current == self.generation else { return }
+            self.setCurrent(item.text)
             if let data, self.play(data) { return }
             self.speakWithSystemVoice(item.text, language: item.language)
         }
@@ -110,6 +117,12 @@ final class VoiceSpeaker: NSObject {
         player = nil
         playing = false
         pump()
+    }
+
+    private func setCurrent(_ text: String?) {
+        guard currentText != text else { return }
+        currentText = text
+        onSentence(text)
     }
 
     private func setSpeaking(_ value: Bool) {
