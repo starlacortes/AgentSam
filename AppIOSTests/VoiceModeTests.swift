@@ -150,8 +150,70 @@ final class VoiceModeModelTests: XCTestCase {
     }
 }
 
+final class SpokenDecisionTests: XCTestCase {
+    func testClearYesAndNo() {
+        XCTAssertEqual(SpokenDecision.parse("Yes"), true)
+        XCTAssertEqual(SpokenDecision.parse("yeah go ahead"), true)
+        XCTAssertEqual(SpokenDecision.parse("Sí, adelante"), true)
+        XCTAssertEqual(SpokenDecision.parse("No."), false)
+        XCTAssertEqual(SpokenDecision.parse("not now"), false)
+        XCTAssertEqual(SpokenDecision.parse("Cancélalo"), false)
+    }
+
+    func testMixedOrLongAnswersNeverApprove() {
+        XCTAssertNil(SpokenDecision.parse("don't do it"))
+        XCTAssertNil(SpokenDecision.parse("yes no"))
+        XCTAssertNil(SpokenDecision.parse("send it to Marta but change the subject first please"))
+        XCTAssertNil(SpokenDecision.parse("what's the weather"))
+        XCTAssertNil(SpokenDecision.parse(""))
+    }
+}
+
+@MainActor
+final class VoiceApprovalTests: XCTestCase {
+    func testWaitingApprovalShowsAndCanBeApproved() async throws {
+        let id = UUID()
+        let api = FakeVoiceAPI(conversationID: id)
+        api.waitingAction = true
+        let model = VoiceModeModel(conversationID: id, conversation: nil, api: api, language: .english, autoListen: false)
+        model.toggleMute()
+        await model.start()
+        XCTAssertEqual(model.pendingAction?.title, "Send email to Marta")
+        XCTAssertTrue(model.awaitingDecision)
+        XCTAssertEqual(model.heading, .askHeading)
+        model.decide(true)
+        for _ in 0..<50 where model.decidingAction || model.pendingAction?.status == .pending {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(api.decisions, [true])
+        XCTAssertEqual(model.pendingAction?.status, .completed)
+        XCTAssertFalse(model.awaitingDecision)
+        model.close()
+    }
+}
+
 /// A voice server that answers one message: running on the first poll, finished on the second.
-final class FakeVoiceAPI: AdaVoiceAPI, @unchecked Sendable {
+final class FakeVoiceAPI: AdaVoiceAPI, AdaActionsAPI, @unchecked Sendable {
+    var waitingAction = false
+    var decisions: [Bool] = []
+    let actionID = UUID()
+
+    func actions(conversationID: UUID) async throws -> [ActionRequest] {
+        waitingAction ? [action(status: .pending)] : []
+    }
+
+    func decide(actionID: UUID, approve: Bool, conversationID: UUID) async throws -> [ActionRequest] {
+        decisions.append(approve)
+        waitingAction = false
+        return [action(status: approve ? .completed : .denied)]
+    }
+
+    func action(status: ActionRequest.Status) -> ActionRequest {
+        ActionRequest(id: actionID, conversationID: conversationID, kind: "connectorWrite", title: "Send email to Marta",
+                      detail: "Gmail: send “Supplier calls on Thursday” to marta@example.com.", toolName: "gmail_send",
+                      status: status, createdAt: Date(), expiresAt: Date().addingTimeInterval(900), result: nil, automatic: nil)
+    }
+
     let conversationID: UUID
     var sent: [String] = []
     var finalStatus = "complete"
