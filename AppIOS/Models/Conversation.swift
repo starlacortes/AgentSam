@@ -45,9 +45,11 @@ struct ConversationMessage: Codable, Identifiable, Equatable, Sendable {
     var steps: [MessageStep]?
     var quickReplies: [String]?
     var completedAt: Date?
+    /// True once this reply has used Ada's browser; the browser sheet opens for it.
+    var usedBrowser = false
 
     private enum CodingKeys: String, CodingKey {
-        case id, role, text, createdAt, status, missionIDs, teamIDs, activity, steps, quickReplies, completedAt
+        case id, role, text, createdAt, status, missionIDs, teamIDs, activity, steps, quickReplies, completedAt, usedBrowser
     }
 
     init(from decoder: Decoder) throws {
@@ -63,6 +65,7 @@ struct ConversationMessage: Codable, Identifiable, Equatable, Sendable {
         steps = try container.decodeIfPresent([MessageStep].self, forKey: .steps)
         quickReplies = try container.decodeIfPresent([String].self, forKey: .quickReplies)
         completedAt = try container.decodeIfPresent(Date.self, forKey: .completedAt)
+        usedBrowser = try container.decodeIfPresent(Bool.self, forKey: .usedBrowser) ?? false
     }
 }
 
