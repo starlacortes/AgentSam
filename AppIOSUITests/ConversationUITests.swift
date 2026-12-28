@@ -31,12 +31,14 @@ final class ConversationUITests: XCTestCase {
         let composer = app.descendants(matching: .any).matching(identifier: "chat.composer").firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
         // The chat scrolls to its end as it opens; a tap during that scroll stops it instead of focusing the field.
+        // With a hardware keyboard connected the on-screen one never shows, so also ask the field itself.
         let keyboard = app.keyboards.firstMatch
-        for _ in 0..<3 where !keyboard.exists {
+        func focused() -> Bool { keyboard.exists || (composer.value(forKey: "hasKeyboardFocus") as? Bool ?? false) }
+        for _ in 0..<3 where !focused() {
             composer.tap()
             _ = keyboard.waitForExistence(timeout: 3)
         }
-        XCTAssertTrue(keyboard.exists, "The composer should take keyboard focus")
+        XCTAssertTrue(focused(), "The composer should take keyboard focus")
         composer.typeText("A simulator question")
         app.buttons["chat.send"].tap()
         XCTAssertTrue(app.buttons["Tell me more"].waitForExistence(timeout: 15))
