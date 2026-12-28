@@ -4,6 +4,8 @@ struct ConversationView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(NetworkMonitor.self) private var network
     @State private var model: ConversationModel
+    @State private var voiceOpen = false
+    private let voiceAPI: (any AdaVoiceAPI)?
     /// True while the end of the chat is on screen. Streaming text only follows along then,
     /// so someone who scrolled up to read isn't pulled back down.
     @State private var isAtBottom = true
@@ -18,6 +20,7 @@ struct ConversationView: View {
         share: IncomingShare? = nil,
         shareSent: @escaping (String) -> Void = { _ in }
     ) {
+        voiceAPI = client as? any AdaVoiceAPI
         _model = State(initialValue: ConversationModel(
             conversationID: conversationID,
             client: client,
@@ -123,6 +126,16 @@ struct ConversationView: View {
                 // Two lines in a fixed-height bar: stop growing past the first accessibility size.
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
+            if voiceAPI != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { voiceOpen = true } label: {
+                        Image(systemName: "waveform")
+                            .accessibilityLabel(VoiceText.openVoice.text())
+                    }
+                    .disabled(model.conversation == nil)
+                    .accessibilityIdentifier("chat.voice")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     Task { await model.refresh() }
@@ -183,6 +196,11 @@ struct ConversationView: View {
         // Back online: catch up right away instead of waiting out the retry delay.
         .onChange(of: network.isOnline) { _, online in
             if online { Task { await model.refresh() } }
+        }
+        .fullScreenCover(isPresented: $voiceOpen, onDismiss: { Task { await model.refresh() } }) {
+            if let voiceAPI {
+                VoiceModeView(model: VoiceModeModel(conversationID: model.conversationID, conversation: model.conversation, api: voiceAPI))
+            }
         }
         .task { await model.start() }
         .onDisappear { model.stop() }

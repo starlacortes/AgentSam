@@ -1,0 +1,467 @@
+import Foundation
+import Observation
+
+/// Voice mode, like the web's VoiceMode: tap the orb to talk, Ada answers out loud while the reply is
+/// still being written, and the chat sits beside the orb. It opens listening, ends a turn on its own once
+/// the person stops talking, and can replay the last answer.
+@MainActor
+@Observable
+final class VoiceModeModel {
+    enum Phase: Equatable { case idle, listening, thinking, speaking }
+    /// Why the orb is idle, which decides the hint under it.
+    enum Rest: Equatable { case start, replied, noSpeech }
+
+    /// While Ada works without saying anything, wait this long before a short acknowledgement.
+    static let ackAfter: TimeInterval = 1.0
+    /// If the server hasn't written an acknowledgement by now, say one of the app's own.
+    static let ackFallback: TimeInterval = 2.6
+    /// While Ada works quietly, say how it's going this often at most, and only a few times per answer.
+    static let progressEvery: TimeInterval = 12
+    static let maxProgressCues = 2
+    /// A short pause between Ada going quiet and the microphone opening, so her voice isn't recorded.
+    static let micAfterSpeech: Duration = .milliseconds(200)
+
+    private(set) var phase: Phase = .idle
+    private(set) var rest: Rest = .start
+    private(set) var error: VoiceText?
+    var transcript = ""
+    /// What they last said or typed, shown while Ada answers so they can check she heard them right.
+    private(set) var said = ""
+    private(set) var muted = false
+    private(set) var canReplay = false
+    private(set) var conversation: Conversation?
+    /// What Ada is doing right now, such as "Searching Gmail"; nil while she isn't working.
+    private(set) var activity: String?
+    private(set) var setup: VoiceSetupInfo?
+    /// True once the microphone and speech permissions are known to be usable.
+    private(set) var canListen = true
+
+    let conversationID: UUID
+    let language: AppLanguage
+    private let api: any AdaVoiceAPI
+    private let conversationChanged: (Conversation) -> Void
+    /// Voice mode opens listening; tests and screenshots turn that off.
+    private let autoListen: Bool
+    private let speaker = VoiceSpeaker()
+    private let listener = VoiceListener()
+    private var sending = false
+    private var hushed = false
+    private var active = false
+    private var autoListened = false
+    private var micTask: Task<Void, Never>?
+    private var levelSource: (() -> Double)?
+    /// What Ada said for the last reply, piece by piece, so Replay can read it the same way.
+    private var spoken: [String] = []
+
+    init(conversationID: UUID, conversation: Conversation?, api: any AdaVoiceAPI, language: AppLanguage = .preferred, autoListen: Bool = true, conversationChanged: @escaping (Conversation) -> Void = { _ in }) {
+        self.autoListen = autoListen
+        self.conversationID = conversationID
+        self.conversation = conversation
+        self.api = api
+        self.language = language
+        self.conversationChanged = conversationChanged
+        speaker.fetchAudio = { [api, conversationID] text, language in
+            try await api.speech(for: text, conversationID: conversationID, language: language)
+        }
+        speaker.onChange = { [weak self] speaking in
+            guard let self, self.active else { return }
+            if speaking { self.closeMic() }
+            self.phase = speaking ? .speaking : (self.sending ? .thinking : .idle)
+        }
+        listener.onTranscript = { [weak self] text in
+            guard let self, self.phase == .listening else { return }
+            self.transcript = text
+        }
+        listener.onEnd = { [weak self] end in self?.listeningEnded(end) }
+    }
+
+    private var serverListens: Bool { setup?.stt != nil }
+    private var serverSpeaks: Bool { setup?.tts != nil }
+
+    /// How loud things are right now (the microphone while listening, Ada while speaking), 0 to 1.
+    func level() -> Double {
+        switch phase {
+        case .listening: listener.level
+        case .speaking: speaker.level()
+        default: 0
+        }
+    }
+
+    // MARK: - Lifecycle
+
+    /// Learns which voice services the server has, then opens listening once: voice mode is for talking.
+    func start() async {
+        active = true
+        setup = (try? await api.voiceSetup()) ?? VoiceSetupInfo.none
+        guard active, autoListen, !autoListened else { return }
+        autoListened = true
+        if phase == .idle, transcript.isEmpty { await openMic() }
+    }
+
+    func close() {
+        active = false
+        micTask?.cancel()
+        listener.cancel()
+        speaker.stop()
+        VoiceAudioSession.deactivate()
+    }
+
+    // MARK: - The orb
+
+    /// Tap to talk, tap again to finish. Tapping while Ada speaks cuts her off and listens; while she is
+    /// still writing the reply it only stops her talking, since a new message can't go until she finishes.
+    func orbTapped() {
+        autoListened = true
+        if phase == .listening {
+            if micTask != nil || !listener.isRunning { return stopListening() }
+            listener.finish()
+            return
+        }
+        if sending { return hush() }
+        guard micTask == nil else { return }
+        let wasSpeaking = speaker.speaking
+        speaker.stop()
+        guard wasSpeaking else {
+            Task { await openMic() }
+            return
+        }
+        // Give the speaker a moment to go quiet, so the end of Ada's sentence isn't recorded.
+        phase = .listening
+        micTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.micAfterSpeech)
+            guard let self, !Task.isCancelled else { return }
+            self.micTask = nil
+            if self.active, !self.sending { await self.openMic() }
+        }
+    }
+
+    var orbLabel: VoiceText {
+        switch phase {
+        case .listening: .orbFinish
+        case .speaking: sending ? .orbStopSpeaking : .orbStopAndTalk
+        default: .orbStart
+        }
+    }
+
+    var orbDisabled: Bool { phase == .thinking }
+
+    var orbState: AdaOrb.State {
+        if error != nil, phase == .idle { return .error }
+        switch phase {
+        case .idle: return .idle
+        case .listening: return .listening
+        case .thinking: return .thinking
+        case .speaking: return .speaking
+        }
+    }
+
+    // MARK: - Words under the orb
+
+    var stateLabel: VoiceText {
+        switch orbState {
+        case .listening: .stateListening
+        case .thinking: .stateThinking
+        case .speaking: .stateSpeaking
+        case .error: .stateError
+        case .idle: .stateReady
+        }
+    }
+
+    var heading: VoiceText {
+        switch phase {
+        case .listening: .headingListening
+        case .thinking: .headingThinking
+        case .speaking: sending && !canReplay ? .headingThinking : .headingFound
+        case .idle: rest == .replied ? .headingAgain : .headingStart
+        }
+    }
+
+    var hint: VoiceText? {
+        switch phase {
+        case .listening: return .hintListening
+        case .idle:
+            if !canListen { return .hintKeyboardOnly }
+            switch rest {
+            case .replied: return .hintReplied
+            case .noSpeech: return .hintNoSpeech
+            case .start: return .hintStart
+            }
+        default: return nil
+        }
+    }
+
+    /// The status pill: the server's current step while Ada works, or a plain fallback.
+    var working: String? {
+        if let activity, !activity.isEmpty { return activity }
+        return phase == .thinking ? VoiceText.thinking.text(language) : nil
+    }
+
+    var showReplay: Bool { canReplay && phase != .thinking }
+
+    var canSendTyped: Bool { phase != .thinking && !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    // MARK: - Controls
+
+    func toggleMute() {
+        muted.toggle()
+        if muted { speaker.stop() }
+    }
+
+    /// Reads Ada's last reply again, through the same voice.
+    func replay() {
+        guard !spoken.isEmpty, !sending else { return }
+        stopListening()
+        speaker.stop()
+        error = nil
+        let language = SpeakableText.language(of: spoken.joined(separator: " "), fallback: self.language)
+        for piece in spoken { speaker.enqueue(piece, language: language, useServer: serverSpeaks) }
+    }
+
+    /// Stops Ada talking. Mid-reply, the rest of that reply stays quiet too (it is still on screen).
+    func hush() {
+        if sending { hushed = true }
+        speaker.stop()
+    }
+
+    /// Typing means they'd rather not talk: close the microphone, keeping what is in the box.
+    func typing() {
+        autoListened = true
+        guard phase == .listening else { return }
+        let draft = transcript
+        stopListening()
+        transcript = draft
+    }
+
+    func sendTyped() {
+        let text = transcript
+        Task { await submit(text) }
+    }
+
+    // MARK: - Listening
+
+    private func openMic() async {
+        // Never record over Ada, over a message on its way, or twice at once.
+        guard active, !speaker.speaking, !sending, !listener.isRunning else { return }
+        error = nil
+        transcript = ""
+        let onDevice = !serverListens
+        if let denied = await VoiceListener.requestAccess(onDevice: onDevice) {
+            canListen = false
+            phase = .idle
+            error = denied
+            return
+        }
+        guard active, !speaker.speaking, !sending else { return }
+        do {
+            try listener.start(language: language, record: serverListens, onDevice: onDevice)
+            canListen = true
+            phase = .listening
+            VoiceHaptics.listening()
+        } catch {
+            phase = .idle
+            self.error = .errorMicUnavailable
+        }
+    }
+
+    private func stopListening() {
+        micTask?.cancel()
+        micTask = nil
+        listener.cancel()
+        transcript = ""
+        if phase == .listening { phase = .idle }
+    }
+
+    private func closeMic() {
+        if listener.isRunning || micTask != nil { stopListening() }
+    }
+
+    private func listeningEnded(_ end: VoiceListener.End) {
+        guard active else { return }
+        switch end {
+        case .noSpeech:
+            phase = .idle
+            rest = .noSpeech
+        case .failed(let reason):
+            phase = .idle
+            error = reason
+        case .finished(let audio, let heard):
+            Task { await transcribeAndSend(audio: audio, heard: heard) }
+        }
+    }
+
+    private func transcribeAndSend(audio: URL?, heard: String) async {
+        phase = .thinking
+        var text = heard
+        if let audio {
+            defer { try? FileManager.default.removeItem(at: audio) }
+            do {
+                let data = try Data(contentsOf: audio)
+                if data.count > 1000 {
+                    text = try await api.transcribe(data, mimeType: "audio/mp4", conversationID: conversationID)
+                }
+            } catch {
+                guard active else { return }
+                phase = .idle
+                self.error = .errorHearing
+                return
+            }
+        }
+        guard active else { return }
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            phase = .idle
+            error = .errorHearing
+            return
+        }
+        transcript = text
+        await submit(text)
+    }
+
+    // MARK: - Sending and speaking the answer
+
+    /// Sends a message and speaks the answer as it is written.
+    func submit(_ raw: String) async {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !sending, active else { return }
+        autoListened = true
+        stopListening()
+        speaker.stop()
+        sending = true
+        hushed = false
+        spoken = []
+        canReplay = false
+        said = text
+        transcript = ""
+        error = nil
+        phase = .thinking
+        VoiceHaptics.sent()
+        defer {
+            sending = false
+            activity = nil
+        }
+        do {
+            let sent = try await api.sendSpokenMessage(text, conversationID: conversationID)
+            show(sent)
+            let answer = try await followReply(after: sent)
+            guard active else { return }
+            guard let answer, answer.status == .complete, !answer.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                phase = speaker.speaking ? .speaking : .idle
+                error = .errorReply
+                return
+            }
+            rest = .replied
+            if !speaker.speaking { phase = .idle }
+        } catch {
+            guard active else { return }
+            phase = .idle
+            self.error = .errorReply
+        }
+    }
+
+    /// Polls the conversation while Ada writes, speaking each finished sentence as it arrives.
+    private func followReply(after sent: Conversation) async throws -> ConversationMessage? {
+        let knownIDs = Set(sent.messages.filter { $0.role == .assistant && $0.status != .running }.map(\.id))
+        var stream = SpeechStream(language: language)
+        let startedAt = Date()
+        for attempt in 0..<700 {
+            try await Task.sleep(for: .milliseconds(attempt == 0 ? 150 : 250))
+            guard active else { return nil }
+            let (conversation, extras) = try await api.voiceConversation(id: conversationID)
+            show(conversation)
+            guard let answer = conversation.messages.last, answer.role == .assistant, !knownIDs.contains(answer.id) else { continue }
+            let running = answer.status == .running
+            activity = running ? Self.currentActivity(of: answer) : nil
+            speak(answer, extras: extras[answer.id], stream: &stream, startedAt: startedAt)
+            if !running { return answer }
+        }
+        return nil
+    }
+
+    private struct SpeechStream {
+        var from = 0
+        var previous = ""
+        var replyLanguage: AppLanguage?
+        var spoke = false
+        var acknowledged = false
+        var lastVoiced = Date()
+        var cues = 0
+        var lastCue: String?
+        let language: AppLanguage
+        init(language: AppLanguage) { self.language = language }
+    }
+
+    private func speak(_ answer: ConversationMessage, extras: VoiceReplyExtras?, stream: inout SpeechStream, startedAt: Date) {
+        let final = answer.status != .running
+        // While nothing of the answer is ready, let them know she's on it, then how it's going.
+        if !stream.spoke, !final, !speaker.speaking {
+            let waited = Date().timeIntervalSince(startedAt)
+            if !stream.acknowledged, waited >= Self.ackAfter, extras?.acknowledgement != nil || waited >= Self.ackFallback {
+                stream.acknowledged = true
+                fill(extras?.acknowledgement ?? VoiceText.fallbackAck(language), stream: &stream)
+            } else if stream.acknowledged, stream.cues < Self.maxProgressCues, Date().timeIntervalSince(stream.lastVoiced) >= Self.progressEvery {
+                if activity != stream.lastCue || stream.cues == 0 {
+                    stream.cues += 1
+                    stream.lastCue = activity
+                    fill(VoiceText.progressCue(language, activity: activity), stream: &stream)
+                }
+            }
+        }
+        // A voice reply is read in full, so the chat and the voice say the same thing. Older replies kept a separate spoken part.
+        let source = extras?.speech ?? answer.text
+        let done = final || extras?.speech != nil
+        if SpeakableText.startedOver(previous: stream.previous, next: source) {
+            stream.from = 0
+            stream.replyLanguage = nil
+        }
+        stream.previous = source
+        let words = stream.replyLanguage ?? SpeakableText.language(of: source, fallback: language)
+        while let next = SpeakableText.next(in: source, from: stream.from, final: done, language: words) {
+            stream.from = next.end
+            stream.replyLanguage = words
+            guard !next.text.isEmpty else { continue }
+            stream.spoke = true
+            say(next.text, language: words)
+        }
+        if final, !stream.spoke, answer.status == .complete {
+            stream.spoke = true
+            say(VoiceText.readyInChat.text(language), language: language)
+        }
+    }
+
+    /// Remembers a piece of the reply for Replay, and speaks it unless Ada is muted.
+    private func say(_ text: String, language: AppLanguage) {
+        spoken.append(text)
+        canReplay = true
+        if !muted, !hushed { speaker.enqueue(text, language: language, useServer: serverSpeaks) }
+    }
+
+    /// A short filler line while Ada works. Not part of the answer, so Replay skips it.
+    private func fill(_ line: String, stream: inout SpeechStream) {
+        guard !muted, !hushed else { return }
+        stream.lastVoiced = Date()
+        speaker.enqueue(line, language: language, useServer: serverSpeaks)
+    }
+
+    private func show(_ conversation: Conversation) {
+        guard conversation.id == conversationID else { return }
+        self.conversation = conversation
+        conversationChanged(conversation)
+    }
+
+    #if DEBUG
+    /// Puts the screen in one state without a microphone or server, for screenshots and previews.
+    func showcase(phase: Phase, rest: Rest = .start, said: String = "", transcript: String = "", activity: String? = nil, canReplay: Bool = false, error: VoiceText? = nil) {
+        self.phase = phase
+        self.rest = rest
+        self.said = said
+        self.transcript = transcript
+        self.activity = activity
+        self.canReplay = canReplay
+        self.error = error
+    }
+    #endif
+
+    static func currentActivity(of message: ConversationMessage) -> String? {
+        message.steps?.last(where: { $0.state == "working" })?.label
+            ?? message.activity.last(where: { $0.state != "done" })?.summary
+    }
+}

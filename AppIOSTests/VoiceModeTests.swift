@@ -1,0 +1,193 @@
+import XCTest
+import SwiftUI
+@testable import AgentSamiOS
+
+final class SpeakableTextTests: XCTestCase {
+    private func pieces(_ text: String, final: Bool = true, language: AppLanguage = .english) -> [String] {
+        var from = 0
+        var out: [String] = []
+        while let next = SpeakableText.next(in: text, from: from, final: final, language: language) {
+            from = next.end
+            if !next.text.isEmpty { out.append(next.text) }
+        }
+        return out
+    }
+
+    func testJoinsShortSentencesAndSpeaksTheRestWhenFinal() {
+        let reply = "Yes. I found three flights to Madrid next week. The cheapest leaves Tuesday at 9."
+        XCTAssertEqual(pieces(reply), ["Yes. I found three flights to Madrid next week.", "The cheapest leaves Tuesday at 9."])
+    }
+
+    func testWaitsForTheEndOfASentenceWhileStreaming() {
+        let partial = "I found three flights to Madrid next week. The cheapest lea"
+        XCTAssertEqual(pieces(partial, final: false), ["I found three flights to Madrid next week."])
+    }
+
+    func testCodeTablesLinksAndSuggestionsAreNotReadOut() {
+        let reply = """
+        Here is the summary you asked for, with the [booking page](https://example.com/book).
+
+        | Day | Price |
+        |-----|-------|
+        | Tue | 120 |
+
+        ```suggestions
+        Book it
+        ```
+        """
+        let spoken = pieces(reply).joined(separator: " ")
+        XCTAssertTrue(spoken.contains("booking page"))
+        XCTAssertFalse(spoken.contains("https"))
+        XCTAssertTrue(spoken.contains("The table is on screen."))
+        XCTAssertFalse(spoken.contains("Book it"))
+    }
+
+    func testUnfinishedCodeIsHeldBackWhileStreaming() {
+        let partial = "Run this command to see the logs right now:\n```bash\ntail -f"
+        XCTAssertFalse(pieces(partial, final: false).joined().contains("tail"))
+    }
+
+    func testSpanishScreenWordsAndLanguageGuess() {
+        let reply = "La tabla tiene los precios de los vuelos para la próxima semana.\n\n| Día | Precio |\n|---|---|\n| mar | 120 |"
+        XCTAssertEqual(SpeakableText.language(of: reply, fallback: .english), .spanish)
+        XCTAssertTrue(pieces(reply, language: .spanish).joined(separator: " ").contains("La tabla está en pantalla."))
+    }
+
+    func testStartedOverWhenTheReplyIsReplaced() {
+        XCTAssertFalse(SpeakableText.startedOver(previous: "", next: "Hello"))
+        XCTAssertFalse(SpeakableText.startedOver(previous: "Let me check", next: "Let me check that for you."))
+        XCTAssertTrue(SpeakableText.startedOver(previous: "Let me check", next: "Your flight leaves at 9."))
+    }
+}
+
+final class TurnDetectorTests: XCTestCase {
+    func testFinishesAfterQuietFollowingSpeech() {
+        var detector = TurnDetector()
+        var time = 0.0
+        func feed(_ level: Double, for seconds: Double) -> TurnDetector.State {
+            var state = TurnDetector.State.listening
+            let end = time + seconds
+            while time < end {
+                state = detector.feed(level, at: time)
+                if state != .listening { return state }
+                time += 0.02
+            }
+            return state
+        }
+        XCTAssertEqual(feed(0.01, for: 0.5), .listening)
+        XCTAssertEqual(feed(0.6, for: 1.0), .listening)
+        XCTAssertEqual(feed(0.01, for: 0.5), .listening)
+        XCTAssertEqual(feed(0.01, for: 0.5), .finished)
+    }
+
+    func testGivesUpWhenNothingIsSaid() {
+        var detector = TurnDetector()
+        var state = TurnDetector.State.listening
+        var time = 0.0
+        while state == .listening, time < 10 {
+            state = detector.feed(0.02, at: time)
+            time += 0.05
+        }
+        XCTAssertEqual(state, .noSpeech)
+        XCTAssertEqual(time, 8, accuracy: 0.1)
+    }
+
+    func testAClickIsNotSpeech() {
+        var detector = TurnDetector()
+        var time = 0.0
+        for _ in 0..<20 { _ = detector.feed(0.01, at: time); time += 0.02 }
+        _ = detector.feed(0.9, at: time)
+        time += 0.02
+        var state = TurnDetector.State.listening
+        while state == .listening, time < 3 {
+            state = detector.feed(0.01, at: time)
+            time += 0.02
+        }
+        XCTAssertEqual(state, .listening)
+    }
+}
+
+@MainActor
+final class VoiceModeModelTests: XCTestCase {
+    func testSpokenMessageIsSentAndTheReplyFollowed() async throws {
+        let id = UUID()
+        let api = FakeVoiceAPI(conversationID: id)
+        let model = VoiceModeModel(conversationID: id, conversation: nil, api: api, language: .english, autoListen: false)
+        model.toggleMute()
+        await model.start()
+        await model.submit("  What's on my calendar?  ")
+        XCTAssertEqual(api.sent, ["What's on my calendar?"])
+        XCTAssertEqual(model.said, "What's on my calendar?")
+        XCTAssertEqual(model.conversation?.messages.last?.status, .complete)
+        XCTAssertEqual(model.phase, .idle)
+        XCTAssertEqual(model.rest, .replied)
+        XCTAssertTrue(model.canReplay)
+        XCTAssertNil(model.error)
+        XCTAssertEqual(model.heading, .headingAgain)
+        model.close()
+    }
+
+    func testAFailedReplyShowsAnError() async {
+        let id = UUID()
+        let api = FakeVoiceAPI(conversationID: id)
+        api.finalStatus = "failed"
+        let model = VoiceModeModel(conversationID: id, conversation: nil, api: api, language: .english, autoListen: false)
+        model.toggleMute()
+        await model.start()
+        await model.submit("Hello")
+        XCTAssertEqual(model.error, .errorReply)
+        XCTAssertEqual(model.orbState, .error)
+        model.close()
+    }
+
+    func testSpanishWords() {
+        XCTAssertEqual(VoiceText.headingListening.text(.spanish), "Te escucho")
+        XCTAssertEqual(VoiceText.replay.text(.spanish), "Repetir respuesta")
+        for key in VoiceText.allCases {
+            XCTAssertFalse(key.text(.english).isEmpty, "\(key)")
+            XCTAssertFalse(key.text(.spanish).isEmpty, "\(key)")
+        }
+    }
+}
+
+/// A voice server that answers one message: running on the first poll, finished on the second.
+final class FakeVoiceAPI: AdaVoiceAPI, @unchecked Sendable {
+    let conversationID: UUID
+    var sent: [String] = []
+    var finalStatus = "complete"
+    private var polls = 0
+    private let userID = UUID()
+    private let replyID = UUID()
+
+    init(conversationID: UUID) { self.conversationID = conversationID }
+
+    func voiceSetup() async throws -> VoiceSetupInfo { .none }
+
+    func sendSpokenMessage(_ text: String, conversationID: UUID) async throws -> Conversation {
+        sent.append(text)
+        return try conversation(reply: nil)
+    }
+
+    func voiceConversation(id: UUID) async throws -> (Conversation, [UUID: VoiceReplyExtras]) {
+        polls += 1
+        let reply = polls == 1 ? ("Let me check your calendar", "running") : ("You have two meetings today. The first is at ten.", finalStatus)
+        return (try conversation(reply: reply), [:])
+    }
+
+    func transcribe(_ audio: Data, mimeType: String, conversationID: UUID) async throws -> String { "" }
+    func speech(for text: String, conversationID: UUID, language: AppLanguage) async throws -> Data { Data() }
+
+    func conversation(reply: (String, String)?) throws -> Conversation {
+        var messages: [[String: Any]] = [["id": userID.uuidString, "role": "user", "text": sent.last ?? "", "createdAt": "2026-12-28T03:00:00Z", "status": "complete"]]
+        if let reply {
+            messages.append(["id": replyID.uuidString, "role": "assistant", "text": reply.0, "createdAt": "2026-12-28T03:00:01Z", "status": reply.1])
+        }
+        let json: [String: Any] = [
+            "id": conversationID.uuidString, "ownerID": "owner", "title": "Voice", "projectName": "Personal",
+            "createdAt": "2026-12-28T03:00:00Z", "updatedAt": "2026-12-28T03:00:01Z", "messages": messages,
+        ]
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(Conversation.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+}
