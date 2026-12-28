@@ -45,6 +45,7 @@ final class ChatListUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertEqual(server.counts.restored, 1)
 
+        dismissSavePasswordSheet(app, timeout: 1)
         let archivedLink = app.buttons["chatList.archived"]
         for _ in 0..<4 where !archivedLink.isHittable { app.swipeUp() }
         archivedLink.tap()
@@ -179,12 +180,13 @@ final class ChatListUITests: XCTestCase {
         tokenField.tap()
         tokenField.typeText("fictional-ui-test-token")
         app.buttons["connection.connect"].tap()
-        dismissSavePasswordSheet()
+        dismissSavePasswordSheet(app)
     }
 
-    private func dismissSavePasswordSheet() {
-        let services = ["com.apple.SafariViewService", "com.apple.springboard"].map(XCUIApplication.init(bundleIdentifier:))
-        let deadline = Date().addingTimeInterval(5)
+    /// The Save Password sheet can show inside the app itself, or a little late, so look there too.
+    private func dismissSavePasswordSheet(_ app: XCUIApplication, timeout: TimeInterval = 5) {
+        let services = [app] + ["com.apple.SafariViewService", "com.apple.springboard"].map(XCUIApplication.init(bundleIdentifier:))
+        let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             for service in services {
                 for label in ["Not Now", "Ahora no"] where service.buttons[label].exists {
