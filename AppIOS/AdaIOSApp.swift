@@ -94,7 +94,7 @@ struct UnreachableView: View {
                     .foregroundStyle(AdaTheme.bright)
                 Text(network.isOnline
                      ? message
-                     : "Ada will reconnect as soon as this iPhone is back online. You're still signed in.")
+                     : String(localized: "Ada will reconnect as soon as this iPhone is back online. You're still signed in."))
                     .font(.callout)
                     .foregroundStyle(AdaTheme.secondaryText)
                     .multilineTextAlignment(.center)

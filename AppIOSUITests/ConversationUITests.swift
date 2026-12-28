@@ -77,7 +77,7 @@ final class ConversationUITests: XCTestCase {
     /// The app follows the iPhone's language: in Spanish every screen reads in Spanish.
     func testScreensFollowSpanish() throws {
         let app = XCUIApplication()
-        app.launchArguments += ["-AppleLanguages", "(es)", "-AppleLocale", "es_ES"]
+        app.launchArguments += ["-AdaResetConnection", "-AppleLanguages", "(es)", "-AppleLocale", "es_ES"]
         app.launch()
 
         XCTAssertTrue(app.staticTexts["Tu asistente, estés donde estés."].waitForExistence(timeout: 5))
@@ -94,9 +94,16 @@ final class ConversationUITests: XCTestCase {
         app.buttons["conversations.account"].tap()
         XCTAssertTrue(app.buttons["Cerrar sesión"].waitForExistence(timeout: 3))
         attachScreenshot(app, named: "es-3-account")
-        // Close the account menu by tapping outside it.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+    }
 
+    func testConversationFollowsSpanish() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AdaResetConnection", "-AppleLanguages", "(es)", "-AppleLocale", "es_ES"]
+        app.launch()
+        connect(app)
+
+        let conversation = app.staticTexts["Research notes"]
+        XCTAssertTrue(conversation.waitForExistence(timeout: 5))
         conversation.tap()
         XCTAssertTrue(app.buttons["Copiar código"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Enviar mensaje"].exists)

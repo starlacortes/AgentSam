@@ -110,6 +110,16 @@
         }
       }
     },
+    "Ada will reconnect as soon as this iPhone is back online. You're still signed in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada se volverá a conectar en cuanto este iPhone tenga conexión. Sigues con la sesión iniciada."
+          }
+        }
+      }
+    },
     "Add a question if you like, then send it to Ada." : {
       "localizations" : {
         "es" : {
@@ -136,6 +146,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hazle una pregunta a Ada o empieza algo nuevo."
+          }
+        }
+      }
+    },
+    "Can't reach Ada" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede conectar con Ada"
+          }
+        }
+      }
+    },
+    "Change server or token" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar servidor o token"
           }
         }
       }
@@ -220,6 +250,16 @@
         }
       }
     },
+    "Dismiss" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar"
+          }
+        }
+      }
+    },
     "Enter a personal app token." : {
       "localizations" : {
         "es" : {
@@ -256,6 +296,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En Ada en la web, abre Cuenta → Tokens de apps y crea un token para este iPhone. Puedes revocarlo allí cuando quieras."
+          }
+        }
+      }
+    },
+    "Jump to latest message" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ir al último mensaje"
           }
         }
       }
@@ -386,6 +436,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rol"
+          }
+        }
+      }
+    },
+    "Saved on this iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado en este iPhone"
           }
         }
       }
@@ -546,6 +606,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usa HTTPS para tu servidor de Ada. HTTP sin cifrar solo está disponible para desarrollo local."
+          }
+        }
+      }
+    },
+    "You're offline" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estás sin conexión"
+          }
+        }
+      }
+    },
+    "You're offline. Ada will catch up when you're back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estás sin conexión. Ada se pondrá al día cuando vuelvas."
+          }
+        }
+      }
+    },
+    "You're offline. Chats will refresh when you're back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estás sin conexión. Los chats se actualizarán cuando vuelvas."
           }
         }
       }
