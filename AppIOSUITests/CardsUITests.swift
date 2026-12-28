@@ -35,11 +35,13 @@ final class CardsUITests: XCTestCase {
 
         let porto = app.buttons["choice.option.1"]
         XCTAssertTrue(porto.waitForExistence(timeout: 5))
+        dismissSavePasswordSheet(waiting: 3)
         porto.tap()
 
         let answered = app.descendants(matching: .any).matching(identifier: "choice.answered").firstMatch
         XCTAssertTrue(answered.waitForExistence(timeout: 15), "The card folds once the server has the answer")
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "choice.reply").firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Porto it is."].waitForExistence(timeout: 5), "Ada's next reply shows")
+        XCTAssertTrue(app.staticTexts["Porto"].exists, "The person's answers show in place of their message text")
         attach(app, "cards-ui-2-answered")
 
         let body = try XCTUnwrap(server.lastMessageBody)
@@ -72,8 +74,14 @@ final class CardsUITests: XCTestCase {
         tokenField.tap()
         tokenField.typeText("fictional-ui-test-token")
         app.buttons["connection.connect"].tap()
+        dismissSavePasswordSheet(waiting: 5)
+    }
+
+    /// iOS offers to save the token to Passwords after Connect, sometimes several seconds later.
+    /// The sheet is drawn by a system service and swallows taps meant for the chat.
+    private func dismissSavePasswordSheet(waiting seconds: TimeInterval) {
         let services = ["com.apple.SafariViewService", "com.apple.springboard"].map(XCUIApplication.init(bundleIdentifier:))
-        let deadline = Date().addingTimeInterval(5)
+        let deadline = Date().addingTimeInterval(seconds)
         while Date() < deadline {
             for service in services {
                 for label in ["Not Now", "Ahora no"] where service.buttons[label].exists {
