@@ -14,7 +14,7 @@ enum AdaAPIError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .invalidCredentials:
-            "This app token is invalid or has been revoked. Enter a new personal app token."
+            String(localized: "This app token is invalid or has been revoked. Enter a new personal app token.")
         case let .permissionDenied(message), let .notFound(message), let .conflict(message), let .badRequest(message):
             message
         case let .server(_, message):
@@ -22,9 +22,9 @@ enum AdaAPIError: LocalizedError, Equatable {
         case let .transport(message):
             message
         case .invalidResponse:
-            "Ada returned an unexpected response. Check the server address and try again."
+            String(localized: "Ada returned an unexpected response. Check the server address and try again.")
         case .decodingFailed:
-            "Ada returned data this app version could not read."
+            String(localized: "Ada returned data this app version could not read.")
         }
     }
 }

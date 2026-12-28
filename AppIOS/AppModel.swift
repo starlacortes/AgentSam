@@ -121,7 +121,7 @@ final class AppModel {
         // A blank token field keeps the token already saved on this iPhone, so changing the address doesn't need it again.
         if token.isEmpty, let saved = try? tokenStore.readToken(), !saved.isEmpty { token = saved }
         guard !token.isEmpty else {
-            state = .failed(message: "Enter a personal app token.", canEditCredentials: true)
+            state = .failed(message: String(localized: "Enter a personal app token."), canEditCredentials: true)
             return
         }
         await validate(rawURL: rawURL, token: token, persist: true, restoring: false)

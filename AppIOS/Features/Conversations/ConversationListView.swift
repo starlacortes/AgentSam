@@ -168,7 +168,7 @@ private struct ConversationRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 8) {
-                Text(conversation.title.isEmpty ? "New conversation" : conversation.title)
+                Text(conversation.title.isEmpty ? String(localized: "New conversation") : conversation.title)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(AdaTheme.ink)
                     .lineLimit(2)

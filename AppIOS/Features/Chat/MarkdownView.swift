@@ -62,7 +62,7 @@ struct MarkdownView: View {
         case .code(let language, let text):
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text((language ?? "Code").uppercased())
+                    Text((language ?? String(localized: "Code")).uppercased())
                         .font(AdaFont.kicker)
                         .tracking(1)
                         .foregroundStyle(AdaTheme.dim)

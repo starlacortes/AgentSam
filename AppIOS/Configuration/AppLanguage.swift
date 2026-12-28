@@ -1,6 +1,7 @@
 import Foundation
 
-/// Ada's native controls are English; this value controls the language requested for task output.
+/// The app's controls follow the iPhone's language through the String Catalog; this value is the language
+/// sent to the server for its messages and requested for Ada's replies.
 enum AppLanguage: String, Codable, Sendable {
     case english = "en"
     case spanish = "es"

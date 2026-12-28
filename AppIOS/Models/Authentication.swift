@@ -4,7 +4,12 @@ enum UserRole: String, Codable, Equatable, Sendable {
     case admin
     case member
 
-    var displayName: String { rawValue.capitalized }
+    var displayName: String {
+        switch self {
+        case .admin: String(localized: "Admin")
+        case .member: String(localized: "Member")
+        }
+    }
 }
 
 struct PublicUser: Codable, Equatable, Sendable {

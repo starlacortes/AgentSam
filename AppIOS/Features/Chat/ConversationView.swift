@@ -111,7 +111,7 @@ struct ConversationView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 1) {
-                    Text(model.conversation?.title ?? "Conversation")
+                    Text(model.conversation?.title ?? String(localized: "Conversation"))
                         .font(AdaFont.headline)
                         .foregroundStyle(AdaTheme.bright)
                         .lineLimit(1)
@@ -303,7 +303,7 @@ private struct QuickRepliesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            AdaSectionLabel(text: "Suggested replies")
+            AdaSectionLabel(text: String(localized: "Suggested replies"))
             FlowLayout(spacing: 8) {
                 ForEach(replies, id: \.self) { reply in
                     Button(reply) { select(reply) }

@@ -74,6 +74,42 @@ final class ConversationUITests: XCTestCase {
         XCTAssertEqual(server.stopCount, 1)
     }
 
+    /// The app follows the iPhone's language: in Spanish every screen reads in Spanish.
+    func testScreensFollowSpanish() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(es)", "-AppleLocale", "es_ES"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["Tu asistente, estés donde estés."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["URL del servidor"].exists)
+        XCTAssertTrue(app.buttons["Conectar con Ada"].exists)
+        attachScreenshot(app, named: "es-1-connect")
+
+        connect(app)
+        let conversation = app.staticTexts["Research notes"]
+        XCTAssertTrue(conversation.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Nueva conversación"].exists)
+        attachScreenshot(app, named: "es-2-conversations")
+
+        app.buttons["conversations.account"].tap()
+        XCTAssertTrue(app.buttons["Cerrar sesión"].waitForExistence(timeout: 3))
+        attachScreenshot(app, named: "es-3-account")
+        // Close the account menu by tapping outside it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+
+        conversation.tap()
+        XCTAssertTrue(app.buttons["Copiar código"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Enviar mensaje"].exists)
+        attachScreenshot(app, named: "es-4-conversation")
+    }
+
+    private func attachScreenshot(_ app: XCUIApplication, named name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     private func connect(_ app: XCUIApplication) {
         let serverField = app.textFields["connection.serverURL"]
         XCTAssertTrue(serverField.waitForExistence(timeout: 10))
@@ -96,9 +132,11 @@ final class ConversationUITests: XCTestCase {
         let services = ["com.apple.SafariViewService", "com.apple.springboard"].map(XCUIApplication.init(bundleIdentifier:))
         let deadline = Date().addingTimeInterval(5)
         while Date() < deadline {
-            for service in services where service.buttons["Not Now"].exists {
-                service.buttons["Not Now"].tap()
-                return
+            for service in services {
+                for label in ["Not Now", "Ahora no"] where service.buttons[label].exists {
+                    service.buttons[label].tap()
+                    return
+                }
             }
             usleep(250_000)
         }
