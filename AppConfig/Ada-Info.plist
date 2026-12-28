@@ -28,5 +28,8 @@
 	<string>Ada listens through the microphone while you talk to her in voice mode.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Ada turns what you say into text so she can answer you in voice mode.</string>
+	<!-- Attaching: the + menu's Take Photo. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Ada uses the camera when you take a photo to send her.</string>
 </dict>
 </plist>

@@ -164,17 +164,7 @@ final class ShareViewController: UIViewController {
     }
 
     nonisolated private static func jpeg(from source: CGImageSource) -> Data? {
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: photoEdge,
-        ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        let output = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
-        return CGImageDestinationFinalize(destination) ? output as Data : nil
+        AdaPhotoShrinker.jpeg(from: source, maxEdge: photoEdge)
     }
 
     private static func isFileLike(_ provider: NSItemProvider) -> Bool {

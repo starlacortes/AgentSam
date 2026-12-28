@@ -13,12 +13,11 @@ final class ConversationModel {
     var errorMessage: String?
     /// True when `errorMessage` is about a message that didn't send, so Try again sends it again.
     private(set) var errorIsFailedSend = false
-    /// Files and photos that go with the next message from the composer.
-    private(set) var attachments: [PendingAttachment] = []
+    /// Files and photos that go with the next message: they upload as soon as they are added (see AttachmentTray).
+    let tray: AttachmentTray
+    var attachments: [PendingAttachment] { tray.attachments }
     /// Set while the composer holds something shared from another app; cleared once it is sent.
     private(set) var shareID: String?
-    /// Attachments already uploaded, by attachment id, so a failed send doesn't upload them twice.
-    private var uploaded: [String: (isPhoto: Bool, id: String)] = [:]
 
     let conversationID: UUID
     private let client: any AdaAPIClientProtocol
@@ -48,9 +47,11 @@ final class ConversationModel {
         self.replyCompleted = replyCompleted
         self.shareSent = shareSent
         self.sleep = sleep
+        tray = AttachmentTray(conversationID: conversationID, client: client)
         if let share {
             draft = share.text
-            attachments = share.attachments
+            // Shared things upload when the message is sent, so nothing leaves the phone until then.
+            for attachment in share.attachments { tray.add(attachment, uploadNow: false) }
             shareID = share.id
         }
     }
@@ -63,8 +64,7 @@ final class ConversationModel {
     }
 
     func removeAttachment(id: String) {
-        attachments.removeAll { $0.id == id }
-        uploaded[id] = nil
+        tray.remove(id: id)
     }
 
     static func pollDelay(for conversation: Conversation) -> Duration? {
@@ -162,11 +162,8 @@ final class ConversationModel {
             if sending.isEmpty, shareID == nil || !withAttachments {
                 result = try await client.sendMessage(text, conversationID: conversationID, timeZone: TimeZone.current.identifier)
             } else {
-                var message = MessageAttachments(origin: shareID == nil ? nil : "share")
-                for attachment in sending {
-                    let done = try await upload(attachment)
-                    if done.isPhoto { message.photoIDs.append(done.id) } else { message.fileIDs.append(done.id) }
-                }
+                let uploaded = try await tray.uploadForSend()
+                let message = MessageAttachments(photoIDs: uploaded.photoIDs, fileIDs: uploaded.fileIDs, origin: shareID == nil ? nil : "share")
                 result = try await client.sendMessage(
                     text,
                     conversationID: conversationID,
@@ -177,9 +174,7 @@ final class ConversationModel {
             guard currentGeneration == generation, result.id == conversationID, !Task.isCancelled else { return }
             if clearMatchingDraft, draft == text { draft = "" }
             if withAttachments {
-                let sentIDs = Set(sending.map(\.id))
-                attachments.removeAll { sentIDs.contains($0.id) }
-                for id in sentIDs { uploaded[id] = nil }
+                tray.removeSent(Set(sending.map(\.id)))
                 if let shareID {
                     self.shareID = nil
                     shareSent(shareID)
@@ -201,23 +196,6 @@ final class ConversationModel {
             errorMessage = error.localizedDescription
             errorIsFailedSend = clearMatchingDraft
         }
-    }
-
-    /// Uploads one attachment, or returns the id from an earlier try.
-    private func upload(_ attachment: PendingAttachment) async throws -> (isPhoto: Bool, id: String) {
-        if let done = uploaded[attachment.id] { return done }
-        let data: Data
-        do {
-            data = try Data(contentsOf: attachment.fileURL)
-        } catch {
-            throw AdaAPIError.badRequest(String(localized: "\(attachment.name) couldn't be read. Remove it and try again."))
-        }
-        let id = attachment.isPhoto
-            ? try await client.uploadPhoto(data, conversationID: conversationID)
-            : try await client.uploadProjectFile(data, name: attachment.name, conversationID: conversationID)
-        let done = (isPhoto: attachment.isPhoto, id: id)
-        uploaded[attachment.id] = done
-        return done
     }
 
     private func refresh(restartPolling: Bool) async {

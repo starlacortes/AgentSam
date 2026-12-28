@@ -21,26 +21,35 @@ struct MessageView: View {
     private var userMessage: some View {
         HStack {
             Spacer(minLength: 44)
-            Text(message.text)
-                .foregroundStyle(AdaTheme.ink)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 15)
-                .padding(.vertical, 11)
-                .background(AdaTheme.userBubble, in: UnevenRoundedRectangle(
-                    topLeadingRadius: 16, bottomLeadingRadius: 16, bottomTrailingRadius: 5, topTrailingRadius: 16,
-                    style: .continuous
-                ))
-                .overlay(
-                    UnevenRoundedRectangle(
-                        topLeadingRadius: 16, bottomLeadingRadius: 16, bottomTrailingRadius: 5, topTrailingRadius: 16,
-                        style: .continuous
-                    )
-                    .strokeBorder(AdaTheme.line2.opacity(0.7), lineWidth: 1)
-                )
-                .accessibilityLabel("You: \(message.text)")
+            VStack(alignment: .trailing, spacing: 6) {
+                SentAttachmentsView(message: message)
+                if !message.text.isEmpty || !message.hasAttachments {
+                    userBubble
+                }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    private var userBubble: some View {
+        Text(message.text)
+            .foregroundStyle(AdaTheme.ink)
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 15)
+            .padding(.vertical, 11)
+            .background(AdaTheme.userBubble, in: UnevenRoundedRectangle(
+                topLeadingRadius: 16, bottomLeadingRadius: 16, bottomTrailingRadius: 5, topTrailingRadius: 16,
+                style: .continuous
+            ))
+            .overlay(
+                UnevenRoundedRectangle(
+                    topLeadingRadius: 16, bottomLeadingRadius: 16, bottomTrailingRadius: 5, topTrailingRadius: 16,
+                    style: .continuous
+                )
+                .strokeBorder(AdaTheme.line2.opacity(0.7), lineWidth: 1)
+            )
+            .accessibilityLabel("You: \(message.text)")
     }
 
     private var assistantMessage: some View {
@@ -64,6 +73,7 @@ struct MessageView: View {
                 case .complete:
                     MarkdownView(source: message.text)
                         .foregroundStyle(AdaTheme.ink)
+                    AdaFilesRow(fileIDs: message.fileIDs)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

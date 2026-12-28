@@ -29,7 +29,7 @@ struct AdaAPIClient: AdaAPIClientProtocol {
     let baseURL: URL
     private let token: String
     private let language: AppLanguage
-    private let httpClient: any HTTPClient
+    let httpClient: any HTTPClient
 
     init(baseURL: URL, token: String, language: AppLanguage = .preferred, httpClient: any HTTPClient = URLSessionHTTPClient()) {
         self.baseURL = baseURL
@@ -164,7 +164,7 @@ struct AdaAPIClient: AdaAPIClientProtocol {
         }
     }
 
-    private static func error(for response: HTTPResponse) -> AdaAPIError {
+    static func error(for response: HTTPResponse) -> AdaAPIError {
         struct ErrorPayload: Decodable { var reason: String? }
         let reason = try? JSONDecoder().decode(ErrorPayload.self, from: response.data).reason
         let fallback = String(localized: "Ada rejected the request (HTTP \(response.statusCode)).")

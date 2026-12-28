@@ -5,6 +5,9 @@ struct ConversationView: View {
     @Environment(NetworkMonitor.self) private var network
     @State private var model: ConversationModel
     @State private var voiceOpen = false
+    /// Photos and files on the chat's messages, and Quick Look for them.
+    @State private var attachmentLibrary: AttachmentLibrary
+    @State private var dropTargeted = false
     private let voiceAPI: (any AdaVoiceAPI)?
     private let client: any AdaAPIClientProtocol
     /// True while the end of the chat is on screen. Streaming text only follows along then,
@@ -23,6 +26,7 @@ struct ConversationView: View {
     ) {
         voiceAPI = client as? any AdaVoiceAPI
         self.client = client
+        _attachmentLibrary = State(initialValue: AttachmentLibrary(conversationID: conversationID, api: client as? any AttachmentFilesAPI))
         _model = State(initialValue: ConversationModel(
             conversationID: conversationID,
             client: client,
@@ -164,8 +168,7 @@ struct ConversationView: View {
                 }
                 ComposerView(
                     draft: $model.draft,
-                    attachments: model.attachments,
-                    removeAttachment: { model.removeAttachment(id: $0) },
+                    tray: model.tray,
                     isSending: model.isSending,
                     isRunning: model.conversation?.running == true,
                     isStopping: model.isStopping,
@@ -176,6 +179,10 @@ struct ConversationView: View {
             .animation(.easeOut(duration: 0.2), value: model.errorMessage)
             .animation(.easeOut(duration: 0.2), value: network.isOnline)
         }
+        .attachmentSupport(attachmentLibrary)
+        .attachmentDrop(model.tray, isTargeted: $dropTargeted)
+        .overlay { if dropTargeted { AttachmentDropHighlight() } }
+        .onChange(of: model.conversation?.projectName, initial: true) { _, name in attachmentLibrary.projectName = name }
         // Haptics: a light tap when a message goes, a stronger one for Stop,
         // success when Ada's reply finishes and an error buzz when something fails.
         .sensoryFeedback(trigger: model.isSending) { old, new in

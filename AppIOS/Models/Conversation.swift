@@ -47,6 +47,9 @@ struct ConversationMessage: Codable, Identifiable, Equatable, Sendable {
     var completedAt: Date?
     /// True once this reply has used Ada's browser; the browser sheet opens for it.
     var usedBrowser = false
+    /// Photos you attached, and files (`project:<path>` you attached, or names Ada wrote). See SentAttachmentsView.
+    var photos: [MessagePhoto] = []
+    var fileIDs: [String] = []
 
     private enum CodingKeys: String, CodingKey {
         case id, role, text, createdAt, status, missionIDs, teamIDs, activity, steps, quickReplies, completedAt, usedBrowser
@@ -66,6 +69,7 @@ struct ConversationMessage: Codable, Identifiable, Equatable, Sendable {
         quickReplies = try container.decodeIfPresent([String].self, forKey: .quickReplies)
         completedAt = try container.decodeIfPresent(Date.self, forKey: .completedAt)
         usedBrowser = try container.decodeIfPresent(Bool.self, forKey: .usedBrowser) ?? false
+        decodeAttachments(from: decoder)
     }
 }
 
