@@ -21,6 +21,46 @@
         }
       }
     },
+    "%@ is already attached." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya está adjunto."
+          }
+        }
+      }
+    },
+    "%@ is attached" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está adjunto"
+          }
+        }
+      }
+    },
+    "%@ is larger than 5 MB, so it wasn't added." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pesa más de 5 MB, así que no se añadió."
+          }
+        }
+      }
+    },
+    "%@ looks like a key or password file, so it stays on your iPhone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ parece un archivo de claves o contraseñas, así que se queda en tu iPhone."
+          }
+        }
+      }
+    },
     "%@, done" : {
       "localizations" : {
         "es" : {
@@ -37,6 +77,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@, falló"
+          }
+        }
+      }
+    },
+    "%@, in %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, en %@"
           }
         }
       }
@@ -67,6 +117,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quedan %lld caracteres"
+          }
+        }
+      }
+    },
+    "%lld files" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld archivos"
           }
         }
       }
@@ -106,6 +166,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ada no pudo completar esta respuesta."
+          }
+        }
+      }
+    },
+    "Ada couldn't open this file. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada no pudo abrir este archivo. Inténtalo de nuevo."
           }
         }
       }
@@ -180,6 +250,26 @@
         }
       }
     },
+    "Ada takes up to 4 photos with one message." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada acepta hasta 4 fotos por mensaje."
+          }
+        }
+      }
+    },
+    "Ada takes up to 5 files with one message." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada acepta hasta 5 archivos por mensaje."
+          }
+        }
+      }
+    },
     "Ada will reconnect as soon as this iPhone is back online. You're still signed in." : {
       "localizations" : {
         "es" : {
@@ -196,6 +286,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añade una pregunta si quieres y envíaselo a Ada."
+          }
+        }
+      }
+    },
+    "Add photos or files" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir fotos o archivos"
           }
         }
       }
@@ -260,6 +360,56 @@
         }
       }
     },
+    "Attach %@ to your message" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adjuntar %@ a tu mensaje"
+          }
+        }
+      }
+    },
+    "Attach photos, a picture from the camera, or files to your next message." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adjunta fotos, una foto de la cámara o archivos a tu próximo mensaje."
+          }
+        }
+      }
+    },
+    "Attached files" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivos adjuntos"
+          }
+        }
+      }
+    },
+    "Attached photo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto adjunta"
+          }
+        }
+      }
+    },
+    "Attachments: %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adjuntos: %lld"
+          }
+        }
+      }
+    },
     "Automations" : {
       "localizations" : {
         "es" : {
@@ -310,6 +460,16 @@
         }
       }
     },
+    "Chat and Project Files" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivos del chat y del proyecto"
+          }
+        }
+      }
+    },
     "Check my inbox for anything urgent and give me a short summary" : {
       "localizations" : {
         "es" : {
@@ -330,12 +490,32 @@
         }
       }
     },
+    "Check your connection, then try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa tu conexión e inténtalo de nuevo."
+          }
+        }
+      }
+    },
     "Checked every 5 minutes. It runs at most 6 times an hour." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se revisa cada 5 minutos. Se ejecuta como mucho 6 veces por hora."
+          }
+        }
+      }
+    },
+    "Choose File" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir archivo"
           }
         }
       }
@@ -440,6 +620,26 @@
         }
       }
     },
+    "Couldn't load files" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron cargar los archivos"
+          }
+        }
+      }
+    },
+    "Couldn't open the file" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo abrir el archivo"
+          }
+        }
+      }
+    },
     "Create" : {
       "localizations" : {
         "es" : {
@@ -496,6 +696,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hecho"
+          }
+        }
+      }
+    },
+    "Drop to attach" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suelta para adjuntar"
           }
         }
       }
@@ -660,6 +870,16 @@
         }
       }
     },
+    "FILE" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DOC"
+          }
+        }
+      }
+    },
     "Failed" : {
       "localizations" : {
         "es" : {
@@ -670,12 +890,72 @@
         }
       }
     },
+    "File" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivo"
+          }
+        }
+      }
+    },
+    "File %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivo %@"
+          }
+        }
+      }
+    },
+    "Files" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivos"
+          }
+        }
+      }
+    },
+    "Files from Ada" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivos de Ada"
+          }
+        }
+      }
+    },
+    "Files you attach and files Ada makes show up here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí aparecen los archivos que adjuntas y los que crea Ada."
+          }
+        }
+      }
+    },
     "Fills in a new automation you can change before saving." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rellena una automatización nueva que puedes cambiar antes de guardarla."
+          }
+        }
+      }
+    },
+    "From the project" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Del proyecto"
           }
         }
       }
@@ -930,12 +1210,32 @@
         }
       }
     },
+    "Loading files…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando archivos…"
+          }
+        }
+      }
+    },
     "Look at my calendar and inbox for today and give me a short briefing: meetings, anything urgent, and what to prepare." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mira mi calendario y mi correo de hoy y dame un resumen corto: reuniones, lo urgente y qué preparar."
+          }
+        }
+      }
+    },
+    "Made in this chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creados en este chat"
           }
         }
       }
@@ -1080,6 +1380,16 @@
         }
       }
     },
+    "No files yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay archivos"
+          }
+        }
+      }
+    },
     "No runs yet" : {
       "localizations" : {
         "es" : {
@@ -1096,6 +1406,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aún no se ha ejecutado. Toca Ejecutar ahora para probarla."
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
           }
         }
       }
@@ -1180,6 +1500,36 @@
         }
       }
     },
+    "Opens the file." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre el archivo."
+          }
+        }
+      }
+    },
+    "Opens the photo full screen." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre la foto a pantalla completa."
+          }
+        }
+      }
+    },
+    "Paste Photo or File" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pegar foto o archivo"
+          }
+        }
+      }
+    },
     "Paused" : {
       "localizations" : {
         "es" : {
@@ -1220,6 +1570,36 @@
         }
       }
     },
+    "Photo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto"
+          }
+        }
+      }
+    },
+    "Photo %lld of %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foto %lld de %lld"
+          }
+        }
+      }
+    },
+    "Photo Library" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fototeca"
+          }
+        }
+      }
+    },
     "Pick a chat" : {
       "localizations" : {
         "es" : {
@@ -1236,6 +1616,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Proyecto"
+          }
+        }
+      }
+    },
+    "Project files" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivos del proyecto"
+          }
+        }
+      }
+    },
+    "Project · %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proyecto · %@"
+          }
+        }
+      }
+    },
+    "Ready to send" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo para enviar"
+          }
+        }
+      }
+    },
+    "Ready · %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo · %@"
           }
         }
       }
@@ -1270,6 +1690,16 @@
         }
       }
     },
+    "Remove" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar"
+          }
+        }
+      }
+    },
     "Remove %@" : {
       "localizations" : {
         "es" : {
@@ -1296,6 +1726,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Respuesta en curso"
+          }
+        }
+      }
+    },
+    "Retry upload" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar la subida"
           }
         }
       }
@@ -1366,6 +1806,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Guardado en este iPhone"
+          }
+        }
+      }
+    },
+    "Search files" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar archivos"
           }
         }
       }
@@ -1456,6 +1906,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muestra la respuesta completa de Ada."
+          }
+        }
+      }
+    },
+    "Shows a preview." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra una vista previa."
           }
         }
       }
@@ -1580,6 +2040,26 @@
         }
       }
     },
+    "Take Photo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hacer foto"
+          }
+        }
+      }
+    },
+    "Tap + to send a project file with your next message." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca + para enviar un archivo del proyecto con tu próximo mensaje."
+          }
+        }
+      }
+    },
     "The Keychain could not save or read the app token." : {
       "localizations" : {
         "es" : {
@@ -1616,6 +2096,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El servidor se reinició durante esta ejecución."
+          }
+        }
+      }
+    },
+    "There's no photo or file to paste. Copy one first." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ninguna foto ni archivo para pegar. Copia uno primero."
           }
         }
       }
@@ -1716,6 +2206,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desactivada. Solo se ejecuta cuando tocas Ejecutar ahora."
+          }
+        }
+      }
+    },
+    "Up to 4 photos and 5 files, 5 MB each" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasta 4 fotos y 5 archivos, de 5 MB cada uno"
+          }
+        }
+      }
+    },
+    "Upload failed. Tap retry." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo subir. Toca reintentar."
+          }
+        }
+      }
+    },
+    "Uploading %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subiendo %@"
           }
         }
       }

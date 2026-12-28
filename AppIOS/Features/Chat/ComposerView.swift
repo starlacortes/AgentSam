@@ -2,8 +2,8 @@ import SwiftUI
 
 struct ComposerView: View {
     @Binding var draft: String
-    var attachments: [PendingAttachment] = []
-    var removeAttachment: (String) -> Void = { _ in }
+    /// Photos and files for the next message, with the + menu. Nil hides attaching.
+    var tray: AttachmentTray?
     let isSending: Bool
     let isRunning: Bool
     let isStopping: Bool
@@ -12,27 +12,24 @@ struct ComposerView: View {
 
     @FocusState private var focused: Bool
     private var canSend: Bool {
-        (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty) && !isSending && !isRunning
+        (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !(tray?.isEmpty ?? true)) && !isSending && !isRunning
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !attachments.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(attachments) { attachment in
-                            AttachmentChip(attachment: attachment, isSending: isSending) {
-                                removeAttachment(attachment.id)
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.top, 10)
+            if let tray {
+                AttachmentRefusalNote(tray: tray)
+                if !tray.isEmpty {
+                    AttachmentChipsRow(tray: tray, isSending: isSending)
                 }
-                .accessibilityIdentifier("chat.attachments")
             }
             inputRow
         }
+        .animation(.snappy(duration: 0.25), value: tray?.items.count)
+        .animation(.easeOut(duration: 0.2), value: tray?.refusal)
+        // A tap for each photo or file added, and a buzz when an upload fails.
+        .sensoryFeedback(.impact(weight: .light), trigger: tray?.addedCount ?? 0)
+        .sensoryFeedback(.error, trigger: tray?.failureCount ?? 0)
         // One box like the web composer: field color, hairline border, emerald ring while typing.
         .background(AdaTheme.field, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
@@ -57,11 +54,16 @@ struct ComposerView: View {
 
     private var inputRow: some View {
         HStack(alignment: .bottom, spacing: 8) {
+            if let tray {
+                AttachButton(tray: tray, disabled: isSending)
+                    .padding(.leading, 8)
+                    .padding(.bottom, 8)
+            }
             TextField("Message Ada", text: $draft, axis: .vertical)
                 .lineLimit(1...6)
                 .focused($focused)
                 .foregroundStyle(AdaTheme.ink)
-                .padding(.leading, 14)
+                .padding(.leading, tray == nil ? 14 : 0)
                 .padding(.vertical, 13)
                 .accessibilityIdentifier("chat.composer")
 
@@ -111,36 +113,4 @@ struct ComposerView: View {
     }
 
     @ScaledMetric private var buttonSide: CGFloat = 34
-}
-
-private struct AttachmentChip: View {
-    let attachment: PendingAttachment
-    let isSending: Bool
-    let remove: () -> Void
-    @ScaledMetric private var chipNameWidth: CGFloat = 160
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: attachment.systemImage)
-                .foregroundStyle(AdaTheme.accent)
-            Text(attachment.name)
-                .font(.footnote)
-                .foregroundStyle(AdaTheme.ink)
-                .lineLimit(1)
-                .frame(maxWidth: chipNameWidth, alignment: .leading)
-            Button(action: remove) {
-                Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(AdaTheme.secondaryText)
-            }
-            .buttonStyle(.plain)
-            .disabled(isSending)
-            .accessibilityLabel("Remove \(attachment.name)")
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(AdaTheme.panel2, in: Capsule())
-        .overlay(Capsule().strokeBorder(AdaTheme.line, lineWidth: 1))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("chat.attachment")
-    }
 }

@@ -4,6 +4,22 @@
     "CFBundleDisplayName" : {
       "shouldTranslate" : false
     },
+    "NSCameraUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada uses the camera when you take a photo to send her."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada usa la cámara cuando haces una foto para enviársela."
+          }
+        }
+      }
+    },
     "NSMicrophoneUsageDescription" : {
       "localizations" : {
         "en" : {
