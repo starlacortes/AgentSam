@@ -183,8 +183,9 @@ final class ChatListUITests: XCTestCase {
         dismissSavePasswordSheet(app)
     }
 
-    /// The Save Password sheet can show inside the app itself, or a little late, so look there too.
-    private func dismissSavePasswordSheet(_ app: XCUIApplication, timeout: TimeInterval = 5) {
+    /// The Save Password sheet can show inside the app itself, and up to several seconds after Connect,
+    /// so look there too and wait long enough that a later tap does not land on it.
+    private func dismissSavePasswordSheet(_ app: XCUIApplication, timeout: TimeInterval = 12) {
         let services = [app] + ["com.apple.SafariViewService", "com.apple.springboard"].map(XCUIApplication.init(bundleIdentifier:))
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
