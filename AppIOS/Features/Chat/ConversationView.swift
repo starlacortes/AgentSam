@@ -61,7 +61,7 @@ struct ConversationView: View {
                         .padding(.top, 32)
                     } else {
                         ForEach(messages) { message in
-                            MessageView(message: message)
+                            MessageView(message: message, choice: choiceContext(for: message))
                                 .id(message.id)
                         }
 
@@ -224,6 +224,16 @@ struct ConversationView: View {
                 model.didEnterBackground()
             }
         }
+    }
+
+    /// Only the latest reply's choice card takes answers, and only while nothing is running.
+    private func choiceContext(for message: ConversationMessage) -> ChoiceCardContext? {
+        guard message.choice?.state == .pending else { return nil }
+        return ChoiceCardContext(
+            active: message.id == messages.last?.id && model.conversation?.running == false,
+            busy: model.isSending,
+            answer: { reply, text in Task { await model.sendChoice(reply, text: text) } }
+        )
     }
 
     private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool, force: Bool = false) {

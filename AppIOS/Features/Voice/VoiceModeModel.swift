@@ -419,8 +419,16 @@ final class VoiceModeModel {
 
     // MARK: - Sending and speaking the answer
 
+    /// Sends the answers tapped on a choice card, so Ada answers out loud. `text` is shown as said.
+    func answerChoice(_ reply: ChoiceReply, text: String) async {
+        await submit(text, choice: reply)
+    }
+
+    /// True while a message is on its way, so a choice card waits.
+    var isSending: Bool { sending }
+
     /// Sends a message and speaks the answer as it is written.
-    func submit(_ raw: String) async {
+    func submit(_ raw: String, choice: ChoiceReply? = nil) async {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !sending, active else { return }
         autoListened = true
@@ -440,7 +448,11 @@ final class VoiceModeModel {
             activity = nil
         }
         do {
-            let sent = try await api.sendSpokenMessage(text, conversationID: conversationID)
+            let sent = if let choice, let choiceAPI = api as? any AdaChoiceAPI {
+                try await choiceAPI.sendChoice(choice, text: text, conversationID: conversationID, spoken: true)
+            } else {
+                try await api.sendSpokenMessage(text, conversationID: conversationID)
+            }
             show(sent)
             let answer = try await followReply(after: sent)
             guard active else { return }
