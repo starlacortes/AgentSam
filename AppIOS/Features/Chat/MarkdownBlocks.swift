@@ -144,3 +144,42 @@ enum MarkdownBlockParser {
         }
     }
 }
+
+/// A Markdown pipe table split into cells, for drawing as a grid.
+/// The parser keeps tables as `.preformatted` text; this reads that text back into rows.
+struct MarkdownTable: Equatable {
+    enum Alignment: Equatable { case leading, center, trailing }
+
+    let header: [String]
+    let alignments: [Alignment]
+    let rows: [[String]]
+
+    var columnCount: Int { header.count }
+
+    /// Returns nil when the text isn't a header row, a divider row and body rows.
+    init?(_ source: String) {
+        let lines = source.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        guard lines.count >= 2 else { return nil }
+        let header = Self.cells(lines[0])
+        let divider = Self.cells(lines[1])
+        guard !header.isEmpty, divider.count == header.count else { return nil }
+        self.header = header
+        alignments = divider.map { cell in
+            let left = cell.hasPrefix(":"), right = cell.hasSuffix(":")
+            if left && right { return .center }
+            return right ? .trailing : .leading
+        }
+        rows = lines.dropFirst(2).map { line in
+            var cells = Self.cells(line)
+            if cells.count < header.count { cells += Array(repeating: "", count: header.count - cells.count) }
+            return Array(cells.prefix(header.count))
+        }
+    }
+
+    private static func cells(_ line: String) -> [String] {
+        var trimmed = line.trimmingCharacters(in: .whitespaces)
+        if trimmed.hasPrefix("|") { trimmed.removeFirst() }
+        if trimmed.hasSuffix("|") { trimmed.removeLast() }
+        return trimmed.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+}

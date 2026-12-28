@@ -62,6 +62,17 @@ final class MarkdownTests: XCTestCase {
         ])
     }
 
+    func testTableTextSplitsIntoCellsAndAlignments() {
+        let table = MarkdownTable("| Name | Value |\n| :--- | ---: |\n| One | 1 |\n| Two |")
+        XCTAssertEqual(table?.header, ["Name", "Value"])
+        XCTAssertEqual(table?.alignments, [.leading, .trailing])
+        XCTAssertEqual(table?.rows, [["One", "1"], ["Two", ""]])
+    }
+
+    func testTableTextWithMismatchedDividerIsNotATable() {
+        XCTAssertNil(MarkdownTable("| A | B |\n| --- |\n| 1 | 2 |"))
+    }
+
     func testRawHTMLAndUnknownMarkupRemainPlainText() {
         let source = "<script>alert('no')</script>\n~~unknown~~"
         XCTAssertEqual(MarkdownBlockParser.parse(source), [.paragraph(source)])

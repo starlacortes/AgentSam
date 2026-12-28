@@ -24,6 +24,7 @@ struct ConversationListView: View {
                         VStack(alignment: .leading, spacing: 12) {
                             AdaErrorMessage(message: errorMessage)
                             Button("Try again") { Task { await model.refresh() } }
+                                .buttonStyle(AdaSecondaryButtonStyle())
                                 .accessibilityIdentifier("conversations.retry")
                         }
                         .listRowBackground(Color.clear)
@@ -34,11 +35,14 @@ struct ConversationListView: View {
                     Section {
                         ContentUnavailableView {
                             Label("No conversations yet", systemImage: "bubble.left.and.bubble.right")
+                                .font(AdaFont.title3)
+                                .foregroundStyle(AdaTheme.bright)
                         } description: {
                             Text("Ask Ada a question or start something new.")
+                                .foregroundStyle(AdaTheme.secondaryText)
                         } actions: {
                             Button("Start a conversation", action: createConversation)
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(AdaPrimaryButtonStyle())
                                 .disabled(model.isCreating)
                                 .accessibilityIdentifier("conversations.emptyCreate")
                         }
@@ -46,20 +50,27 @@ struct ConversationListView: View {
                     }
                 } else {
                     ForEach(model.groups) { group in
-                        Section(group.projectName) {
+                        Section {
                             ForEach(group.conversations) { conversation in
                                 NavigationLink(value: conversation.id) {
                                     ConversationRow(conversation: conversation)
                                 }
+                                .listRowBackground(AdaTheme.panel)
+                                .listRowSeparatorTint(AdaTheme.line)
                                 .accessibilityIdentifier("conversation.\(conversation.id.uuidString)")
                             }
+                        } header: {
+                            AdaSectionLabel(text: group.projectName)
                         }
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(AdaTheme.background)
             .overlay {
                 if model.isLoading, model.conversations.isEmpty, model.errorMessage == nil {
                     ProgressView("Loading conversations…")
+                        .foregroundStyle(AdaTheme.secondaryText)
                 }
             }
             .navigationTitle("Ada")
@@ -80,6 +91,7 @@ struct ConversationListView: View {
                     Button(action: createConversation) {
                         if model.isCreating {
                             ProgressView()
+                                .tint(AdaTheme.accent)
                         } else {
                             Image(systemName: "square.and.pencil")
                                 .accessibilityLabel("New conversation")
@@ -142,13 +154,11 @@ private struct ConversationRow: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 8) {
                 Text(conversation.title.isEmpty ? "New conversation" : conversation.title)
-                    .font(.headline)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(AdaTheme.ink)
                     .lineLimit(2)
                 if conversation.running {
-                    Label("Reply in progress", systemImage: "circle.dotted")
-                        .font(.caption)
-                        .foregroundStyle(AdaTheme.accent)
-                        .labelStyle(.iconOnly)
+                    RunningDot()
                         .accessibilityLabel("Reply in progress")
                 }
             }
@@ -157,5 +167,29 @@ private struct ConversationRow: View {
                 .foregroundStyle(AdaTheme.secondaryText)
         }
         .padding(.vertical, 4)
+    }
+}
+
+/// A small emerald dot that pulses while Ada is replying. Holds still when Reduce Motion is on.
+struct RunningDot: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulsing = false
+    @ScaledMetric private var side: CGFloat = 8
+
+    var body: some View {
+        Circle()
+            .fill(AdaTheme.accent)
+            .frame(width: side, height: side)
+            .overlay(
+                Circle()
+                    .stroke(AdaTheme.accent.opacity(0.5), lineWidth: 2)
+                    .scaleEffect(pulsing ? 2.2 : 1)
+                    .opacity(pulsing ? 0 : 1)
+            )
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeOut(duration: 1.2).repeatForever(autoreverses: false)) { pulsing = true }
+            }
+            .accessibilityElement()
     }
 }

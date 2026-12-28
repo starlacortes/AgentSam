@@ -6,6 +6,12 @@
 	<key>AdaAppGroup</key>
 	<string>$(ADA_APP_GROUP)</string>
 	<!-- The share extension opens the app with ada-share://share after saving what was shared. -->
+	<!-- Ada is dark only: launch on Ada's background so there is no white or gray flash. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

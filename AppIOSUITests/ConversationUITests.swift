@@ -26,13 +26,15 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["This is fictional simulator content."].exists)
         XCTAssertTrue(app.buttons["Copy code"].exists)
 
-        let composer = app.textViews["chat.composer"]
+        // A vertical TextField shows up as a text view on some iOS versions and a text field on others.
+        let composer = app.descendants(matching: .any).matching(identifier: "chat.composer").firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 3))
         composer.tap()
         composer.typeText("A simulator question")
         app.buttons["chat.send"].tap()
         XCTAssertTrue(app.buttons["Tell me more"].waitForExistence(timeout: 5))
-        XCTAssertEqual(composer.value as? String, "Message Ada")
+        // The draft clears once sent. Depending on the iOS version an empty field reports "" or its placeholder.
+        XCTAssertTrue(["", "Message Ada"].contains(composer.value as? String ?? ""))
     }
 
     func testRunningReplyCanBeStopped() throws {
@@ -55,11 +57,30 @@ final class ConversationUITests: XCTestCase {
         let serverField = app.textFields["connection.serverURL"]
         XCTAssertTrue(serverField.waitForExistence(timeout: 5))
         serverField.tap()
+        // The Connect screen fills in the last saved server, so clear it before typing.
+        if let existing = serverField.value as? String, !existing.isEmpty, existing != serverField.placeholderValue {
+            serverField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count))
+        }
         serverField.typeText("http://127.0.0.1:\(server.port)")
         let tokenField = app.secureTextFields["connection.token"]
         tokenField.tap()
         tokenField.typeText("fictional-ui-test-token")
         app.buttons["connection.connect"].tap()
+        dismissSavePasswordSheet()
+    }
+
+    /// iOS offers to save the token to Passwords after Connect. The sheet is drawn by a system
+    /// service, not Ada, and blocks taps on the conversation list until it is dismissed.
+    private func dismissSavePasswordSheet() {
+        let services = ["com.apple.SafariViewService", "com.apple.springboard"].map(XCUIApplication.init(bundleIdentifier:))
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            for service in services where service.buttons["Not Now"].exists {
+                service.buttons["Not Now"].tap()
+                return
+            }
+            usleep(250_000)
+        }
     }
 }
 
@@ -114,7 +135,8 @@ private final class AdaFixtureServer {
             }
             let parts = line.split(separator: " ")
             let method = parts.count > 0 ? String(parts[0]) : ""
-            let path = parts.count > 1 ? String(parts[1]) : ""
+            // The app sends UUIDs uppercase (UUID.uuidString); match routes case-insensitively, as the server does.
+            let path = parts.count > 1 ? String(parts[1]).lowercased() : ""
             self.respond(method: method, path: path, connection: connection)
         }
     }

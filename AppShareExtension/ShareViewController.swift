@@ -265,13 +265,13 @@ final class ShareViewController: UIViewController {
 
     private func buildView() {
         let background = UIColor(red: 10 / 255, green: 16 / 255, blue: 13 / 255, alpha: 1)
-        let gold = UIColor(red: 226 / 255, green: 200 / 255, blue: 140 / 255, alpha: 1)
+        let gold = UIColor(red: 212 / 255, green: 184 / 255, blue: 120 / 255, alpha: 1) // web --gold2 #D4B878
         view.backgroundColor = background
         overrideUserInterfaceStyle = .dark
 
         let mark = UILabel()
         mark.text = "A"
-        mark.font = .systemFont(ofSize: 44, weight: .bold)
+        mark.font = UIFont(name: "AvenirNext-Bold", size: 44) ?? .systemFont(ofSize: 44, weight: .bold)
         mark.textColor = gold
         mark.textAlignment = .center
 
