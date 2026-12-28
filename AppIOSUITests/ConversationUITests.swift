@@ -140,12 +140,15 @@ final class ConversationUITests: XCTestCase {
     private func dismissSavePasswordSheet(_ app: XCUIApplication, timeout: TimeInterval = 12) {
         let services = [app] + ["com.apple.SafariViewService", "com.apple.springboard"].map(XCUIApplication.init(bundleIdentifier:))
         let deadline = Date().addingTimeInterval(timeout)
+        var dismissed = false
         while Date() < deadline {
-            for service in services {
-                for label in ["Not Now", "Ahora no"] where service.buttons[label].exists {
-                    service.buttons[label].tap()
-                    return
-                }
+            let shown = services.flatMap { service in ["Not Now", "Ahora no"].map { service.buttons[$0] } }.filter(\.exists)
+            if shown.isEmpty {
+                // Done once a sheet was seen and is gone; a tap during its animation can be lost.
+                if dismissed { return }
+            } else {
+                shown.first?.tap()
+                dismissed = true
             }
             usleep(250_000)
         }
