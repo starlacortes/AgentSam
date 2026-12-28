@@ -1,12 +1,30 @@
 import SwiftUI
 
+/// Screens the chat list opens besides a chat itself, which is pushed by its UUID.
+enum ChatListRoute: Hashable {
+    /// A chat that isn't saved yet. `token` makes each New chat its own screen.
+    case newChat(project: String, token: UUID = UUID())
+    case archived
+}
+
 struct ConversationListView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(NetworkMonitor.self) private var network
     @State private var model: ConversationListModel
+    @State private var library: ChatLibrary
     @State private var path = NavigationPath()
     /// Shares from other apps, by the new chat they open in.
     @State private var shares: [UUID: IncomingShare] = [:]
+    @State private var query = ""
+    /// The project chip chosen over the list; nil shows every project.
+    @State private var projectFilter: String?
+    @State private var renaming: ConversationSummary?
+    @State private var renameText = ""
+    @State private var confirmingDelete: ConversationSummary?
+    @State private var namingProject = false
+    @State private var newProjectName = ""
+    /// The chat last opened, marked read again once the list catches up after it closes.
+    @State private var lastOpened: UUID?
 
     let me: Me
     let client: any AdaAPIClientProtocol
@@ -15,102 +33,60 @@ struct ConversationListView: View {
         self.me = me
         self.client = client
         _model = State(initialValue: ConversationListModel(client: client))
+        _library = State(initialValue: ChatLibrary(api: client as? any ChatListAPI))
+    }
+
+    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var projects: [(name: String, count: Int)] { ChatGrouping.projects(model.conversations) }
+    private var shown: [ConversationSummary] {
+        guard let projectFilter else { return model.conversations }
+        return model.conversations.filter { ChatGrouping.projectName($0.projectName) == projectFilter }
     }
 
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                if !network.isOnline {
-                    Section {
-                        Label("You're offline. Chats will refresh when you're back.", systemImage: "wifi.slash")
-                            .font(.footnote)
-                            .foregroundStyle(AdaTheme.secondaryText)
-                            .listRowBackground(Color.clear)
-                            .accessibilityIdentifier("conversations.offline")
-                    }
-                } else if let errorMessage = model.errorMessage {
-                    Section {
-                        VStack(alignment: .leading, spacing: 12) {
-                            AdaErrorMessage(message: errorMessage)
-                            Button("Try again") { Task { await model.refresh() } }
-                                .buttonStyle(AdaSecondaryButtonStyle())
-                                .accessibilityIdentifier("conversations.retry")
-                        }
-                        .listRowBackground(Color.clear)
-                    }
-                }
-
-                if model.conversations.isEmpty, !model.isLoading, model.errorMessage == nil {
-                    Section {
-                        ContentUnavailableView {
-                            Label("No conversations yet", systemImage: "bubble.left.and.bubble.right")
-                                .font(AdaFont.title3)
-                                .foregroundStyle(AdaTheme.bright)
-                        } description: {
-                            Text("Ask Ada a question or start something new.")
-                                .foregroundStyle(AdaTheme.secondaryText)
-                        } actions: {
-                            Button("Start a conversation", action: createConversation)
-                                .buttonStyle(AdaPrimaryButtonStyle())
-                                .disabled(model.isCreating)
-                                .accessibilityIdentifier("conversations.emptyCreate")
-                        }
-                        .listRowBackground(Color.clear)
-                    }
+                statusSection
+                if searching {
+                    searchResults
+                } else if model.conversations.isEmpty, !model.isLoading, model.errorMessage == nil {
+                    emptyState
                 } else {
-                    ForEach(model.groups) { group in
+                    if projects.count > 1 {
+                        ProjectFilterBar(projects: projects, selection: $projectFilter, total: model.conversations.count)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
+                    ForEach(ChatGrouping.byDay(shown)) { section in
                         Section {
-                            ForEach(group.conversations) { conversation in
-                                NavigationLink(value: conversation.id) {
-                                    ConversationRow(conversation: conversation)
-                                }
-                                .listRowBackground(AdaTheme.panel)
-                                .listRowSeparatorTint(AdaTheme.line)
-                                .accessibilityIdentifier("conversation.\(conversation.id.uuidString)")
+                            ForEach(section.conversations) { conversation in
+                                row(conversation)
                             }
                         } header: {
-                            AdaSectionLabel(text: group.projectName)
+                            AdaSectionLabel(text: section.title)
+                                .accessibilityAddTraits(.isHeader)
                         }
                     }
                 }
+                placesSection
             }
             .scrollContentBackground(.hidden)
             .background(AdaTheme.background)
+            .animation(.default, value: model.conversations)
+            .animation(.easeOut(duration: 0.2), value: projectFilter)
             .overlay {
-                if model.isLoading, model.conversations.isEmpty, model.errorMessage == nil {
+                if model.isLoading, model.conversations.isEmpty, model.errorMessage == nil, !searching {
                     ProgressView("Loading conversations…")
                         .foregroundStyle(AdaTheme.secondaryText)
                 }
             }
+            .overlay(alignment: .bottom) { noticeToast }
+            .animation(.spring(duration: 0.3), value: library.notice)
             .navigationTitle("Ada")
             .automationsEntry(client: client)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Menu {
-                        LabeledContent("Account", value: me.name)
-                        LabeledContent("Role", value: me.role.displayName)
-                        Button("Sign out", role: .destructive) { appModel.signOut() }
-                            .accessibilityIdentifier("connection.signOut")
-                    } label: {
-                        Image(systemName: "person.circle")
-                            .accessibilityLabel("Account")
-                    }
-                    .accessibilityIdentifier("conversations.account")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: createConversation) {
-                        if model.isCreating {
-                            ProgressView()
-                                .tint(AdaTheme.accent)
-                        } else {
-                            Image(systemName: "square.and.pencil")
-                                .accessibilityLabel("New conversation")
-                        }
-                    }
-                    .disabled(model.isCreating)
-                    .accessibilityIdentifier("conversations.new")
-                }
-            }
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text("Search chats"))
+            .toolbar { toolbar }
             .navigationDestination(for: UUID.self) { id in
                 ConversationView(
                     conversationID: id,
@@ -123,10 +99,37 @@ struct ConversationListView: View {
                         shares[id] = nil
                     }
                 )
+                .onAppear { opened(id) }
             }
-            .refreshable { await model.refresh() }
+            .navigationDestination(for: ChatListRoute.self) { route in
+                switch route {
+                case .newChat(let project, _):
+                    NewChatView(
+                        projectName: project,
+                        projects: projects.map(\.name),
+                        client: client,
+                        authenticationFailed: { appModel.authenticationFailed() },
+                        started: { conversation in
+                            model.upsert(conversation.summary)
+                            opened(conversation.id)
+                        },
+                        replyCompleted: { await model.refresh() },
+                        openChat: { path.append($0) }
+                    )
+                case .archived:
+                    ArchivedChatsView(library: library, list: model)
+                }
+            }
+            .refreshable { await refresh() }
             .onChange(of: path.count) { oldCount, newCount in
-                if newCount < oldCount { Task { await model.refresh() } }
+                if newCount < oldCount { Task { await refresh() } }
+            }
+            .onChange(of: query) { _, text in
+                // Search covers archived chats too; load them the first time someone searches.
+                if !text.isEmpty, !library.archivedLoaded, library.canManage { Task { await library.loadArchived() } }
+            }
+            .onChange(of: projects.map(\.name)) { _, names in
+                if let projectFilter, !names.contains(projectFilter) { self.projectFilter = nil }
             }
             .task {
                 model.setAuthenticationFailedHandler { appModel.authenticationFailed() }
@@ -135,12 +138,291 @@ struct ConversationListView: View {
             .onChange(of: network.isOnline) { _, online in
                 if online { Task { await model.refresh() } }
             }
+            .onChange(of: library.notice) { _, notice in
+                if let notice { AccessibilityNotification.Announcement(notice.message).post() }
+            }
             .sensoryFeedback(trigger: model.isCreating) { old, new in
                 !old && new ? .impact(weight: .light) : nil
+            }
+            .sensoryFeedback(trigger: library.notice) { _, notice in
+                switch notice?.kind {
+                case .archived, .restored: .success
+                case .deleted: .impact(weight: .medium)
+                case .failed: .error
+                case nil: nil
+                }
+            }
+            // `presenting` hands each button the chat, since the binding clears before a button's action runs.
+            .alert("Rename chat", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { chat in
+                TextField("Chat name", text: $renameText)
+                    .textInputAutocapitalization(.sentences)
+                    .accessibilityIdentifier("chatList.renameField")
+                Button("Cancel", role: .cancel) {}
+                Button("Save") {
+                    let title = renameText
+                    Task { await library.rename(chat, to: title, in: model) }
+                }
+                .disabled(renameText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            } message: { _ in
+                Text("A short name you'll recognize in the list.")
+            }
+            .alert("New project", isPresented: $namingProject) {
+                TextField("Project name", text: $newProjectName)
+                    .textInputAutocapitalization(.words)
+                Button("Cancel", role: .cancel) {}
+                Button("Start chat") {
+                    let name = newProjectName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !name.isEmpty { newChat(in: String(name.prefix(80))) }
+                }
+                .disabled(newProjectName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            } message: {
+                Text("Chats in a project are grouped together. The project is saved with the chat's first message.")
+            }
+            .deleteConfirmation(for: $confirmingDelete) { chat in
+                Task { await library.delete(chat, from: model) }
+            }
+            .confirmationDialog(
+                "How long should archived chats be kept?",
+                isPresented: Binding(get: { library.pendingArchive != nil }, set: { if !$0 { library.pendingArchive = nil } }),
+                titleVisibility: .visible,
+                presenting: library.pendingArchive
+            ) { chat in
+                ForEach(ArchiveSettings.choices, id: \.self) { days in
+                    Button(ArchiveSettings.label(for: days)) {
+                        Task { await library.chooseRetention(days, for: chat, list: model) }
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("Archived chats leave your list but stay in Archived chats, where you can open or restore them. After this long they're deleted with their files and photos. You can change this any time.")
             }
         }
         // On the NavigationStack, not the list, so a share also opens while a chat is on screen.
         .onChange(of: appModel.incomingShare?.id, initial: true) { _, _ in openIncomingShare() }
+    }
+
+    // MARK: Sections
+
+    @ViewBuilder
+    private var statusSection: some View {
+        if !network.isOnline {
+            Section {
+                Label("You're offline. Chats will refresh when you're back.", systemImage: "wifi.slash")
+                    .font(.footnote)
+                    .foregroundStyle(AdaTheme.secondaryText)
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("conversations.offline")
+            }
+        } else if let errorMessage = model.errorMessage {
+            Section {
+                VStack(alignment: .leading, spacing: 12) {
+                    AdaErrorMessage(message: errorMessage)
+                    Button("Try again") { Task { await model.refresh() } }
+                        .buttonStyle(AdaSecondaryButtonStyle())
+                        .accessibilityIdentifier("conversations.retry")
+                }
+                .listRowBackground(Color.clear)
+            }
+        }
+    }
+
+    private var emptyState: some View {
+        Section {
+            ContentUnavailableView {
+                Label("No conversations yet", systemImage: "bubble.left.and.bubble.right")
+                    .font(AdaFont.title3)
+                    .foregroundStyle(AdaTheme.bright)
+            } description: {
+                Text("Ask Ada a question or start something new.")
+                    .foregroundStyle(AdaTheme.secondaryText)
+            } actions: {
+                Button("Start a conversation") { newChat(in: projectFilter ?? "Personal") }
+                    .buttonStyle(AdaPrimaryButtonStyle())
+                    .accessibilityIdentifier("conversations.emptyCreate")
+            }
+            .listRowBackground(Color.clear)
+        }
+    }
+
+    @ViewBuilder
+    private var searchResults: some View {
+        let active = ChatGrouping.search(model.conversations, query: query)
+        let archived = ChatGrouping.search(library.archived, query: query)
+        if active.isEmpty, archived.isEmpty {
+            ContentUnavailableView.search(text: query)
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("chatList.noResults")
+        }
+        if !active.isEmpty {
+            Section {
+                ForEach(active) { row($0, query: query) }
+            } header: {
+                AdaSectionLabel(text: "\(String(localized: "Chats")) · \(active.count)")
+            }
+        }
+        if !archived.isEmpty {
+            Section {
+                ForEach(archived) { conversation in
+                    NavigationLink(value: conversation.id) {
+                        ChatRow(conversation: conversation, query: query, archived: true)
+                    }
+                    .listRowBackground(AdaTheme.panel)
+                    .listRowSeparatorTint(AdaTheme.line)
+                    .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                        Button {
+                            Task { await library.restore(conversation, into: model) }
+                        } label: {
+                            Label("Restore", systemImage: "tray.and.arrow.up")
+                        }
+                        .tint(AdaTheme.accent)
+                    }
+                }
+            } header: {
+                AdaSectionLabel(text: "\(String(localized: "Archived")) · \(archived.count)")
+            }
+        }
+    }
+
+    /// Places beside the chats. More can join this section, one row each.
+    @ViewBuilder
+    private var placesSection: some View {
+        if library.canManage, !searching {
+            Section {
+                NavigationLink(value: ChatListRoute.archived) {
+                    Label {
+                        HStack {
+                            Text("Archived chats")
+                                .foregroundStyle(AdaTheme.ink)
+                            Spacer()
+                            if library.archivedLoaded, !library.archived.isEmpty {
+                                Text(library.archived.count, format: .number)
+                                    .font(.subheadline.monospacedDigit())
+                                    .foregroundStyle(AdaTheme.dim)
+                            }
+                        }
+                    } icon: {
+                        Image(systemName: "archivebox")
+                            .foregroundStyle(AdaTheme.gold2)
+                    }
+                }
+                .listRowBackground(AdaTheme.panel)
+                .accessibilityIdentifier("chatList.archived")
+            }
+        }
+    }
+
+    private func row(_ conversation: ConversationSummary, query: String = "") -> some View {
+        let unread = library.isUnread(conversation)
+        return NavigationLink(value: conversation.id) {
+            ChatRow(conversation: conversation, unread: unread, showsProject: projectFilter == nil && projects.count > 1 || !query.isEmpty, query: query)
+        }
+        .listRowBackground(AdaTheme.panel)
+        .listRowSeparatorTint(AdaTheme.line)
+        .disabled(library.busy.contains(conversation.id))
+        .modifier(ChatRowActions(
+            canManage: library.canManage,
+            unread: unread,
+            running: conversation.running,
+            rename: { startRename(conversation) },
+            toggleRead: { unread ? library.markSeen(conversation.id, at: max(Date(), conversation.updatedAt)) : library.markUnread(conversation.id) },
+            archive: { Task { await library.requestArchive(conversation, from: model) } },
+            delete: { confirmingDelete = conversation }
+        ))
+        .accessibilityIdentifier("conversation.\(conversation.id.uuidString)")
+    }
+
+    @ViewBuilder
+    private var noticeToast: some View {
+        if let notice = library.notice {
+            ChatNoticeToast(
+                notice: notice,
+                undo: notice.canUndo ? { Task { await library.undoArchive(into: model) } } : nil,
+                dismiss: { library.clearNotice() }
+            )
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Menu {
+                LabeledContent("Account", value: me.name)
+                LabeledContent("Role", value: me.role.displayName)
+                if library.canManage {
+                    Button {
+                        path.append(ChatListRoute.archived)
+                    } label: {
+                        Label("Archived chats", systemImage: "archivebox")
+                    }
+                }
+                Button("Sign out", role: .destructive) { appModel.signOut() }
+                    .accessibilityIdentifier("connection.signOut")
+            } label: {
+                Image(systemName: "person.circle")
+                    .accessibilityLabel("Account")
+            }
+            .accessibilityIdentifier("conversations.account")
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Section("Start a chat in") {
+                    ForEach(projectChoices, id: \.self) { project in
+                        Button(ChatGrouping.displayProject(project)) { newChat(in: project) }
+                    }
+                }
+                Button {
+                    newProjectName = ""
+                    namingProject = true
+                } label: {
+                    Label("New project…", systemImage: "folder.badge.plus")
+                }
+            } label: {
+                if model.isCreating {
+                    ProgressView()
+                        .tint(AdaTheme.accent)
+                } else {
+                    Image(systemName: "square.and.pencil")
+                        .accessibilityLabel("New conversation")
+                }
+            } primaryAction: {
+                newChat(in: projectFilter ?? "Personal")
+            }
+            .disabled(model.isCreating)
+            .accessibilityIdentifier("conversations.new")
+            .accessibilityHint(Text("Touch and hold to choose a project"))
+        }
+    }
+
+    private var projectChoices: [String] {
+        var names = projects.map(\.name)
+        if !names.contains("Personal") { names.insert("Personal", at: 0) }
+        return names
+    }
+
+    // MARK: Actions
+
+    private func newChat(in project: String) {
+        path.append(ChatListRoute.newChat(project: project))
+    }
+
+    private func startRename(_ conversation: ConversationSummary) {
+        renameText = ChatGrouping.displayTitle(conversation.title)
+        renaming = conversation
+    }
+
+    private func opened(_ id: UUID) {
+        lastOpened = id
+        library.markSeen(id)
+    }
+
+    private func refresh() async {
+        await model.refresh()
+        // What the person just read counts as read, even if the reply finished a moment later.
+        if let lastOpened, let chat = model.conversations.first(where: { $0.id == lastOpened }), !chat.running {
+            library.markSeen(lastOpened, at: max(Date(), chat.updatedAt))
+        }
+        if library.archivedLoaded { await library.loadArchived() }
     }
 
     /// Opens a new chat with what was shared in the composer. Nothing is sent until the person taps Send.
@@ -153,59 +435,61 @@ struct ConversationListView: View {
             }
         }
     }
-
-    private func createConversation() {
-        Task {
-            if let conversation = await model.createConversation() {
-                path.append(conversation.id)
-            }
-        }
-    }
 }
 
-private struct ConversationRow: View {
-    let conversation: ConversationSummary
+/// Swipe, long-press and VoiceOver actions for one chat: rename, read or unread, archive, delete.
+private struct ChatRowActions: ViewModifier {
+    let canManage: Bool
+    let unread: Bool
+    let running: Bool
+    let rename: () -> Void
+    let toggleRead: () -> Void
+    let archive: () -> Void
+    let delete: () -> Void
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 8) {
-                Text(conversation.title.isEmpty ? String(localized: "New conversation") : conversation.title)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(AdaTheme.ink)
-                    .lineLimit(2)
-                if conversation.running {
-                    RunningDot()
-                        .accessibilityLabel("Reply in progress")
+    func body(content: Content) -> some View {
+        if canManage {
+            content
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    Button(action: archive) {
+                        Label("Archive", systemImage: "archivebox")
+                    }
+                    .tint(AdaTheme.gold)
+                    .accessibilityIdentifier("chatList.swipeArchive")
+                    if !running {
+                        Button(action: delete) {
+                            Label("Delete", systemImage: "trash")
+                        }
+                        .tint(AdaTheme.danger)
+                    }
                 }
-            }
-            Text(conversation.updatedAt.formatted(.relative(presentation: .named)))
-                .font(.caption)
-                .foregroundStyle(AdaTheme.secondaryText)
+                .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                    Button(action: toggleRead) {
+                        Label(unread ? "Mark as read" : "Mark as unread", systemImage: unread ? "envelope.open" : "envelope.badge")
+                    }
+                    .tint(AdaTheme.accent)
+                    Button(action: rename) {
+                        Label("Rename", systemImage: "pencil")
+                    }
+                    .tint(Color(hex: 0x3B6E8F))
+                }
+                .contextMenu {
+                    Button(action: rename) { Label("Rename…", systemImage: "pencil") }
+                    Button(action: toggleRead) {
+                        Label(unread ? "Mark as read" : "Mark as unread", systemImage: unread ? "envelope.open" : "envelope.badge")
+                    }
+                    Button(action: archive) { Label("Archive", systemImage: "archivebox") }
+                    if !running {
+                        Divider()
+                        Button(role: .destructive, action: delete) { Label("Delete…", systemImage: "trash") }
+                    }
+                }
+                .accessibilityAction(named: Text("Archive"), archive)
+                .accessibilityAction(named: Text("Rename"), rename)
+                .accessibilityAction(named: Text(unread ? "Mark as read" : "Mark as unread"), toggleRead)
+                .accessibilityAction(named: Text("Delete"), delete)
+        } else {
+            content
         }
-        .padding(.vertical, 4)
-    }
-}
-
-/// A small emerald dot that pulses while Ada is replying. Holds still when Reduce Motion is on.
-struct RunningDot: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulsing = false
-    @ScaledMetric private var side: CGFloat = 8
-
-    var body: some View {
-        Circle()
-            .fill(AdaTheme.accent)
-            .frame(width: side, height: side)
-            .overlay(
-                Circle()
-                    .stroke(AdaTheme.accent.opacity(0.5), lineWidth: 2)
-                    .scaleEffect(pulsing ? 2.2 : 1)
-                    .opacity(pulsing ? 0 : 1)
-            )
-            .onAppear {
-                guard !reduceMotion else { return }
-                withAnimation(.easeOut(duration: 1.2).repeatForever(autoreverses: false)) { pulsing = true }
-            }
-            .accessibilityElement()
     }
 }

@@ -137,6 +137,36 @@ final class ConversationAPITests: XCTestCase {
         })
     }
 
+    func testRenameChangesOnlyTheTitleAndRefusesBlankNames() async throws {
+        let conversation = try await createConversation()
+        let id = conversation.id.uuidString
+        try await app.test(.PATCH, "api/conversations/\(id)", beforeRequest: { req in
+            self.authorize(&req)
+            try req.content.encode(ConversationPatchBody(title: "  Spring   launch\nplan  "), as: .json)
+        }, afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .ok, res.body.string)
+            let renamed = try res.content.decode(Conversation.self)
+            XCTAssertEqual(renamed.title, "Spring launch plan")
+            XCTAssertEqual(renamed.projectName, "Launch")
+        })
+        try await app.test(.PATCH, "api/conversations/\(id)", beforeRequest: { req in
+            self.authorize(&req)
+            try req.content.encode(ConversationPatchBody(title: "   "), as: .json)
+        }, afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .badRequest)
+        })
+        try await app.test(.PATCH, "api/conversations/\(UUID().uuidString)", beforeRequest: { req in
+            self.authorize(&req)
+            try req.content.encode(ConversationPatchBody(title: "Somebody else's"), as: .json)
+        }, afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .notFound)
+        })
+        // The first message no longer renames a chat the person named.
+        let store = try XCTUnwrap(app.storage[ServerContextKey.self]).conversations
+        let updated = try await store.append(id: conversation.id, ownerID: "shared-server-token", message: ConversationMessage(role: .user, text: "Draft the plan"))
+        XCTAssertEqual(updated.title, "Spring launch plan")
+    }
+
     func testWritingInAnArchivedChatRestoresIt() async throws {
         let conversation = try await createConversation()
         let store = try XCTUnwrap(app.storage[ServerContextKey.self]).conversations

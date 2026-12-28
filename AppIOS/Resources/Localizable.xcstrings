@@ -61,6 +61,16 @@
         }
       }
     },
+    "%@, ^[%lld chat](inflect: true)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, ^[%lld chat](inflect: true)"
+          }
+        }
+      }
+    },
     "%@, done" : {
       "localizations" : {
         "es" : {
@@ -144,8 +154,58 @@
     "%lld." : {
       "shouldTranslate" : false
     },
+    "1 year" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 año"
+          }
+        }
+      }
+    },
+    "30 days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 días"
+          }
+        }
+      }
+    },
+    "7 days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 días"
+          }
+        }
+      }
+    },
+    "90 days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "90 días"
+          }
+        }
+      }
+    },
     "A" : {
       "shouldTranslate" : false
+    },
+    "A short name you'll recognize in the list." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un nombre corto que reconozcas en la lista."
+          }
+        }
+      }
     },
     "Account" : {
       "localizations" : {
@@ -157,8 +217,28 @@
         }
       }
     },
+    "Active projects" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proyectos activos"
+          }
+        }
+      }
+    },
     "Ada" : {
       "shouldTranslate" : false
+    },
+    "Ada builds it and shows you a live preview." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada la crea y te muestra una vista previa en vivo."
+          }
+        }
+      }
     },
     "Ada could not complete this reply." : {
       "localizations" : {
@@ -176,6 +256,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ada no pudo abrir este archivo. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Ada is working" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada está trabajando"
           }
         }
       }
@@ -280,6 +370,16 @@
         }
       }
     },
+    "Add a prompt card" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir una tarjeta"
+          }
+        }
+      }
+    },
     "Add a question if you like, then send it to Ada." : {
       "localizations" : {
         "es" : {
@@ -306,6 +406,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Administrador"
+          }
+        }
+      }
+    },
+    "All" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos"
+          }
+        }
+      }
+    },
+    "All %lld prompt cards" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las %lld tarjetas"
           }
         }
       }
@@ -340,12 +460,92 @@
         }
       }
     },
+    "Archive" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivar"
+          }
+        }
+      }
+    },
+    "Archived" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivado"
+          }
+        }
+      }
+    },
+    "Archived chats" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chats archivados"
+          }
+        }
+      }
+    },
+    "Archived chats keep their messages and files. After this long they are deleted for good. Project files and jobs are never touched." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los chats archivados conservan sus mensajes y archivos. Pasado este tiempo se eliminan para siempre. Los archivos del proyecto y los trabajos nunca se tocan."
+          }
+        }
+      }
+    },
+    "Archived chats leave your list but stay in Archived chats, where you can open or restore them. After this long they're deleted with their files and photos. You can change this any time." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los chats archivados salen de tu lista pero quedan en Chats archivados, donde puedes abrirlos o restaurarlos. Pasado este tiempo se eliminan con sus archivos y fotos. Puedes cambiarlo cuando quieras."
+          }
+        }
+      }
+    },
+    "Archived, project %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivado, proyecto %@"
+          }
+        }
+      }
+    },
     "Ask Ada a question or start something new." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hazle una pregunta a Ada o empieza algo nuevo."
+          }
+        }
+      }
+    },
+    "Ask directly, or describe the outcome you need. Ada brings in specialists only when it helps." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pregunta directamente o describe el resultado que necesitas. Ada solo recurre a especialistas cuando ayuda."
+          }
+        }
+      }
+    },
+    "Asks Ada where things stand" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pregunta a Ada cómo va"
           }
         }
       }
@@ -420,6 +620,26 @@
         }
       }
     },
+    "Build a web page" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea una página web"
+          }
+        }
+      }
+    },
+    "Build me a simple landing page for " : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créame una página de inicio sencilla para "
+          }
+        }
+      }
+    },
     "Can't reach Ada" : {
       "localizations" : {
         "es" : {
@@ -466,6 +686,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Archivos del chat y del proyecto"
+          }
+        }
+      }
+    },
+    "Chat archived" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat archivado"
+          }
+        }
+      }
+    },
+    "Chat deleted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat eliminado"
+          }
+        }
+      }
+    },
+    "Chat name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre del chat"
+          }
+        }
+      }
+    },
+    "Chat restored" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat restaurado"
+          }
+        }
+      }
+    },
+    "Chats" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chats"
+          }
+        }
+      }
+    },
+    "Chats in a project are grouped together. The project is saved with the chat's first message." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los chats de un proyecto se agrupan. El proyecto se guarda con el primer mensaje del chat."
+          }
+        }
+      }
+    },
+    "Chats in a project are grouped together. The project is saved with this chat's first message." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los chats de un proyecto se agrupan. El proyecto se guarda con el primer mensaje de este chat."
           }
         }
       }
@@ -520,6 +810,16 @@
         }
       }
     },
+    "Choose the project" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige el proyecto"
+          }
+        }
+      }
+    },
     "Code" : {
       "localizations" : {
         "es" : {
@@ -566,6 +866,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conectando…"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar"
           }
         }
       }
@@ -680,6 +990,36 @@
         }
       }
     },
+    "Deleted in ^[%lld day](inflect: true)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se elimina en ^[%lld día](inflect: true)"
+          }
+        }
+      }
+    },
+    "Deleted today" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se elimina hoy"
+          }
+        }
+      }
+    },
+    "Delete…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar…"
+          }
+        }
+      }
+    },
     "Dismiss" : {
       "localizations" : {
         "es" : {
@@ -726,6 +1066,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Editar automatización"
+          }
+        }
+      }
+    },
+    "Edit prompt card" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar tarjeta"
+          }
+        }
+      }
+    },
+    "Edit prompt cards" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar tarjetas"
           }
         }
       }
@@ -960,6 +1320,16 @@
         }
       }
     },
+    "Get a direct, concise answer." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obtén una respuesta directa y breve."
+          }
+        }
+      }
+    },
     "Gmail search" : {
       "localizations" : {
         "es" : {
@@ -986,6 +1356,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Oculta la respuesta de Ada."
+          }
+        }
+      }
+    },
+    "How long should archived chats be kept?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cuánto tiempo conservar los chats archivados?"
           }
         }
       }
@@ -1090,6 +1470,16 @@
         }
       }
     },
+    "Its messages, files and photos are removed for good. This can't be undone. To keep it out of the way instead, archive it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus mensajes, archivos y fotos se eliminan para siempre. No se puede deshacer. Si solo quieres quitarlo de en medio, archívalo."
+          }
+        }
+      }
+    },
     "Its own files, the project’s shared files, your memory and connections" : {
       "localizations" : {
         "es" : {
@@ -1150,6 +1540,16 @@
         }
       }
     },
+    "Keep archived chats for" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservar chats archivados durante"
+          }
+        }
+      }
+    },
     "Last %lld runs: %lld done, %lld failed" : {
       "localizations" : {
         "es" : {
@@ -1170,12 +1570,42 @@
         }
       }
     },
+    "Last time you were working on **%@**: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La última vez estabas trabajando en **%@**: %@"
+          }
+        }
+      }
+    },
     "Let Ada work while you don't" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deja que Ada trabaje mientras tú descansas"
+          }
+        }
+      }
+    },
+    "Let’s pick up: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retomemos: %@"
+          }
+        }
+      }
+    },
+    "Loading archived chats…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando chats archivados…"
           }
         }
       }
@@ -1236,6 +1666,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Creados en este chat"
+          }
+        }
+      }
+    },
+    "Mark as read" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar como leído"
+          }
+        }
+      }
+    },
+    "Mark as unread" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar como no leído"
+          }
+        }
+      }
+    },
+    "Mark done" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar como hecho"
           }
         }
       }
@@ -1310,6 +1770,16 @@
         }
       }
     },
+    "Never delete" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No eliminar nunca"
+          }
+        }
+      }
+    },
     "New automation" : {
       "localizations" : {
         "es" : {
@@ -1320,12 +1790,62 @@
         }
       }
     },
+    "New chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo chat"
+          }
+        }
+      }
+    },
+    "New chat in %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo chat en %@"
+          }
+        }
+      }
+    },
     "New conversation" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nueva conversación"
+          }
+        }
+      }
+    },
+    "New project" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo proyecto"
+          }
+        }
+      }
+    },
+    "New project…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo proyecto…"
+          }
+        }
+      }
+    },
+    "New prompt card" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva tarjeta"
           }
         }
       }
@@ -1370,6 +1890,16 @@
         }
       }
     },
+    "No archived chats" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay chats archivados"
+          }
+        }
+      }
+    },
     "No conversations yet" : {
       "localizations" : {
         "es" : {
@@ -1390,6 +1920,16 @@
         }
       }
     },
+    "No prompt cards yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay tarjetas"
+          }
+        }
+      }
+    },
     "No runs yet" : {
       "localizations" : {
         "es" : {
@@ -1406,6 +1946,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aún no se ha ejecutado. Toca Ejecutar ahora para probarla."
+          }
+        }
+      }
+    },
+    "Not set" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin elegir"
           }
         }
       }
@@ -1490,12 +2040,32 @@
         }
       }
     },
+    "Open loops" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendientes"
+          }
+        }
+      }
+    },
     "Open this run in its chat" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir esta ejecución en su chat"
+          }
+        }
+      }
+    },
+    "Opens that chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre ese chat"
           }
         }
       }
@@ -1610,12 +2180,52 @@
         }
       }
     },
+    "Pick up" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retomar"
+          }
+        }
+      }
+    },
+    "Previous 30 days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 días anteriores"
+          }
+        }
+      }
+    },
+    "Previous 7 days" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 días anteriores"
+          }
+        }
+      }
+    },
     "Project" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Proyecto"
+          }
+        }
+      }
+    },
+    "Project %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proyecto %@"
           }
         }
       }
@@ -1630,12 +2240,62 @@
         }
       }
     },
+    "Project name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre del proyecto"
+          }
+        }
+      }
+    },
     "Project · %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Proyecto · %@"
+          }
+        }
+      }
+    },
+    "Projects" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proyectos"
+          }
+        }
+      }
+    },
+    "Prompt" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instrucción"
+          }
+        }
+      }
+    },
+    "Prompt cards" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarjetas de instrucciones"
+          }
+        }
+      }
+    },
+    "Puts this in the message box" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo pone en el cuadro de mensaje"
           }
         }
       }
@@ -1656,6 +2316,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Listo · %@"
+          }
+        }
+      }
+    },
+    "Recent decisions" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Decisiones recientes"
           }
         }
       }
@@ -1710,6 +2380,36 @@
         }
       }
     },
+    "Rename" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renombrar"
+          }
+        }
+      }
+    },
+    "Rename chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renombrar chat"
+          }
+        }
+      }
+    },
+    "Rename…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renombrar…"
+          }
+        }
+      }
+    },
     "Repeating" : {
       "localizations" : {
         "es" : {
@@ -1726,6 +2426,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Respuesta en curso"
+          }
+        }
+      }
+    },
+    "Restore" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar"
+          }
+        }
+      }
+    },
+    "Restore to chats" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar a los chats"
           }
         }
       }
@@ -1800,12 +2520,42 @@
         }
       }
     },
+    "Save prompts you use often. They show on every new chat, here and on the web." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda las instrucciones que usas a menudo. Aparecen en cada chat nuevo, aquí y en la web."
+          }
+        }
+      }
+    },
+    "Save your own prompt cards" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda tus propias tarjetas"
+          }
+        }
+      }
+    },
     "Saved on this iPhone" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Guardado en este iPhone"
+          }
+        }
+      }
+    },
+    "Search chats" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar chats"
           }
         }
       }
@@ -1870,12 +2620,32 @@
         }
       }
     },
+    "She remembers the steps and follows them next time." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recuerda los pasos y los sigue la próxima vez."
+          }
+        }
+      }
+    },
     "Show" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar"
+          }
+        }
+      }
+    },
+    "Show %lld more" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar %lld más"
           }
         }
       }
@@ -1940,12 +2710,32 @@
         }
       }
     },
+    "Start a chat in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar un chat en"
+          }
+        }
+      }
+    },
     "Start a conversation" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empezar una conversación"
+          }
+        }
+      }
+    },
+    "Start chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar chat"
           }
         }
       }
@@ -1976,6 +2766,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empieza la conversación"
+          }
+        }
+      }
+    },
+    "Start with a question" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza con una pregunta"
           }
         }
       }
@@ -2020,6 +2820,16 @@
         }
       }
     },
+    "Swipe left on a chat to archive it. It leaves your list but stays here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desliza un chat hacia la izquierda para archivarlo. Sale de tu lista pero se queda aquí."
+          }
+        }
+      }
+    },
     "Swipe right to run one now, or left to turn it off or delete it." : {
       "localizations" : {
         "es" : {
@@ -2056,6 +2866,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Toca + para enviar un archivo del proyecto con tu próximo mensaje."
+          }
+        }
+      }
+    },
+    "Tap a card to use it. Swipe left to edit or delete." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca una tarjeta para usarla. Desliza a la izquierda para editarla o eliminarla."
+          }
+        }
+      }
+    },
+    "Tapping the card puts this in the message box, ready to send or finish." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al tocar la tarjeta, esto aparece en el cuadro de mensaje, listo para enviar o completar."
+          }
+        }
+      }
+    },
+    "Teach Ada a routine" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enséñale una rutina a Ada"
           }
         }
       }
@@ -2110,6 +2950,16 @@
         }
       }
     },
+    "This Ada server can't rename chats yet. Update the server, then try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este servidor de Ada aún no puede renombrar chats. Actualiza el servidor e inténtalo de nuevo."
+          }
+        }
+      }
+    },
     "This app token is invalid or has been revoked. Enter a new personal app token." : {
       "localizations" : {
         "es" : {
@@ -2150,12 +3000,42 @@
         }
       }
     },
+    "Title" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Título"
+          }
+        }
+      }
+    },
     "To run when an email arrives, connect Gmail in Ada's settings on the web." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para ejecutarla cuando llegue un correo, conecta Gmail en los ajustes de Ada en la web."
+          }
+        }
+      }
+    },
+    "Today" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy"
+          }
+        }
+      }
+    },
+    "Touch and hold to choose a project" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsado para elegir un proyecto"
           }
         }
       }
@@ -2176,6 +3056,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Intentar de nuevo"
+          }
+        }
+      }
+    },
+    "Try one" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prueba una"
           }
         }
       }
@@ -2210,12 +3100,42 @@
         }
       }
     },
+    "Undo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer"
+          }
+        }
+      }
+    },
+    "Unread" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No leído"
+          }
+        }
+      }
+    },
     "Up to 4 photos and 5 files, 5 MB each" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hasta 4 fotos y 5 archivos, de 5 MB cada uno"
+          }
+        }
+      }
+    },
+    "Updated %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizado %@"
           }
         }
       }
@@ -2246,6 +3166,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usa HTTPS para tu servidor de Ada. HTTP sin cifrar solo está disponible para desarrollo local."
+          }
+        }
+      }
+    },
+    "Use project" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar proyecto"
           }
         }
       }
@@ -2310,6 +3240,16 @@
         }
       }
     },
+    "Weekly jobs summary" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resumen semanal de trabajos"
+          }
+        }
+      }
+    },
     "Weekly recap" : {
       "localizations" : {
         "es" : {
@@ -2336,6 +3276,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Qué debe hacer Ada"
+          }
+        }
+      }
+    },
+    "What can Ada help with?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿En qué puede ayudarte Ada?"
+          }
+        }
+      }
+    },
+    "What can you help me accomplish?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué puedes ayudarme a lograr?"
           }
         }
       }
@@ -2390,12 +3350,32 @@
         }
       }
     },
+    "Whenever I ask for " : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada vez que te pida "
+          }
+        }
+      }
+    },
     "Where" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dónde"
+          }
+        }
+      }
+    },
+    "Where are we with %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cómo vamos con %@?"
           }
         }
       }
@@ -2410,12 +3390,32 @@
         }
       }
     },
+    "Where we left off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Donde lo dejamos"
+          }
+        }
+      }
+    },
     "Work Ada does without being asked" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lo que Ada hace sin que se lo pidas"
+          }
+        }
+      }
+    },
+    "Yesterday" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayer"
           }
         }
       }
@@ -2500,6 +3500,16 @@
         }
       }
     },
+    "You're offline. You can send once you're back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estás sin conexión. Podrás enviar cuando vuelvas."
+          }
+        }
+      }
+    },
     "You: %@" : {
       "localizations" : {
         "es" : {
@@ -2516,6 +3526,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu asistente, estés donde estés."
+          }
+        }
+      }
+    },
+    "Your prompt cards" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus tarjetas"
           }
         }
       }
@@ -2542,6 +3562,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ahora mismo"
+          }
+        }
+      }
+    },
+    "since %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "desde %@"
           }
         }
       }

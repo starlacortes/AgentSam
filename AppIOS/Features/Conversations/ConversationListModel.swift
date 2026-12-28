@@ -61,13 +61,34 @@ final class ConversationListModel {
         }
     }
 
-    func createConversation() async -> Conversation? {
+    /// Puts a chat in the list or updates it there, such as after a rename, a restore or a first message.
+    func upsert(_ summary: ConversationSummary) {
+        guard summary.archivedAt == nil else {
+            remove(id: summary.id)
+            return
+        }
+        if let index = conversations.firstIndex(where: { $0.id == summary.id }) {
+            conversations[index] = summary
+        } else {
+            conversations.append(summary)
+        }
+        conversations.sort { $0.updatedAt > $1.updatedAt }
+    }
+
+    /// Takes a chat out of the list, such as when it is archived or deleted. Returns it, for undo.
+    @discardableResult
+    func remove(id: UUID) -> ConversationSummary? {
+        guard let index = conversations.firstIndex(where: { $0.id == id }) else { return nil }
+        return conversations.remove(at: index)
+    }
+
+    func createConversation(projectName: String = "Personal") async -> Conversation? {
         guard !isCreating else { return nil }
         isCreating = true
         errorMessage = nil
         defer { isCreating = false }
         do {
-            let conversation = try await client.createConversation(projectName: "Personal")
+            let conversation = try await client.createConversation(projectName: projectName)
             conversations.removeAll { $0.id == conversation.id }
             conversations.insert(conversation.summary, at: 0)
             return conversation

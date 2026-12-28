@@ -130,20 +130,25 @@ final class ConversationUITests: XCTestCase {
         tokenField.tap()
         tokenField.typeText("fictional-ui-test-token")
         app.buttons["connection.connect"].tap()
-        dismissSavePasswordSheet()
+        dismissSavePasswordSheet(app)
     }
 
     /// iOS offers to save the token to Passwords after Connect. The sheet is drawn by a system
     /// service, not Ada, and blocks taps on the conversation list until it is dismissed.
-    private func dismissSavePasswordSheet() {
-        let services = ["com.apple.SafariViewService", "com.apple.springboard"].map(XCUIApplication.init(bundleIdentifier:))
-        let deadline = Date().addingTimeInterval(5)
+    /// The Save Password sheet can show inside the app itself, and up to several seconds after Connect,
+    /// so look there too and wait long enough that a later tap does not land on it.
+    private func dismissSavePasswordSheet(_ app: XCUIApplication, timeout: TimeInterval = 12) {
+        let services = [app] + ["com.apple.SafariViewService", "com.apple.springboard"].map(XCUIApplication.init(bundleIdentifier:))
+        let deadline = Date().addingTimeInterval(timeout)
+        var dismissed = false
         while Date() < deadline {
-            for service in services {
-                for label in ["Not Now", "Ahora no"] where service.buttons[label].exists {
-                    service.buttons[label].tap()
-                    return
-                }
+            let shown = services.flatMap { service in ["Not Now", "Ahora no"].map { service.buttons[$0] } }.filter(\.exists)
+            if shown.isEmpty {
+                // Done once a sheet was seen and is gone; a tap during its animation can be lost.
+                if dismissed { return }
+            } else {
+                shown.first?.tap()
+                dismissed = true
             }
             usleep(250_000)
         }
