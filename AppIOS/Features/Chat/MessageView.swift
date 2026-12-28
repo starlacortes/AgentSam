@@ -4,6 +4,7 @@ import SwiftUI
 /// like the web chat. Status shows only while Ada works or when a reply failed.
 struct MessageView: View {
     let message: ConversationMessage
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Group {
@@ -44,7 +45,10 @@ struct MessageView: View {
 
     private var assistantMessage: some View {
         HStack(alignment: .top, spacing: 10) {
-            AdaAvatar()
+            // At accessibility text sizes the avatar column would squeeze the reply; give the text the full width.
+            if !dynamicTypeSize.isAccessibilitySize {
+                AdaAvatar()
+            }
             VStack(alignment: .leading, spacing: 8) {
                 switch message.status {
                 case .running:
