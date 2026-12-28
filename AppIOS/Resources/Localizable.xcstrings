@@ -1,9 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "  " : {
-      "shouldTranslate" : false
-    },
     "%@ couldn't be read. Remove it and try again." : {
       "localizations" : {
         "es" : {
