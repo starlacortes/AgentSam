@@ -2,10 +2,15 @@ import SwiftUI
 
 struct ConversationView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(NetworkMonitor.self) private var network
     @State private var model: ConversationModel
-    @State private var visibleMessageID: UUID?
     @State private var voiceOpen = false
     private let voiceAPI: (any AdaVoiceAPI)?
+    /// True while the end of the chat is on screen. Streaming text only follows along then,
+    /// so someone who scrolled up to read isn't pulled back down.
+    @State private var isAtBottom = true
+
+    private static let bottomID = "chat.bottom"
 
     init(
         conversationID: UUID,
@@ -27,21 +32,12 @@ struct ConversationView: View {
     }
 
     private var messages: [ConversationMessage] { model.conversation?.messages ?? [] }
-    private var latestMessageID: UUID? { messages.last?.id }
+    private var lastStatus: ConversationMessage.Status? { messages.last?.status }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 20) {
-                    if let errorMessage = model.errorMessage {
-                        VStack(alignment: .leading, spacing: 10) {
-                            AdaErrorMessage(message: errorMessage)
-                            Button("Refresh") { Task { await model.refresh() } }
-                                .buttonStyle(AdaSecondaryButtonStyle())
-                                .accessibilityIdentifier("chat.retry")
-                        }
-                    }
-
                     if model.isLoading, messages.isEmpty {
                         ProgressView("Loading conversation…")
                             .foregroundStyle(AdaTheme.secondaryText)
@@ -72,19 +68,43 @@ struct ConversationView: View {
                             }
                         }
                     }
+
+                    // Marks the end of the chat. Tall enough that a few streamed lines don't push it out of view
+                    // between updates.
+                    Color.clear
+                        .frame(height: 1)
+                        .padding(.bottom, 60)
+                        .id(Self.bottomID)
+                        .onAppear { isAtBottom = true }
+                        .onDisappear { isAtBottom = false }
                 }
                 .padding(16)
                 .frame(maxWidth: AdaTheme.readingWidth)
                 .frame(maxWidth: .infinity)
             }
-            .scrollPosition(id: $visibleMessageID)
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: messages.count) { _, _ in
-                scrollToLatest(proxy, animated: true)
+                scrollToBottom(proxy, animated: true)
             }
             .onChange(of: messages.last?.text) { _, _ in
-                scrollToLatest(proxy, animated: false)
+                scrollToBottom(proxy, animated: false)
             }
+            .onChange(of: lastStatus) { _, _ in
+                scrollToBottom(proxy, animated: true)
+            }
+            // Sending always brings the chat back to the end, even after scrolling up.
+            .onChange(of: model.isSending) { _, sending in
+                if sending { scrollToBottom(proxy, animated: true, force: true) }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if !isAtBottom, !messages.isEmpty {
+                    JumpToLatestButton { scrollToBottom(proxy, animated: true, force: true) }
+                        .padding(.trailing, 16)
+                        .padding(.bottom, 12)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: isAtBottom)
         }
         .background(AdaTheme.background)
         .navigationBarTitleDisplayMode(.inline)
@@ -128,16 +148,54 @@ struct ConversationView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            ComposerView(
-                draft: $model.draft,
-                attachments: model.attachments,
-                removeAttachment: { model.removeAttachment(id: $0) },
-                isSending: model.isSending,
-                isRunning: model.conversation?.running == true,
-                isStopping: model.isStopping,
-                send: { Task { await model.send() } },
-                stop: { Task { await model.stopReply() } }
-            )
+            VStack(spacing: 0) {
+                if !network.isOnline {
+                    ChatNoticeBar(kind: .offline, message: "You're offline. Ada will catch up when you're back.")
+                } else if let errorMessage = model.errorMessage {
+                    ChatNoticeBar(
+                        kind: .error,
+                        message: errorMessage,
+                        actionTitle: model.errorIsFailedSend ? "Try again" : "Refresh",
+                        action: { Task { await model.retryAfterError() } },
+                        dismiss: { model.dismissError() }
+                    )
+                }
+                ComposerView(
+                    draft: $model.draft,
+                    attachments: model.attachments,
+                    removeAttachment: { model.removeAttachment(id: $0) },
+                    isSending: model.isSending,
+                    isRunning: model.conversation?.running == true,
+                    isStopping: model.isStopping,
+                    send: { Task { await model.send() } },
+                    stop: { Task { await model.stopReply() } }
+                )
+            }
+            .animation(.easeOut(duration: 0.2), value: model.errorMessage)
+            .animation(.easeOut(duration: 0.2), value: network.isOnline)
+        }
+        // Haptics: a light tap when a message goes, a stronger one for Stop,
+        // success when Ada's reply finishes and an error buzz when something fails.
+        .sensoryFeedback(trigger: model.isSending) { old, new in
+            !old && new ? .impact(weight: .light) : nil
+        }
+        .sensoryFeedback(trigger: model.isStopping) { old, new in
+            !old && new ? .impact(weight: .medium) : nil
+        }
+        .sensoryFeedback(trigger: lastStatus) { old, new in
+            guard old == .running else { return nil }
+            switch new {
+            case .complete: return .success
+            case .failed: return .error
+            default: return nil
+            }
+        }
+        .sensoryFeedback(trigger: model.errorMessage) { old, new in
+            old == nil && new != nil ? .error : nil
+        }
+        // Back online: catch up right away instead of waiting out the retry delay.
+        .onChange(of: network.isOnline) { _, online in
+            if online { Task { await model.refresh() } }
         }
         .fullScreenCover(isPresented: $voiceOpen, onDismiss: { Task { await model.refresh() } }) {
             if let voiceAPI {
@@ -158,13 +216,84 @@ struct ConversationView: View {
         }
     }
 
-    private func scrollToLatest(_ proxy: ScrollViewProxy, animated: Bool) {
-        guard let latestMessageID, visibleMessageID == nil || visibleMessageID == latestMessageID else { return }
+    private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool, force: Bool = false) {
+        guard force || isAtBottom else { return }
         if animated {
-            withAnimation { proxy.scrollTo(latestMessageID, anchor: .bottom) }
+            withAnimation { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
         } else {
-            proxy.scrollTo(latestMessageID, anchor: .bottom)
+            proxy.scrollTo(Self.bottomID, anchor: .bottom)
         }
+    }
+}
+
+/// A round button that scrolls back to the newest message, shown once the person scrolls up.
+private struct JumpToLatestButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.down")
+                .font(.headline.weight(.semibold))
+                .foregroundStyle(AdaTheme.accent2)
+                .frame(width: 44, height: 44)
+                .background(AdaTheme.panel2, in: Circle())
+                .overlay(Circle().strokeBorder(AdaTheme.line2, lineWidth: 1))
+                .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Jump to latest message")
+        .accessibilityIdentifier("chat.jumpToLatest")
+    }
+}
+
+/// A one-line notice pinned just above the composer, where it can't scroll out of sight.
+struct ChatNoticeBar: View {
+    enum Kind { case error, offline }
+
+    let kind: Kind
+    let message: String
+    var actionTitle: String?
+    var action: (() -> Void)?
+    var dismiss: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: kind == .offline ? "wifi.slash" : "exclamationmark.circle.fill")
+                .foregroundStyle(kind == .offline ? AdaTheme.secondaryText : AdaTheme.danger)
+                .accessibilityHidden(true)
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(AdaTheme.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(AdaTheme.accent2)
+                    .accessibilityIdentifier("chat.retry")
+            }
+            if let dismiss {
+                Button(action: dismiss) {
+                    Image(systemName: "xmark")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AdaTheme.secondaryText)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Dismiss")
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .adaCard(cornerRadius: 12)
+        .frame(maxWidth: AdaTheme.readingWidth)
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+        .frame(maxWidth: .infinity)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(kind == .offline ? "chat.offline" : "chat.error")
     }
 }
 

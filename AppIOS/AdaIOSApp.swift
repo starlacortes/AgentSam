@@ -3,15 +3,25 @@ import SwiftUI
 @main
 struct AdaIOSApp: App {
     @State private var model = AppModel()
+    @State private var network = NetworkMonitor()
 
     init() {
         AdaAppearance.apply()
+        #if DEBUG
+        // UI tests start every launch signed out, since a token saved by an earlier test
+        // points at a fixture server that has already closed.
+        if ProcessInfo.processInfo.arguments.contains("-AdaResetConnection") {
+            try? KeychainTokenStore().removeToken()
+            UserDefaultsServerURLStore().saveServerURL("")
+        }
+        #endif
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(model)
+                .environment(network)
                 .tint(AdaTheme.accent)
                 .preferredColorScheme(.dark)
         }
@@ -20,6 +30,7 @@ struct AdaIOSApp: App {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(NetworkMonitor.self) private var network
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -39,9 +50,15 @@ struct RootView: View {
                 } else {
                     ConnectView()
                 }
+            case .unreachable(let message):
+                UnreachableView(message: message)
             case .disconnected, .validating, .failed:
                 ConnectView()
             }
+        }
+        .sensoryFeedback(trigger: model.state) { old, new in
+            if case .connected = new, old == .validating { return .success }
+            return nil
         }
         .task {
             await model.restore()
@@ -50,8 +67,57 @@ struct RootView: View {
         // The share extension opens Ada with ada-share://share after saving what was shared.
         .onOpenURL { _ in model.checkForShares() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.checkForShares() }
+            guard phase == .active else { return }
+            model.checkForShares()
+            if case .unreachable = model.state { Task { await model.retryRestore() } }
         }
+        // Back online after a launch that couldn't reach Ada: try the saved connection again.
+        .onChange(of: network.isOnline) { _, online in
+            guard online, case .unreachable = model.state else { return }
+            Task { await model.retryRestore() }
+        }
+    }
+}
+
+/// Shown when the saved connection couldn't reach Ada at launch. The token stays saved, so Try again is all it takes.
+struct UnreachableView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(NetworkMonitor.self) private var network
+    let message: String
+
+    var body: some View {
+        VStack(spacing: 22) {
+            AdaBrand(compact: true)
+            VStack(spacing: 8) {
+                Text(network.isOnline ? "Can't reach Ada" : "You're offline")
+                    .font(AdaFont.title2)
+                    .foregroundStyle(AdaTheme.bright)
+                Text(network.isOnline
+                     ? message
+                     : "Ada will reconnect as soon as this iPhone is back online. You're still signed in.")
+                    .font(.callout)
+                    .foregroundStyle(AdaTheme.secondaryText)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            VStack(spacing: 12) {
+                Button {
+                    Task { await model.retryRestore() }
+                } label: {
+                    Text("Try again").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(AdaPrimaryButtonStyle())
+                .accessibilityIdentifier("connection.retry")
+
+                Button("Change server or token") { model.editConnection() }
+                    .buttonStyle(AdaSecondaryButtonStyle())
+                    .accessibilityIdentifier("connection.edit")
+            }
+        }
+        .padding(28)
+        .frame(maxWidth: 420)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(AdaTheme.background)
     }
 }
 
