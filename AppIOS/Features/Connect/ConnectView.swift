@@ -27,7 +27,8 @@ struct ConnectView: View {
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Your assistant, wherever you are.")
-                            .font(.title2.bold())
+                            .font(AdaFont.title2)
+                            .foregroundStyle(AdaTheme.bright)
                             .fixedSize(horizontal: false, vertical: true)
                         Text("Connect to your Ada server with a personal app token. Your conversations and work stay on your server.")
                             .font(.body)
@@ -38,7 +39,8 @@ struct ConnectView: View {
                     VStack(alignment: .leading, spacing: 20) {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Server URL")
-                                .font(.headline)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AdaTheme.ink)
                             TextField("ada.example.com", text: $serverURL)
                                 .keyboardType(.URL)
                                 .textContentType(.URL)
@@ -47,12 +49,14 @@ struct ConnectView: View {
                                 .submitLabel(.next)
                                 .focused($focusedField, equals: .server)
                                 .onSubmit { focusedField = .token }
+                                .adaField(focused: focusedField == .server)
                                 .accessibilityIdentifier("connection.serverURL")
                         }
 
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Personal app token")
-                                .font(.headline)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(AdaTheme.ink)
                             SecureField("asam_…", text: $token)
                                 .textContentType(.password)
                                 .textInputAutocapitalization(.never)
@@ -60,6 +64,7 @@ struct ConnectView: View {
                                 .submitLabel(.go)
                                 .focused($focusedField, equals: .token)
                                 .onSubmit(connect)
+                                .adaField(focused: focusedField == .token)
                                 .accessibilityIdentifier("connection.token")
                         }
 
@@ -69,7 +74,7 @@ struct ConnectView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(20)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .adaCard()
 
                     if let errorMessage {
                         AdaErrorMessage(message: errorMessage)
@@ -77,13 +82,12 @@ struct ConnectView: View {
 
                     Button(action: connect) {
                         HStack(spacing: 10) {
-                            if isValidating { ProgressView().controlSize(.small) }
+                            if isValidating { ProgressView().controlSize(.small).tint(AdaTheme.dim) }
                             Text(isValidating ? "Connecting…" : "Connect to Ada")
                                 .frame(maxWidth: .infinity)
                         }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(AdaPrimaryButtonStyle())
                     .disabled(isValidating)
                     .accessibilityIdentifier("connection.connect")
                 }
@@ -92,7 +96,7 @@ struct ConnectView: View {
                 .frame(maxWidth: 540)
                 .frame(maxWidth: .infinity)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(AdaTheme.background)
             .scrollDismissesKeyboard(.interactively)
             .navigationBarHidden(true)
             .onAppear {

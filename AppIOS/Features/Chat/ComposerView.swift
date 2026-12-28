@@ -16,7 +16,7 @@ struct ComposerView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             if !attachments.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -26,69 +26,98 @@ struct ComposerView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 12)
+                    .padding(.top, 10)
                 }
                 .accessibilityIdentifier("chat.attachments")
             }
             inputRow
         }
-        .padding(.top, 10)
-        .padding(.bottom, 6)
-        .background(.regularMaterial)
+        // One box like the web composer: field color, hairline border, emerald ring while typing.
+        .background(AdaTheme.field, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(focused ? AdaTheme.accent.opacity(0.4) : AdaTheme.line2, lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.22), radius: 18, y: 8)
+        .frame(maxWidth: AdaTheme.readingWidth)
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity)
+        .background {
+            // Fades the chat out under the composer, like the web's gradient.
+            LinearGradient(
+                stops: [.init(color: AdaTheme.background.opacity(0), location: 0), .init(color: AdaTheme.background, location: 0.35)],
+                startPoint: .top, endPoint: .bottom
+            )
+            .ignoresSafeArea(edges: .bottom)
+        }
     }
 
     private var inputRow: some View {
-        HStack(alignment: .bottom, spacing: 10) {
+        HStack(alignment: .bottom, spacing: 8) {
             TextField("Message Ada", text: $draft, axis: .vertical)
-                .lineLimit(1...5)
+                .lineLimit(1...6)
                 .focused($focused)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+                .foregroundStyle(AdaTheme.ink)
+                .padding(.leading, 14)
+                .padding(.vertical, 13)
                 .accessibilityIdentifier("chat.composer")
 
-            if isRunning {
-                Button(action: stop) {
-                    if isStopping {
-                        ProgressView()
-                            .frame(width: 24, height: 24)
-                    } else {
-                        Image(systemName: "stop.fill")
-                            .font(.headline)
-                            .frame(width: 24, height: 24)
+            Group {
+                if isRunning {
+                    Button(action: stop) {
+                        ZStack {
+                            if isStopping {
+                                ProgressView().tint(AdaTheme.ink)
+                            } else {
+                                Image(systemName: "stop.fill")
+                                    .font(.subheadline.weight(.bold))
+                            }
+                        }
+                        .frame(width: buttonSide, height: buttonSide)
+                        .foregroundStyle(AdaTheme.ink)
+                        .background(AdaTheme.panel2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(AdaTheme.line2, lineWidth: 1))
                     }
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .disabled(isStopping)
-                .accessibilityLabel(isStopping ? "Stopping reply" : "Stop reply")
-                .accessibilityIdentifier("chat.stop")
-            } else {
-                Button(action: send) {
-                    if isSending {
-                        ProgressView()
-                            .frame(width: 24, height: 24)
-                    } else {
-                        Image(systemName: "arrow.up")
-                            .font(.headline.weight(.bold))
-                            .frame(width: 24, height: 24)
+                    .disabled(isStopping)
+                    .accessibilityLabel(isStopping ? "Stopping reply" : "Stop reply")
+                    .accessibilityIdentifier("chat.stop")
+                } else {
+                    Button(action: send) {
+                        ZStack {
+                            if isSending {
+                                ProgressView().tint(AdaTheme.onAccent)
+                            } else {
+                                Image(systemName: "arrow.up")
+                                    .font(.subheadline.weight(.bold))
+                            }
+                        }
+                        .frame(width: buttonSide, height: buttonSide)
+                        .foregroundStyle(canSend || isSending ? AdaTheme.onAccent : AdaTheme.dim)
+                        .background(canSend || isSending ? AdaTheme.accent : AdaTheme.disabledFill,
+                                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
+                    .disabled(!canSend)
+                    .accessibilityLabel("Send message")
+                    .accessibilityIdentifier("chat.send")
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(!canSend)
-                .accessibilityLabel("Send message")
-                .accessibilityIdentifier("chat.send")
             }
+            .buttonStyle(.plain)
+            .padding(.trailing, 8)
+            .padding(.bottom, 8)
         }
-        .padding(.horizontal, 14)
     }
+
+    @ScaledMetric private var buttonSide: CGFloat = 34
 }
 
 private struct AttachmentChip: View {
     let attachment: PendingAttachment
     let isSending: Bool
     let remove: () -> Void
+    @ScaledMetric private var chipNameWidth: CGFloat = 160
 
     var body: some View {
         HStack(spacing: 6) {
@@ -96,8 +125,9 @@ private struct AttachmentChip: View {
                 .foregroundStyle(AdaTheme.accent)
             Text(attachment.name)
                 .font(.footnote)
+                .foregroundStyle(AdaTheme.ink)
                 .lineLimit(1)
-                .frame(maxWidth: 160, alignment: .leading)
+                .frame(maxWidth: chipNameWidth, alignment: .leading)
             Button(action: remove) {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundStyle(AdaTheme.secondaryText)
@@ -108,7 +138,8 @@ private struct AttachmentChip: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+        .background(AdaTheme.panel2, in: Capsule())
+        .overlay(Capsule().strokeBorder(AdaTheme.line, lineWidth: 1))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("chat.attachment")
     }
