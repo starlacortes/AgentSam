@@ -36,7 +36,13 @@ final class CardsUITests: XCTestCase {
         let porto = app.buttons["choice.option.1"]
         XCTAssertTrue(porto.waitForExistence(timeout: 5))
         dismissSavePasswordSheet(waiting: 3)
-        porto.tap()
+        // The chat scrolls to its end as it opens, and a tap during that scroll only stops it,
+        // so tap again while the server has seen nothing.
+        for _ in 0..<3 where server.messageCount == 0 {
+            porto.tap()
+            let deadline = Date().addingTimeInterval(3)
+            while server.messageCount == 0, Date() < deadline { usleep(200_000) }
+        }
 
         let answered = app.descendants(matching: .any).matching(identifier: "choice.answered").firstMatch
         XCTAssertTrue(answered.waitForExistence(timeout: 15), "The card folds once the server has the answer")
