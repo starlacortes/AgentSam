@@ -114,6 +114,11 @@ final class ConversationModel {
         await send(text: text, clearMatchingDraft: false, withAttachments: false)
     }
 
+    /// Sends the answers tapped on Ada's choice card as the next message, the way the web does.
+    func sendChoice(_ reply: ChoiceReply, text: String) async {
+        await send(text: text, clearMatchingDraft: false, withAttachments: false, choice: reply)
+    }
+
     /// The banner's Try again: resend the draft after a failed send, otherwise reload the conversation.
     func retryAfterError() async {
         if errorIsFailedSend, !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty {
@@ -146,7 +151,7 @@ final class ConversationModel {
         }
     }
 
-    private func send(text: String, clearMatchingDraft: Bool, withAttachments: Bool) async {
+    private func send(text: String, clearMatchingDraft: Bool, withAttachments: Bool, choice: ChoiceReply? = nil) async {
         let sending = withAttachments ? attachments : []
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !sending.isEmpty,
               !isSending,
@@ -159,7 +164,9 @@ final class ConversationModel {
         defer { isSending = false }
         do {
             let result: Conversation
-            if sending.isEmpty, shareID == nil || !withAttachments {
+            if let choice, let choiceAPI = client as? any AdaChoiceAPI {
+                result = try await choiceAPI.sendChoice(choice, text: text, conversationID: conversationID, spoken: false)
+            } else if sending.isEmpty, shareID == nil || !withAttachments {
                 result = try await client.sendMessage(text, conversationID: conversationID, timeZone: TimeZone.current.identifier)
             } else {
                 let uploaded = try await tray.uploadForSend()

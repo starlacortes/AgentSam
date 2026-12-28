@@ -50,9 +50,16 @@ struct ConversationMessage: Codable, Identifiable, Equatable, Sendable {
     /// Photos you attached, and files (`project:<path>` you attached, or names Ada wrote). See SentAttachmentsView.
     var photos: [MessagePhoto] = []
     var fileIDs: [String] = []
+    /// Cards Ada showed below this reply (`show_card`). Data only; see Features/Cards.
+    var cards: [InfoCard] = []
+    /// A card of choices Ada asked with this reply (`ask_choice`).
+    var choice: ChoiceCard?
+    /// On the person's message that answered a choice card: their answers.
+    var choiceReply: ChoiceAnswer?
 
     private enum CodingKeys: String, CodingKey {
         case id, role, text, createdAt, status, missionIDs, teamIDs, activity, steps, quickReplies, completedAt, usedBrowser
+        case cards, choice, choiceReply
     }
 
     init(from decoder: Decoder) throws {
@@ -70,6 +77,10 @@ struct ConversationMessage: Codable, Identifiable, Equatable, Sendable {
         completedAt = try container.decodeIfPresent(Date.self, forKey: .completedAt)
         usedBrowser = try container.decodeIfPresent(Bool.self, forKey: .usedBrowser) ?? false
         decodeAttachments(from: decoder)
+        // A card this build can't read is left out rather than failing the whole conversation.
+        cards = ((try? container.decodeIfPresent([FailableCard].self, forKey: .cards)) ?? []).compactMap(\.card)
+        choice = try? container.decodeIfPresent(ChoiceCard.self, forKey: .choice)
+        choiceReply = try? container.decodeIfPresent(ChoiceAnswer.self, forKey: .choiceReply)
     }
 }
 

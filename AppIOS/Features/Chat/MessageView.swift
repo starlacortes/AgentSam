@@ -4,6 +4,8 @@ import SwiftUI
 /// like the web chat. Status shows only while Ada works or when a reply failed.
 struct MessageView: View {
     let message: ConversationMessage
+    /// Lets this reply's choice card take answers; nil draws it folded, as it was answered.
+    var choice: ChoiceCardContext?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -32,7 +34,7 @@ struct MessageView: View {
     }
 
     private var userBubble: some View {
-        Text(message.text)
+        userContent
             .foregroundStyle(AdaTheme.ink)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
@@ -49,7 +51,16 @@ struct MessageView: View {
                 )
                 .strokeBorder(AdaTheme.line2.opacity(0.7), lineWidth: 1)
             )
-            .accessibilityLabel("You: \(message.text)")
+    }
+
+    /// The message text, or the answers to a choice card drawn as a compact list.
+    @ViewBuilder private var userContent: some View {
+        if let answer = message.choiceReply, !answer.items.isEmpty {
+            ChoiceReplyCard(answer: answer)
+        } else {
+            Text(message.text)
+                .accessibilityLabel("You: \(message.text)")
+        }
     }
 
     private var assistantMessage: some View {
@@ -74,6 +85,7 @@ struct MessageView: View {
                     MarkdownView(source: message.text)
                         .foregroundStyle(AdaTheme.ink)
                     AdaFilesRow(fileIDs: message.fileIDs)
+                    MessageCardsView(message: message, choice: choice)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

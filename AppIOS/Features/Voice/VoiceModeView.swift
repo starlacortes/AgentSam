@@ -312,7 +312,11 @@ struct VoiceModeView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     ForEach(messages) { message in
-                        MessageView(message: message).id(message.id)
+                        MessageView(message: message, choice: message.choice?.state == .pending ? ChoiceCardContext(
+                            active: message.id == messages.last?.id && model.conversation?.running == false,
+                            busy: model.isSending || model.phase == .thinking,
+                            answer: { reply, text in Task { await model.answerChoice(reply, text: text) } }
+                        ) : nil).id(message.id)
                     }
                     if let action = model.pendingAction {
                         ActionCardView(action: action, language: language, busy: model.decidingAction) { model.decide($0) }
