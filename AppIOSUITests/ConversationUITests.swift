@@ -30,7 +30,13 @@ final class ConversationUITests: XCTestCase {
         // A vertical TextField shows up as a text view on some iOS versions and a text field on others.
         let composer = app.descendants(matching: .any).matching(identifier: "chat.composer").firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
-        composer.tap()
+        // The chat scrolls to its end as it opens; a tap during that scroll stops it instead of focusing the field.
+        let keyboard = app.keyboards.firstMatch
+        for _ in 0..<3 where !keyboard.exists {
+            composer.tap()
+            _ = keyboard.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(keyboard.exists, "The composer should take keyboard focus")
         composer.typeText("A simulator question")
         app.buttons["chat.send"].tap()
         XCTAssertTrue(app.buttons["Tell me more"].waitForExistence(timeout: 15))
