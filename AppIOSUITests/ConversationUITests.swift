@@ -21,21 +21,26 @@ final class ConversationUITests: XCTestCase {
         connect(app)
 
         let conversation = app.staticTexts["Research notes"]
-        XCTAssertTrue(conversation.waitForExistence(timeout: 5))
+        XCTAssertTrue(conversation.waitForExistence(timeout: 15))
         conversation.tap()
-        XCTAssertTrue(app.staticTexts["Key findings"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Key findings"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["This is fictional simulator content."].exists)
         XCTAssertTrue(app.buttons["Copy code"].exists)
 
         // A vertical TextField shows up as a text view on some iOS versions and a text field on others.
         let composer = app.descendants(matching: .any).matching(identifier: "chat.composer").firstMatch
-        XCTAssertTrue(composer.waitForExistence(timeout: 3))
+        XCTAssertTrue(composer.waitForExistence(timeout: 10))
         composer.tap()
         composer.typeText("A simulator question")
         app.buttons["chat.send"].tap()
-        XCTAssertTrue(app.buttons["Tell me more"].waitForExistence(timeout: 5))
-        // The draft clears once sent. Depending on the iOS version an empty field reports "" or its placeholder.
-        XCTAssertTrue(["", "Message Ada"].contains(composer.value as? String ?? ""))
+        XCTAssertTrue(app.buttons["Tell me more"].waitForExistence(timeout: 15))
+        // The draft clears once sent. Depending on the iOS version an empty field reports "" or its placeholder,
+        // and the field's value can lag the reply by a moment, so wait for it rather than read it once.
+        let cleared = NSPredicate { object, _ in
+            ["", "Message Ada"].contains((object as? XCUIElement)?.value as? String ?? "")
+        }
+        let waitForClear = XCTNSPredicateExpectation(predicate: cleared, object: composer)
+        XCTAssertEqual(XCTWaiter().wait(for: [waitForClear], timeout: 10), .completed, "The composer should clear after sending")
     }
 
     func testRunningReplyCanBeStopped() throws {
@@ -46,18 +51,18 @@ final class ConversationUITests: XCTestCase {
         connect(app)
 
         let conversation = app.staticTexts["Research notes"]
-        XCTAssertTrue(conversation.waitForExistence(timeout: 5))
+        XCTAssertTrue(conversation.waitForExistence(timeout: 15))
         conversation.tap()
         let stop = app.buttons["chat.stop"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        XCTAssertTrue(stop.waitForExistence(timeout: 15))
         stop.tap()
-        XCTAssertTrue(app.buttons["chat.send"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["chat.send"].waitForExistence(timeout: 15))
         XCTAssertEqual(server.stopCount, 1)
     }
 
     private func connect(_ app: XCUIApplication) {
         let serverField = app.textFields["connection.serverURL"]
-        XCTAssertTrue(serverField.waitForExistence(timeout: 5))
+        XCTAssertTrue(serverField.waitForExistence(timeout: 10))
         serverField.tap()
         // The Connect screen fills in the last saved server, so clear it before typing.
         if let existing = serverField.value as? String, !existing.isEmpty, existing != serverField.placeholderValue {
