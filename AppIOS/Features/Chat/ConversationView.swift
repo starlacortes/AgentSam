@@ -6,6 +6,7 @@ struct ConversationView: View {
     @State private var model: ConversationModel
     @State private var voiceOpen = false
     private let voiceAPI: (any AdaVoiceAPI)?
+    private let client: any AdaAPIClientProtocol
     /// True while the end of the chat is on screen. Streaming text only follows along then,
     /// so someone who scrolled up to read isn't pulled back down.
     @State private var isAtBottom = true
@@ -21,6 +22,7 @@ struct ConversationView: View {
         shareSent: @escaping (String) -> Void = { _ in }
     ) {
         voiceAPI = client as? any AdaVoiceAPI
+        self.client = client
         _model = State(initialValue: ConversationModel(
             conversationID: conversationID,
             client: client,
@@ -197,6 +199,7 @@ struct ConversationView: View {
         .onChange(of: network.isOnline) { _, online in
             if online { Task { await model.refresh() } }
         }
+        .adaBrowser(client: client, conversationID: model.conversationID, conversation: model.conversation)
         .fullScreenCover(isPresented: $voiceOpen, onDismiss: { Task { await model.refresh() } }) {
             if let voiceAPI {
                 VoiceModeView(model: VoiceModeModel(conversationID: model.conversationID, conversation: model.conversation, api: voiceAPI))

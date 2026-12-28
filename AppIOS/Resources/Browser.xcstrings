@@ -1,0 +1,666 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "A window for the public web. You are in control; Ada cannot use it yet. It stops by itself when nobody is watching." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una ventana para la web pública. Tú tienes el control; Ada todavía no puede usarla. Se detiene sola cuando nadie la está viendo."
+          }
+        }
+      }
+    },
+    "Ada can’t use this window yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada todavía no puede usar esta ventana."
+          }
+        }
+      }
+    },
+    "Ada carries on from where you leave the page." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada sigue desde donde dejes la página."
+          }
+        }
+      }
+    },
+    "Ada is browsing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada está navegando"
+          }
+        }
+      }
+    },
+    "Ada is done" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada terminó"
+          }
+        }
+      }
+    },
+    "Ada is paused" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada está en pausa"
+          }
+        }
+      }
+    },
+    "Ada keeps working. The strip at the top of the chat opens it again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada sigue trabajando. La barra de arriba del chat lo vuelve a abrir."
+          }
+        }
+      }
+    },
+    "Ada password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseña de Ada"
+          }
+        }
+      }
+    },
+    "Ada stops using the browser until you hand it back. Use it to sign in to a site." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada deja de usar el navegador hasta que se lo devuelvas. Úsalo para iniciar sesión en un sitio."
+          }
+        }
+      }
+    },
+    "Ada uses this window herself and you see every step. To sign in to a site, tap Take over, sign in, then Hand back: Ada never types passwords. Signing in, submitting forms, paying, sending and deleting always ask you first." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada usa esta ventana ella misma y tú ves cada paso. Para iniciar sesión en un sitio, toca Tomar el control, inicia sesión y luego Devolver a Ada: Ada nunca escribe contraseñas. Iniciar sesión, enviar formularios, pagar, enviar mensajes y borrar siempre te piden permiso primero."
+          }
+        }
+      }
+    },
+    "Ada waits until you hand it back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada espera hasta que se lo devuelvas."
+          }
+        }
+      }
+    },
+    "Ada’s browser" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El navegador de Ada"
+          }
+        }
+      }
+    },
+    "Ada’s browser forgets every saved sign-in and opens a fresh window." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El navegador de Ada olvida todas las sesiones guardadas y abre una ventana nueva."
+          }
+        }
+      }
+    },
+    "Ada’s browser is ready" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El navegador de Ada está listo"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar"
+          }
+        }
+      }
+    },
+    "Close now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar ahora"
+          }
+        }
+      }
+    },
+    "Closes Ada’s browser. It starts again the next time she needs it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cierra el navegador de Ada. Se vuelve a iniciar la próxima vez que lo necesite."
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectando…"
+          }
+        }
+      }
+    },
+    "Email" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correo electrónico"
+          }
+        }
+      }
+    },
+    "Erase sign-ins" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar sesiones"
+          }
+        }
+      }
+    },
+    "Fill the screen with the browser" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar el navegador en pantalla completa"
+          }
+        }
+      }
+    },
+    "Fold away Ada’s browser" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bajar el navegador de Ada"
+          }
+        }
+      }
+    },
+    "Folding away in %lld s" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se baja en %lld s"
+          }
+        }
+      }
+    },
+    "Hand back to Ada" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devolver a Ada"
+          }
+        }
+      }
+    },
+    "Hide Ada’s browser" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar el navegador de Ada"
+          }
+        }
+      }
+    },
+    "Keep open" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantener abierto"
+          }
+        }
+      }
+    },
+    "Live picture of Ada’s browser" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagen en vivo del navegador de Ada"
+          }
+        }
+      }
+    },
+    "Not connected" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión"
+          }
+        }
+      }
+    },
+    "One quick sign-in shows the live picture." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un inicio de sesión rápido muestra la imagen en vivo."
+          }
+        }
+      }
+    },
+    "Open by itself when Ada uses it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir solo cuando Ada lo use"
+          }
+        }
+      }
+    },
+    "Opens Ada’s browser." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre el navegador de Ada."
+          }
+        }
+      }
+    },
+    "Pause Ada" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar a Ada"
+          }
+        }
+      }
+    },
+    "Press Enter" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsar Intro"
+          }
+        }
+      }
+    },
+    "Reconnect" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconectar"
+          }
+        }
+      }
+    },
+    "Resume" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reanudar"
+          }
+        }
+      }
+    },
+    "Resume to let her carry on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reanuda para que siga."
+          }
+        }
+      }
+    },
+    "Review" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisar"
+          }
+        }
+      }
+    },
+    "Send with nothing typed presses Enter." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar sin texto pulsa Intro."
+          }
+        }
+      }
+    },
+    "She finished with the browser." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminó con el navegador."
+          }
+        }
+      }
+    },
+    "She’ll use it when a task needs the web." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo usará cuando una tarea necesite la web."
+          }
+        }
+      }
+    },
+    "Show Ada’s browser" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar el navegador de Ada"
+          }
+        }
+      }
+    },
+    "Show the chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar el chat"
+          }
+        }
+      }
+    },
+    "Sign in and watch" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión y ver"
+          }
+        }
+      }
+    },
+    "Sign in once to watch live" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión una vez para verlo en vivo"
+          }
+        }
+      }
+    },
+    "Sign in to watch" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión para verlo"
+          }
+        }
+      }
+    },
+    "Sign out of every site in Ada’s browser?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cerrar sesión en todos los sitios del navegador de Ada?"
+          }
+        }
+      }
+    },
+    "Sign out of the live window" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar sesión en la ventana en vivo"
+          }
+        }
+      }
+    },
+    "Sign this iPhone out of the live window?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cerrar la sesión de este iPhone en la ventana en vivo?"
+          }
+        }
+      }
+    },
+    "Site: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitio: %@"
+          }
+        }
+      }
+    },
+    "Starting the browser…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciando el navegador…"
+          }
+        }
+      }
+    },
+    "Stop browser" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener"
+          }
+        }
+      }
+    },
+    "Take over" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tomar el control"
+          }
+        }
+      }
+    },
+    "Tap Reconnect to watch again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca Reconectar para volver a verlo."
+          }
+        }
+      }
+    },
+    "Text to type in the browser" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto para escribir en el navegador"
+          }
+        }
+      }
+    },
+    "The browser refused the connection. Check the browser password on the server." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El navegador rechazó la conexión. Revisa la contraseña del navegador en el servidor."
+          }
+        }
+      }
+    },
+    "The live window is not connected." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ventana en vivo no está conectada."
+          }
+        }
+      }
+    },
+    "This can take a few seconds." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede tardar unos segundos."
+          }
+        }
+      }
+    },
+    "Type into the page" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe en la página"
+          }
+        }
+      }
+    },
+    "Type it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribirlo"
+          }
+        }
+      }
+    },
+    "Waiting for your OK" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando tu permiso"
+          }
+        }
+      }
+    },
+    "Watch" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver"
+          }
+        }
+      }
+    },
+    "Watching" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mirando"
+          }
+        }
+      }
+    },
+    "Whoever holds the live picture sees everything in it, so it needs your Ada password rather than the app token. This iPhone stays signed in for 14 days." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quien tiene la imagen en vivo ve todo lo que hay en ella, así que necesita tu contraseña de Ada en lugar del token de la app. Este iPhone mantiene la sesión 14 días."
+          }
+        }
+      }
+    },
+    "You can still pause, take over or stop Ada with the buttons below without signing in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin iniciar sesión puedes pausar, tomar el control o detener a Ada con los botones de abajo."
+          }
+        }
+      }
+    },
+    "You’ll need your Ada password to watch again. Ada keeps working either way." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesitarás tu contraseña de Ada para volver a verlo. Ada sigue trabajando de todos modos."
+          }
+        }
+      }
+    },
+    "You’re in control" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes el control"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
