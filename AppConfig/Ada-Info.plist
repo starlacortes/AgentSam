@@ -23,6 +23,14 @@
 			</array>
 		</dict>
 	</array>
+	<!-- The app is "Ada Agent" on the Home Screen; Siri also answers to plain "Ada" (Talk to Ada, Ask Ada). -->
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Ada</string>
+		</dict>
+	</array>
 	<!-- Voice mode: Ada listens while you talk, and can turn speech into text on the iPhone. -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Ada listens through the microphone while you talk to her in voice mode.</string>

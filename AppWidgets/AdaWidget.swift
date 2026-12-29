@@ -11,10 +11,11 @@ struct AdaWidgetEntry: TimelineEntry {
     var approvals: [AdaWidgetSnapshot.Approval] { snapshot.waiting(at: date) }
     var waitingCount: Int { snapshot.waitingCount(at: date) }
 
-    /// Where a tap on the whole widget goes: the newest approval when one is waiting on the Lock Screen,
+    /// Where a tap on a Lock Screen widget goes when approvals are waiting: the newest one's chat,
     /// otherwise straight into a voice chat.
-    var mainLink: URL { AdaLinks.voice }
     var approvalLink: URL { approvals.first.map { AdaLinks.chat($0.conversationID) } ?? AdaLinks.voice }
+
+    var titleText: Text { signedIn ? Text("Talk to Ada") : Text("Open Ada") }
 
     static let preview = AdaWidgetEntry(date: Date(), snapshot: AdaWidgetSnapshot(signedIn: true, approvals: []))
 }
@@ -152,7 +153,7 @@ struct AdaSmallView: View {
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(AdaWidgetPalette.accent)
                 .accessibilityHidden(true)
-            Text(entry.signedIn ? "Talk to Ada" : "Open Ada")
+            entry.titleText
                 .font(.headline)
                 .foregroundStyle(AdaWidgetPalette.bright)
                 .lineLimit(2)
@@ -193,7 +194,7 @@ struct AdaMediumView: View {
                         .font(.title2.weight(.semibold))
                         .foregroundStyle(AdaWidgetPalette.onAccent)
                         .accessibilityHidden(true)
-                    Text(entry.signedIn ? "Talk to Ada" : "Open Ada")
+                    entry.titleText
                         .font(.headline)
                         .foregroundStyle(AdaWidgetPalette.onAccent)
                         .lineLimit(2)
@@ -203,7 +204,7 @@ struct AdaMediumView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .background(AdaWidgetPalette.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
-            .accessibilityLabel(Text(entry.signedIn ? "Talk to Ada" : "Open Ada"))
+            .accessibilityLabel(entry.titleText)
             .accessibilityHint(Text("Opens a voice chat"))
 
             VStack(alignment: .leading, spacing: 8) {
@@ -294,7 +295,9 @@ struct AdaRectangularView: View {
                 Text("Open Ada to sign in")
                     .font(.caption)
             } else if let newest = entry.approvals.first {
-                Text(entry.waitingCount == 1 ? "1 approval waiting" : "\(entry.waitingCount) approvals waiting")
+                Group {
+                    if entry.waitingCount == 1 { Text("1 approval waiting") } else { Text("\(entry.waitingCount) approvals waiting") }
+                }
                     .font(.caption.weight(.semibold))
                 Text(newest.title)
                     .font(.caption)
