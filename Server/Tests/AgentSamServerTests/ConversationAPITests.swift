@@ -564,6 +564,24 @@ final class ConversationAPITests: XCTestCase {
         XCTAssertTrue(audit.contains("helper.undone"))
     }
 
+    func testPendingActionsListsOpenRequestsAcrossChatsNewestFirst() async throws {
+        let first = try await createConversation()
+        let second = try await createConversation()
+        let access = try XCTUnwrap(app.storage[ServerContextKey.self]).access
+        let older = await access.actions.request(AgentActionRequest(ownerID: first.ownerID, conversationID: first.id, kind: .fileDelete, title: "Delete a.txt?", detail: "Test", toolName: "chat_delete_file", arguments: .object([("path", .string("a.txt"))]), fileScope: .conversation))
+        try await Task.sleep(nanoseconds: 5_000_000)
+        let newer = await access.actions.request(AgentActionRequest(ownerID: second.ownerID, conversationID: second.id, kind: .fileDelete, title: "Delete b.txt?", detail: "Test", toolName: "chat_delete_file", arguments: .object([("path", .string("b.txt"))]), fileScope: .conversation))
+        let denied = await access.actions.request(AgentActionRequest(ownerID: second.ownerID, conversationID: second.id, kind: .fileDelete, title: "Delete c.txt?", detail: "Test", toolName: "chat_delete_file", arguments: .object([("path", .string("c.txt"))]), fileScope: .conversation))
+        _ = await access.actions.resolve(ownerID: second.ownerID, id: denied.id, approve: false)
+        try await app.test(.GET, "api/actions/pending", beforeRequest: authorize, afterResponse: { res async throws in
+            XCTAssertEqual(res.status, .ok, res.body.string)
+            XCTAssertEqual(try res.content.decode([AgentActionRequest].self).map(\.id), [newer.id, older.id])
+        })
+        try await app.test(.GET, "api/actions/pending", afterResponse: { res async in
+            XCTAssertEqual(res.status, .unauthorized)
+        })
+    }
+
     func testFileDeletionApprovalExecutesOnlyOnce() async throws {
         let conversation = try await createConversation()
         let workspace = ChatWorkspaceStore(root: directory)
