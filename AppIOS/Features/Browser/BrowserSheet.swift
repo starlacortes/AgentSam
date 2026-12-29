@@ -43,7 +43,7 @@ struct BrowserSheet: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(AdaTheme.background)
+        .adaSheetContentBackground()
         .confirmationDialog(browserText("Sign out of every site in Ada’s browser?"), isPresented: $confirmErase, titleVisibility: .visible) {
             Button(browserText("Erase sign-ins"), role: .destructive) { Task { await model.eraseSignIns() } }
             Button(browserText("Cancel"), role: .cancel) {}
@@ -97,10 +97,8 @@ struct BrowserSheet: View {
             Button { model.close() } label: {
                 Image(systemName: "chevron.down")
                     .font(.body.weight(.semibold))
-                    .frame(width: 44, height: 44)
-                    .background(AdaTheme.panel2, in: Circle())
-                    .contentShape(Circle())
             }
+            .buttonStyle(AdaGlassCircleButtonStyle(size: 44, foreground: AdaTheme.secondaryText))
             .accessibilityLabel(browserText("Fold away Ada’s browser"))
             .accessibilityHint(browserText("Ada keeps working. The strip at the top of the chat opens it again."))
             .accessibilityIdentifier("browser.close")
@@ -265,8 +263,9 @@ struct BrowserBigButtonStyle: ButtonStyle {
             .foregroundStyle(isEnabled ? color : AdaTheme.dim)
             .padding(.horizontal, 14)
             .frame(minHeight: 50)
-            .background(AdaTheme.panel2.opacity(configuration.isPressed ? 0.6 : 1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(destructive ? AdaTheme.danger.opacity(0.4) : AdaTheme.line2, lineWidth: 1))
+            .contentShape(Capsule())
+            .adaGlass(destructive ? .wash(AdaTheme.danger) : .none, in: Capsule(), interactive: true)
+            .opacity(configuration.isPressed && !AdaGlass.isSupported ? 0.7 : 1)
     }
 }
 

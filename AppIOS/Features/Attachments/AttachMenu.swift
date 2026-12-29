@@ -15,7 +15,7 @@ struct AttachButton: View {
     @State private var showBrowser = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var importing = false
-    @ScaledMetric private var side: CGFloat = 34
+    @ScaledMetric private var side: CGFloat = 44
 
     private var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
 
@@ -59,9 +59,8 @@ struct AttachButton: View {
             }
             .frame(width: side, height: side)
             .foregroundStyle(disabled ? AdaTheme.dim : AdaTheme.accent2)
-            .background(AdaTheme.panel2, in: Circle())
-            .overlay(Circle().strokeBorder(AdaTheme.line2, lineWidth: 1))
             .contentShape(Circle())
+            .adaGlass(in: Circle(), interactive: true)
         }
         .menuOrder(.fixed)
         .disabled(disabled || importing)

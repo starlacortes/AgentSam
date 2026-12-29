@@ -153,7 +153,7 @@ struct ConversationView: View {
                 .accessibilityIdentifier("chat.refresh")
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        .adaBottomBar {
             VStack(spacing: 0) {
                 if !network.isOnline {
                     ChatNoticeBar(kind: .offline, message: String(localized: "You're offline. Ada will catch up when you're back."))
@@ -254,13 +254,9 @@ private struct JumpToLatestButton: View {
         Button(action: action) {
             Image(systemName: "arrow.down")
                 .font(.headline.weight(.semibold))
-                .foregroundStyle(AdaTheme.accent2)
-                .frame(width: 44, height: 44)
-                .background(AdaTheme.panel2, in: Circle())
-                .overlay(Circle().strokeBorder(AdaTheme.line2, lineWidth: 1))
-                .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AdaGlassCircleButtonStyle(size: 44, foreground: AdaTheme.accent2))
+        .shadow(color: .black.opacity(AdaGlass.isSupported ? 0 : 0.35), radius: 10, y: 4)
         .accessibilityLabel("Jump to latest message")
         .accessibilityIdentifier("chat.jumpToLatest")
     }
@@ -306,7 +302,7 @@ struct ChatNoticeBar: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .adaCard(cornerRadius: 12)
+        .adaGlass(kind == .error ? .wash(AdaTheme.danger) : .none, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .frame(maxWidth: AdaTheme.readingWidth)
         .padding(.horizontal, 12)
         .padding(.top, 6)

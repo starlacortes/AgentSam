@@ -58,7 +58,7 @@ struct VoiceModeView: View {
             chatList
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
-                .presentationBackground(AdaTheme.background)
+                .adaSheetBackground()
         }
         .task { await model.start() }
         .onDisappear { model.close() }
@@ -184,6 +184,7 @@ struct VoiceModeView: View {
             if keyboardOpen {
                 keyboardRow
             } else {
+                AdaGlassGroup(spacing: 24) {
                 HStack(spacing: 24) {
                     Button {
                         keyboardOpen = true
@@ -205,6 +206,7 @@ struct VoiceModeView: View {
                     .disabled(!model.showReplay || model.phase == .speaking)
                     .accessibilityLabel(t(.replay))
                     .accessibilityIdentifier("voice.replay")
+                }
                 }
             }
         }
@@ -266,8 +268,8 @@ struct VoiceModeView: View {
         .padding(.leading, 16)
         .padding(.trailing, 6)
         .padding(.vertical, 6)
-        .background(AdaTheme.panel2, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(AdaTheme.accent.opacity(typingFocused ? 0.45 : 0.2), lineWidth: 1))
+        .adaGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(AdaTheme.accent.opacity(typingFocused ? 0.45 : 0), lineWidth: 1))
     }
 
     // MARK: - Chat
@@ -297,8 +299,8 @@ struct VoiceModeView: View {
             .padding(.horizontal, 16)
             .padding(.top, 9)
             .padding(.bottom, 12)
-            .background(AdaTheme.panel, in: UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 22, style: .continuous))
-            .overlay(UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 22, style: .continuous).strokeBorder(AdaTheme.line, lineWidth: 1))
+            .contentShape(Rectangle())
+            .adaGlass(in: UnevenRoundedRectangle(topLeadingRadius: 26, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 26, style: .continuous), interactive: true)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(t(.conversation))
@@ -352,24 +354,26 @@ struct VoiceModeView: View {
     }
 }
 
-/// Round outlined buttons: close, mute, keyboard and replay.
+/// Round buttons: close, mute, keyboard and replay. Liquid Glass on iOS 26; Mute turns gold while on.
 private struct RoundControlStyle: ButtonStyle {
     var size: CGFloat
     var highlighted = false
+
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(highlighted ? AdaTheme.gold2 : (isEnabled ? AdaTheme.ink : AdaTheme.dim))
             .frame(width: size, height: size)
-            .background((highlighted ? AdaTheme.gold.opacity(0.14) : AdaTheme.panel2).opacity(configuration.isPressed ? 0.6 : 1), in: Circle())
-            .overlay(Circle().strokeBorder(highlighted ? AdaTheme.gold2.opacity(0.45) : AdaTheme.line2, lineWidth: 1))
+            .contentShape(Circle())
+            .adaGlass(highlighted ? .gold : .none, in: Circle(), interactive: true)
+            .opacity(configuration.isPressed && !AdaGlass.isSupported ? 0.7 : 1)
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 
-/// The big emerald middle button.
+/// The big emerald middle button, on emerald glass from iOS 26.
 private struct MainControlStyle: ButtonStyle {
     var listening: Bool
     @Environment(\.isEnabled) private var isEnabled
@@ -378,7 +382,9 @@ private struct MainControlStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(isEnabled ? AdaTheme.onAccent : AdaTheme.dim)
             .frame(width: 78, height: 78)
-            .background(isEnabled ? (configuration.isPressed ? AdaTheme.accent2 : AdaTheme.accent) : AdaTheme.disabledFill, in: Circle())
+            .contentShape(Circle())
+            .adaGlass(isEnabled ? .accent : .none, in: Circle(), interactive: true)
+            .opacity(configuration.isPressed && !AdaGlass.isSupported ? 0.85 : 1)
             .shadow(color: AdaTheme.accent.opacity(isEnabled ? (listening ? 0.5 : 0.3) : 0), radius: listening ? 22 : 14)
             .scaleEffect(configuration.isPressed ? 0.95 : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
@@ -418,8 +424,7 @@ private struct StatePill: View {
         .padding(.leading, 9)
         .padding(.trailing, 11)
         .padding(.vertical, 5)
-        .background(color.opacity(0.09), in: Capsule())
-        .overlay(Capsule().strokeBorder(color.opacity(0.35), lineWidth: 1))
+        .adaGlass(.wash(color), in: Capsule())
         .animation(.easeInOut(duration: 0.4), value: state)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.updatesFrequently)
@@ -457,8 +462,7 @@ private struct WorkingPill: View {
                 .padding(.leading, 11)
                 .padding(.trailing, 13)
                 .padding(.vertical, 6)
-                .background(AdaTheme.accent.opacity(0.12), in: Capsule())
-                .overlay(Capsule().strokeBorder(AdaTheme.accent.opacity(0.45), lineWidth: 1))
+                .adaGlass(.wash(AdaTheme.accent), in: Capsule())
                 .frame(maxWidth: 340)
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 .accessibilityElement(children: .combine)

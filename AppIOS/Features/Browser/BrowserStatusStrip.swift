@@ -118,9 +118,14 @@ struct BrowserMiniStrip: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(minHeight: 52)
-            .background(AdaTheme.panel2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(glance.tint.opacity(glance.needsYou ? 0.55 : 0.3), lineWidth: 1))
             .contentShape(Rectangle())
+            .adaGlass(.wash(glance.tint), in: RoundedRectangle(cornerRadius: 18, style: .continuous), interactive: true)
+            // Keeps the gold ring when the browser needs the person, so it isn't only a color change.
+            .overlay {
+                if glance.needsYou {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(glance.tint.opacity(0.55), lineWidth: 1)
+                }
+            }
         }
         .buttonStyle(.plain)
         .frame(maxWidth: AdaTheme.readingWidth)
