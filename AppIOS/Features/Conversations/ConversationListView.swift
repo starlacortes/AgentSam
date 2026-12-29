@@ -31,6 +31,8 @@ struct ConversationListView: View {
     @State private var lastOpened: UUID?
     /// Quick actions, links and the start screen chosen on first launch.
     @State private var router = AdaLaunchRouter.shared
+    @State private var showingNotifications = false
+    @State private var push = PushNotifications.shared
 
     let me: Me
     let client: any AdaAPIClientProtocol
@@ -53,6 +55,7 @@ struct ConversationListView: View {
         NavigationStack(path: $path) {
             List {
                 statusSection
+                NotificationsOffer()
                 if searching {
                     searchResults
                 } else if model.conversations.isEmpty, !model.isLoading, model.errorMessage == nil {
@@ -240,6 +243,15 @@ struct ConversationListView: View {
                 }
             }
         }
+        // A tapped notification opens its chat, on top of the list.
+        .onChange(of: push.chatToOpen, initial: true) { _, id in
+            guard let id else { return }
+            push.chatToOpen = nil
+            var fresh = NavigationPath()
+            fresh.append(id)
+            path = fresh
+        }
+        .sheet(isPresented: $showingNotifications) { NotificationSettingsView() }
     }
 
     // MARK: Sections
@@ -407,6 +419,12 @@ struct ConversationListView: View {
                 }
                 .pickerStyle(.menu)
                 .accessibilityIdentifier("conversations.startScreen")
+                Button {
+                    showingNotifications = true
+                } label: {
+                    Label(pushText("Notifications"), systemImage: "bell")
+                }
+                .accessibilityIdentifier("conversations.notifications")
                 Button("Sign out", role: .destructive) { appModel.signOut() }
                     .accessibilityIdentifier("connection.signOut")
             } label: {

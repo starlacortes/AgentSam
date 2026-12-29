@@ -597,6 +597,7 @@
 		00000000000000000000000E /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ADA_APS_ENVIRONMENT = development;
 				CODE_SIGN_ENTITLEMENTS = AppConfig/Ada.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 5;
@@ -628,6 +629,7 @@
 		00000000000000000000000F /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ADA_APS_ENVIRONMENT = production;
 				CODE_SIGN_ENTITLEMENTS = AppConfig/Ada.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 5;

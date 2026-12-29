@@ -218,7 +218,7 @@ struct ConversationView: View {
         .adaBrowser(client: client, conversationID: model.conversationID, conversation: model.conversation)
         .fullScreenCover(isPresented: $voiceOpen, onDismiss: voiceDismissed) {
             if let voiceAPI {
-                VoiceModeView(model: VoiceModeModel(conversationID: model.conversationID, conversation: model.conversation, api: voiceAPI))
+                VoiceModeView(model: VoiceModeModel(conversationID: model.conversationID, conversation: model.conversation, api: voiceAPI, autoListen: Self.voiceAutoListens))
             }
         }
         .task {
@@ -229,6 +229,13 @@ struct ConversationView: View {
             }
         }
         .onDisappear { model.stop() }
+        // Notifications about the chat on screen stay quiet; its own card or reply is in view.
+        .onAppear { PushNotifications.shared.chatAppeared(model.conversationID) }
+        .onDisappear { PushNotifications.shared.chatDisappeared(model.conversationID) }
+        // Voice mode covers the chat but is the same conversation.
+        .onChange(of: voiceOpen) { _, open in
+            open ? PushNotifications.shared.chatAppeared(model.conversationID) : PushNotifications.shared.chatDisappeared(model.conversationID)
+        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
@@ -239,6 +246,15 @@ struct ConversationView: View {
                 model.didEnterBackground()
             }
         }
+    }
+
+    /// UI tests turn off listening on open: the Simulator's microphone can time out and abort the app.
+    private static var voiceAutoListens: Bool {
+        #if DEBUG
+        !ProcessInfo.processInfo.arguments.contains("-AdaVoiceNoAutoListen")
+        #else
+        true
+        #endif
     }
 
     private func voiceDismissed() {

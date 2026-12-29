@@ -212,8 +212,21 @@ public actor ConversationStore {
         textAside.text = before.text
         textAside.speech = before.speech
         try save(conversation, persist: persist || textAside != before)
-        publish(before.status == .running && after.status != .running ? .done(after) : .message(after), to: id)
+        let finished = before.status == .running && after.status != .running
+        publish(finished ? .done(after) : .message(after), to: id)
+        if finished, let finishListener {
+            let snapshot = conversation
+            Task { await finishListener(snapshot, after) }
+        }
         return conversation
+    }
+
+    /// Called once whenever a running reply ends (complete or failed), with the chat and the final
+    /// message, for example to send a phone notification. Set by the server.
+    private var finishListener: (@Sendable (Conversation, ConversationMessage) async -> Void)?
+
+    public func setFinishListener(_ listener: (@Sendable (Conversation, ConversationMessage) async -> Void)?) {
+        finishListener = listener
     }
 
     public func reconcileInterrupted() throws {

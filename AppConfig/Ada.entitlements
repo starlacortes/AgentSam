@@ -7,5 +7,8 @@
 	<array>
 		<string>$(ADA_APP_GROUP)</string>
 	</array>
+	<!-- iPhone notifications through APNs: development for Xcode builds, production for TestFlight (ADA_APS_ENVIRONMENT). -->
+	<key>aps-environment</key>
+	<string>$(ADA_APS_ENVIRONMENT)</string>
 </dict>
 </plist>
