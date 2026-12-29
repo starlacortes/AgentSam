@@ -568,8 +568,10 @@ final class ConversationAPITests: XCTestCase {
         let first = try await createConversation()
         let second = try await createConversation()
         let access = try XCTUnwrap(app.storage[ServerContextKey.self]).access
-        let older = await access.actions.request(AgentActionRequest(ownerID: first.ownerID, conversationID: first.id, kind: .fileDelete, title: "Delete a.txt?", detail: "Test", toolName: "chat_delete_file", arguments: .object([("path", .string("a.txt"))]), fileScope: .conversation))
-        try await Task.sleep(nanoseconds: 5_000_000)
+        // Saved dates keep whole seconds, so the older request is made clearly older.
+        var olderRequest = AgentActionRequest(ownerID: first.ownerID, conversationID: first.id, kind: .fileDelete, title: "Delete a.txt?", detail: "Test", toolName: "chat_delete_file", arguments: .object([("path", .string("a.txt"))]), fileScope: .conversation)
+        olderRequest.createdAt = Date().addingTimeInterval(-120)
+        let older = await access.actions.request(olderRequest)
         let newer = await access.actions.request(AgentActionRequest(ownerID: second.ownerID, conversationID: second.id, kind: .fileDelete, title: "Delete b.txt?", detail: "Test", toolName: "chat_delete_file", arguments: .object([("path", .string("b.txt"))]), fileScope: .conversation))
         let denied = await access.actions.request(AgentActionRequest(ownerID: second.ownerID, conversationID: second.id, kind: .fileDelete, title: "Delete c.txt?", detail: "Test", toolName: "chat_delete_file", arguments: .object([("path", .string("c.txt"))]), fileScope: .conversation))
         _ = await access.actions.resolve(ownerID: second.ownerID, id: denied.id, approve: false)

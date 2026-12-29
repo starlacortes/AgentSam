@@ -42,8 +42,8 @@ struct AskAdaIntent: AppIntent {
 
     @Parameter(
         title: LocalizedStringResource("Question", table: "Launch"),
-        requestValueDialog: IntentDialog(LocalizedStringResource("What would you like to ask Ada?", table: "Launch")),
-        inputOptions: String.IntentInputOptions(capitalizationType: .sentences, multiline: true)
+        inputOptions: String.IntentInputOptions(capitalizationType: .sentences, multiline: true),
+        requestValueDialog: IntentDialog(LocalizedStringResource("What would you like to ask Ada?", table: "Launch"))
     )
     var question: String
 
