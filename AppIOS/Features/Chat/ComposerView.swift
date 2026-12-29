@@ -71,7 +71,7 @@ struct ComposerView: View {
                 .frame(minHeight: buttonSide)
                 .accessibilityIdentifier("chat.composer")
         }
-        .adaGlass(in: RoundedRectangle(cornerRadius: boxRadius, style: .continuous))
+        .adaGlass(.smoked, in: RoundedRectangle(cornerRadius: boxRadius, style: .continuous))
         // Emerald ring while typing, like the web composer.
         .overlay(
             RoundedRectangle(cornerRadius: boxRadius, style: .continuous)

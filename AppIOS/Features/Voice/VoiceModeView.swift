@@ -268,7 +268,7 @@ struct VoiceModeView: View {
         .padding(.leading, 16)
         .padding(.trailing, 6)
         .padding(.vertical, 6)
-        .adaGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .adaGlass(.smoked, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(AdaTheme.accent.opacity(typingFocused ? 0.45 : 0), lineWidth: 1))
     }
 

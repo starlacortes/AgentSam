@@ -302,7 +302,7 @@ struct ChatNoticeBar: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .adaGlass(kind == .error ? .wash(AdaTheme.danger) : .none, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .adaGlass(kind == .error ? .wash(AdaTheme.danger) : .smoked, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .frame(maxWidth: AdaTheme.readingWidth)
         .padding(.horizontal, 12)
         .padding(.top, 6)

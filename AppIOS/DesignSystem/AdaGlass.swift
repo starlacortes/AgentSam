@@ -23,6 +23,9 @@ enum AdaGlassTint: Equatable {
     case wash(Color)
     /// Gold, for a control that is switched on (Mute) or needs the person.
     case gold
+    /// Dark smoked glass for surfaces that hold text over scrolling content, like the composer,
+    /// so messages behind it don't show through and compete with what you type.
+    case smoked
 
     var color: Color? {
         switch self {
@@ -30,6 +33,7 @@ enum AdaGlassTint: Equatable {
         case .accent: AdaTheme.accent
         case .wash(let color): color.opacity(0.18)
         case .gold: AdaTheme.gold.opacity(0.4)
+        case .smoked: AdaTheme.background.opacity(0.82)
         }
     }
 
@@ -40,6 +44,7 @@ enum AdaGlassTint: Equatable {
         case .accent: AdaTheme.accent
         case .wash(let color): color.opacity(0.09)
         case .gold: AdaTheme.gold.opacity(0.14)
+        case .smoked: AdaTheme.field
         }
     }
 
@@ -49,6 +54,7 @@ enum AdaGlassTint: Equatable {
         case .accent: nil
         case .wash(let color): color.opacity(0.35)
         case .gold: AdaTheme.gold2.opacity(0.45)
+        case .smoked: AdaTheme.line2
         }
     }
 }
@@ -113,6 +119,8 @@ extension View {
     func adaBottomBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
         if #available(iOS 26, *) {
             safeAreaBar(edge: .bottom, spacing: 0, content: bar)
+                // A firmer fade than the default, so code and text don't show through around the composer.
+                .scrollEdgeEffectStyle(.hard, for: .bottom)
         } else {
             safeAreaInset(edge: .bottom, spacing: 0, content: bar)
         }
