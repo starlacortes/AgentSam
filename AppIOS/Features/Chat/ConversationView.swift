@@ -218,7 +218,7 @@ struct ConversationView: View {
         .adaBrowser(client: client, conversationID: model.conversationID, conversation: model.conversation)
         .fullScreenCover(isPresented: $voiceOpen, onDismiss: voiceDismissed) {
             if let voiceAPI {
-                VoiceModeView(model: VoiceModeModel(conversationID: model.conversationID, conversation: model.conversation, api: voiceAPI))
+                VoiceModeView(model: VoiceModeModel(conversationID: model.conversationID, conversation: model.conversation, api: voiceAPI, autoListen: Self.voiceAutoListens))
             }
         }
         .task {
@@ -239,6 +239,15 @@ struct ConversationView: View {
                 model.didEnterBackground()
             }
         }
+    }
+
+    /// UI tests turn off listening on open: the Simulator's microphone can time out and abort the app.
+    private static var voiceAutoListens: Bool {
+        #if DEBUG
+        !ProcessInfo.processInfo.arguments.contains("-AdaVoiceNoAutoListen")
+        #else
+        true
+        #endif
     }
 
     private func voiceDismissed() {
