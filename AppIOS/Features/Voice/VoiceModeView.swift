@@ -61,7 +61,14 @@ struct VoiceModeView: View {
                 .presentationBackground(AdaTheme.background)
         }
         .task { await model.start() }
-        .onDisappear { model.close() }
+        .onDisappear {
+            model.close()
+            LiveActivityController.shared.end(.voice, conversationID: model.conversationID)
+        }
+        // The Lock Screen and Dynamic Island follow along: listening, thinking, speaking, approvals.
+        .onChange(of: model.liveActivityState, initial: true) { _, state in
+            LiveActivityController.shared.update(.voice, conversationID: model.conversationID, state: state, language: model.language)
+        }
         .onChange(of: scenePhase) { _, phase in
             // Leaving the app stops the microphone and Ada's voice.
             if phase == .background { model.hush(); model.typing() }

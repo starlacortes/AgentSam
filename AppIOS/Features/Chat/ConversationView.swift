@@ -13,6 +13,8 @@ struct ConversationView: View {
     /// True while the end of the chat is on screen. Streaming text only follows along then,
     /// so someone who scrolled up to read isn't pulled back down.
     @State private var isAtBottom = true
+    /// Puts a long reply on the Lock Screen and Dynamic Island while it runs.
+    @State private var jobActivity: JobLiveActivity
 
     private static let bottomID = "chat.bottom"
 
@@ -27,6 +29,7 @@ struct ConversationView: View {
         voiceAPI = client as? any AdaVoiceAPI
         self.client = client
         _attachmentLibrary = State(initialValue: AttachmentLibrary(conversationID: conversationID, api: client as? any AttachmentFilesAPI))
+        _jobActivity = State(initialValue: JobLiveActivity(conversationID: conversationID, actionsAPI: client as? any AdaActionsAPI))
         _model = State(initialValue: ConversationModel(
             conversationID: conversationID,
             client: client,
@@ -213,7 +216,13 @@ struct ConversationView: View {
             }
         }
         .task { await model.start() }
-        .onDisappear { model.stop() }
+        .onDisappear {
+            model.stop()
+            jobActivity.stop()
+        }
+        .onChange(of: model.conversation, initial: true) { _, conversation in
+            jobActivity.observe(conversation)
+        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:

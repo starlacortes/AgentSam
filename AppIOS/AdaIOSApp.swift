@@ -7,6 +7,8 @@ struct AdaIOSApp: App {
 
     init() {
         AdaAppearance.apply()
+        // A Live Activity from an earlier launch has nothing updating it anymore.
+        LiveActivityController.shared.endLeftovers()
         #if DEBUG
         // UI tests start every launch signed out, since a token saved by an earlier test
         // points at a fixture server that has already closed.
