@@ -188,6 +188,18 @@ enum AdaAppearance {
             .font: scaled("AvenirNext-Bold", size: 32, style: .largeTitle),
         ]
         let proxy = UINavigationBar.appearance()
+        if #available(iOS 26, *), !UIAccessibility.isReduceTransparencyEnabled {
+            // Liquid Glass: no solid bar. Toolbar buttons sit on glass and the system scroll edge
+            // effect fades the content under the bar, so it stays readable without a fill.
+            let glass = bar.copy()
+            glass.configureWithTransparentBackground()
+            glass.titleTextAttributes = bar.titleTextAttributes
+            glass.largeTitleTextAttributes = bar.largeTitleTextAttributes
+            proxy.standardAppearance = glass
+            proxy.compactAppearance = glass
+            proxy.scrollEdgeAppearance = glass
+            return
+        }
         proxy.standardAppearance = bar
         proxy.compactAppearance = bar
         let edge = bar.copy()

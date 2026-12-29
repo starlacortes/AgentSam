@@ -117,7 +117,7 @@ struct NewChatView: View {
                 .accessibilityIdentifier("newChat.project")
             }
         }
-        .safeAreaInset(edge: .bottom) {
+        .adaBottomBar {
             VStack(spacing: 0) {
                 if !network.isOnline {
                     ChatNoticeBar(kind: .offline, message: String(localized: "You're offline. You can send once you're back."))

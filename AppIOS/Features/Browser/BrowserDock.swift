@@ -41,7 +41,7 @@ struct BrowserDock: ViewModifier {
     private func docked(_ content: Content, model: BrowserModel) -> some View {
         @Bindable var model = model
         return content
-            .safeAreaInset(edge: .top, spacing: 0) {
+            .adaTopBar {
                 if model.showsMiniStrip {
                     BrowserMiniStrip(glance: model.glance) {
                         detent = BrowserDock.halfDetent
@@ -82,10 +82,9 @@ struct BrowserDock: ViewModifier {
                 BrowserSheet(model: model, detent: $detent)
                     .presentationDetents([BrowserDock.halfDetent, .large], selection: $detent)
                     .presentationBackgroundInteraction(.enabled(upThrough: BrowserDock.halfDetent))
-                    .presentationBackground(AdaTheme.background)
+                    .adaSheetBackground(cornerRadius: 24)
                     .presentationDragIndicator(.visible)
                     .presentationContentInteraction(.scrolls)
-                    .presentationCornerRadius(24)
                     .preferredColorScheme(.dark)
             }
             .task { await model.start() }
