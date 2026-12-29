@@ -133,6 +133,55 @@ final class ChatListUITests: XCTestCase {
         XCTAssertEqual(server.counts.created, 1)
     }
 
+    func testFirstLaunchAsksHowAdaOpens() throws {
+        let app = launch(askStartScreen: true)
+        let voice = app.buttons["startScreen.voice"]
+        XCTAssertTrue(voice.waitForExistence(timeout: 15))
+        dismissSavePasswordSheet(app, timeout: 2)
+        XCTAssertTrue(voice.isSelected, "Voice chat is the default")
+        attachScreenshot(app, named: "launch-1-choice-voice")
+
+        app.buttons["startScreen.newChat"].tap()
+        XCTAssertTrue(app.buttons["startScreen.newChat"].isSelected)
+        attachScreenshot(app, named: "launch-2-choice-new-chat")
+        app.buttons["startScreen.continue"].tap()
+        XCTAssertTrue(app.staticTexts["Where we left off"].waitForExistence(timeout: 10))
+        attachScreenshot(app, named: "launch-3-opened-new-chat")
+    }
+
+    func testFirstLaunchChoiceInSpanish() throws {
+        let app = launch(language: "es", askStartScreen: true)
+        XCTAssertTrue(app.staticTexts["¿Cómo quieres que se abra Ada?"].waitForExistence(timeout: 15))
+        dismissSavePasswordSheet(app, timeout: 2)
+        XCTAssertTrue(app.buttons["startScreen.voice"].isSelected)
+        attachScreenshot(app, named: "launch-es-1-choice")
+    }
+
+    func testTalkToAdaOpensVoiceAndAnUnusedChatIsDeleted() throws {
+        // Voice mode opens without the microphone here: the Simulator's audio input can time out and abort the app.
+        let app = launch(extraArguments: ["-AdaVoiceNoAutoListen"])
+        let list = app.staticTexts["Fix the onboarding email copy"]
+        XCTAssertTrue(list.waitForExistence(timeout: 15))
+        dismissSavePasswordSheet(app, timeout: 1)
+        app.buttons["conversations.voice"].tap()
+        let close = app.buttons["voice.close"]
+        let deadline = Date().addingTimeInterval(20)
+        while Date() < deadline, !close.exists {
+            allowPermissionAlerts()
+            _ = close.waitForExistence(timeout: 1)
+        }
+        XCTAssertTrue(close.exists)
+        allowPermissionAlerts()
+        XCTAssertEqual(server.counts.created, 1)
+        attachScreenshot(app, named: "launch-4-voice")
+
+        close.tap()
+        XCTAssertTrue(list.waitForExistence(timeout: 10))
+        let deleted = Date().addingTimeInterval(5)
+        while Date() < deleted, server.counts.deleted == 0 { Thread.sleep(forTimeInterval: 0.2) }
+        XCTAssertEqual(server.counts.deleted, 1, "A voice chat nobody spoke in is deleted again")
+    }
+
     func testChatListFollowsSpanish() throws {
         let app = launch(language: "es")
         XCTAssertTrue(app.staticTexts["Fix the onboarding email copy"].waitForExistence(timeout: 15))
@@ -150,9 +199,10 @@ final class ChatListUITests: XCTestCase {
 
     // MARK: Helpers
 
-    private func launch(language: String? = nil) -> XCUIApplication {
+    private func launch(language: String? = nil, askStartScreen: Bool = false, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["-AdaResetConnection", "-AdaResetReadState"]
+        app.launchArguments += ["-AdaResetConnection", "-AdaResetReadState"] + extraArguments
+        if askStartScreen { app.launchArguments.append("-AdaAskStartScreen") }
         if let language {
             app.launchArguments += ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "es" ? "es_ES" : "en_US"]
         }
@@ -181,6 +231,15 @@ final class ChatListUITests: XCTestCase {
         tokenField.typeText("fictional-ui-test-token")
         app.buttons["connection.connect"].tap()
         dismissSavePasswordSheet(app)
+    }
+
+    /// Voice mode asks for the microphone and speech recognition the first time.
+    private func allowPermissionAlerts() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for label in ["Allow", "OK", "Permitir", "Aceptar"] where springboard.buttons[label].exists {
+            springboard.buttons[label].tap()
+            return
+        }
     }
 
     /// The Save Password sheet can show inside the app itself, and up to several seconds after Connect,

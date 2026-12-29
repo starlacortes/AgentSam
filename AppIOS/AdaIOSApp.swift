@@ -15,6 +15,12 @@ struct AdaIOSApp: App {
         if ProcessInfo.processInfo.arguments.contains("-AdaResetConnection") {
             try? KeychainTokenStore().removeToken()
             UserDefaultsServerURLStore().saveServerURL("")
+            // Tests open the chat list unless they test the first-launch choice itself.
+            if ProcessInfo.processInfo.arguments.contains("-AdaAskStartScreen") {
+                StartScreenStore().reset()
+            } else {
+                StartScreenStore().save(.chats)
+            }
         }
         #endif
     }
@@ -63,16 +69,25 @@ struct RootView: View {
             return nil
         }
         .task {
-            await model.restore()
+            AdaLaunchRouter.installQuickActions()
+            // Shares first, so a share that opened the app wins over the start screen.
             model.checkForShares()
+            await model.restore()
+        }
+        // The share extension opens Ada with ada-share://share after saving what was shared;
+        // ada-share://voice and ada-share://new open voice chat or a new chat.
+        .onOpenURL { url in
+            if let route = AdaLaunchRoute(url: url) {
+                AdaLaunchRouter.shared.request(route)
+            } else {
+                model.checkForShares()
+            }
         }
         // Signed in: keep this iPhone's notification address current with Ada.
         .onChange(of: model.state, initial: true) { _, state in
             guard case .connected = state, let api = model.makeAPIClient() as? any AdaPushAPI else { return }
             PushNotifications.shared.connected(api: api)
         }
-        // The share extension opens Ada with ada-share://share after saving what was shared.
-        .onOpenURL { _ in model.checkForShares() }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             model.checkForShares()

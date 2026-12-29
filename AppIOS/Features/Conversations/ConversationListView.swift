@@ -4,6 +4,8 @@ import SwiftUI
 enum ChatListRoute: Hashable {
     /// A chat that isn't saved yet. `token` makes each New chat its own screen.
     case newChat(project: String, token: UUID = UUID())
+    /// Talk to Ada: a new chat that opens straight into voice mode.
+    case voiceChat(project: String, token: UUID = UUID())
     case archived
 }
 
@@ -25,6 +27,8 @@ struct ConversationListView: View {
     @State private var newProjectName = ""
     /// The chat last opened, marked read again once the list catches up after it closes.
     @State private var lastOpened: UUID?
+    /// Quick actions, links and the start screen chosen on first launch.
+    @State private var router = AdaLaunchRouter.shared
     @State private var showingNotifications = false
     @State private var push = PushNotifications.shared
 
@@ -119,6 +123,13 @@ struct ConversationListView: View {
                         replyCompleted: { await model.refresh() },
                         openChat: { path.append($0) }
                     )
+                case .voiceChat(let project, _):
+                    VoiceChatLaunchView(
+                        projectName: project,
+                        client: client,
+                        authenticationFailed: { appModel.authenticationFailed() },
+                        replyCompleted: { await model.refresh() }
+                    )
                 case .archived:
                     ArchivedChatsView(library: library, list: model)
                 }
@@ -136,6 +147,7 @@ struct ConversationListView: View {
             }
             .task {
                 model.setAuthenticationFailedHandler { appModel.authenticationFailed() }
+                router.connected(hasIncomingShare: appModel.incomingShare != nil)
                 await model.refresh()
             }
             .onChange(of: network.isOnline) { _, online in
@@ -202,6 +214,18 @@ struct ConversationListView: View {
         }
         // On the NavigationStack, not the list, so a share also opens while a chat is on screen.
         .onChange(of: appModel.incomingShare?.id, initial: true) { _, _ in openIncomingShare() }
+        .onChange(of: router.pending, initial: true) { _, _ in openLaunchRoute() }
+        .fullScreenCover(isPresented: Binding(get: { router.asksForStartScreen }, set: { _ in })) {
+            StartScreenChoiceView { screen in
+                router.choose(screen)
+                // Open it once this screen has slid away, so voice mode isn't presented over a closing screen.
+                guard let route = screen.route else { return }
+                Task {
+                    try? await Task.sleep(for: .milliseconds(450))
+                    router.request(route, instant: true)
+                }
+            }
+        }
         // A tapped notification opens its chat, on top of the list.
         .onChange(of: push.chatToOpen, initial: true) { _, id in
             guard let id else { return }
@@ -368,6 +392,16 @@ struct ConversationListView: View {
                         Label("Archived chats", systemImage: "archivebox")
                     }
                 }
+                Picker(selection: Binding(get: { router.startScreen }, set: { router.choose($0) })) {
+                    ForEach(StartScreen.allCases) { screen in
+                        Label(screen.title, systemImage: screen.systemImage).tag(screen)
+                    }
+                } label: {
+                    Label("Start Ada with", systemImage: "arrow.up.forward.app")
+                    Text(router.startScreen.title)
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("conversations.startScreen")
                 Button {
                     showingNotifications = true
                 } label: {
@@ -381,6 +415,16 @@ struct ConversationListView: View {
                     .accessibilityLabel("Account")
             }
             .accessibilityIdentifier("conversations.account")
+        }
+        if client is any AdaVoiceAPI {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { talkToAda() } label: {
+                    Image(systemName: "waveform")
+                        .accessibilityLabel(VoiceText.openVoice.text())
+                }
+                .accessibilityHint(Text("Starts a new voice chat"))
+                .accessibilityIdentifier("conversations.voice")
+            }
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
@@ -422,6 +466,28 @@ struct ConversationListView: View {
 
     private func newChat(in project: String) {
         path.append(ChatListRoute.newChat(project: project))
+    }
+
+    private func talkToAda() {
+        path.append(ChatListRoute.voiceChat(project: projectFilter ?? "Personal"))
+    }
+
+    /// Opens what a quick action, a link or the start screen asked for. A launch opens it without the push
+    /// animation, so Ada seems to start right there.
+    private func openLaunchRoute() {
+        guard router.pending != nil, router.asksForStartScreen == false else { return }
+        let instant = router.pendingIsLaunch
+        guard let route = router.take() else { return }
+        let destination: ChatListRoute = switch route {
+        case .voice: .voiceChat(project: "Personal")
+        case .newChat: .newChat(project: "Personal")
+        }
+        var transaction = Transaction()
+        transaction.disablesAnimations = instant
+        withTransaction(transaction) {
+            path = NavigationPath()
+            path.append(destination)
+        }
     }
 
     private func startRename(_ conversation: ConversationSummary) {
