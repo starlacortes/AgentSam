@@ -586,7 +586,7 @@ final class VoiceModeModel {
         LiveActivityFeed.voice(phase: phase, rest: rest, failed: error != nil, activity: activity, approval: pendingAction, since: turnStartedAt)
     }
 
-    static func currentActivity(of message: ConversationMessage) -> String? {
+    nonisolated static func currentActivity(of message: ConversationMessage) -> String? {
         message.steps?.last(where: { $0.state == "working" })?.label
             ?? message.activity.last(where: { $0.state != "done" })?.summary
     }
