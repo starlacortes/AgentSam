@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct AdaIOSApp: App {
+    /// Hands Apple's notification token to Ada and sets up Approve / Deny on notifications.
     @UIApplicationDelegateAdaptor(AdaAppDelegate.self) private var appDelegate
     @State private var model = AppModel()
     @State private var network = NetworkMonitor()
@@ -82,9 +83,15 @@ struct RootView: View {
                 model.checkForShares()
             }
         }
+        // Signed in: keep this iPhone's notification address current with Ada.
+        .onChange(of: model.state, initial: true) { _, state in
+            guard case .connected = state, let api = model.makeAPIClient() as? any AdaPushAPI else { return }
+            PushNotifications.shared.connected(api: api)
+        }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             model.checkForShares()
+            PushNotifications.shared.clearExpiredApprovals()
             if case .unreachable = model.state { Task { await model.retryRestore() } }
         }
         // Back online after a launch that couldn't reach Ada: try the saved connection again.

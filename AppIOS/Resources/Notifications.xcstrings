@@ -1,0 +1,296 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Ada tells you when she needs your approval, when a job or an automation is done, and when she replies while you're away from the chat.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ada te avisa cuando necesita tu aprobación, cuando termina un trabajo o una automatización, y cuando responde mientras no estás en el chat."
+          }
+        }
+      }
+    },
+    "Ada's server couldn't deliver the test. Try again in a minute.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El servidor de Ada no pudo enviar la prueba. Inténtalo de nuevo en un minuto."
+          }
+        }
+      }
+    },
+    "Approvals": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobaciones"
+          }
+        }
+      }
+    },
+    "Approve": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprobar"
+          }
+        }
+      }
+    },
+    "Approve or deny right from the notification.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprueba o rechaza desde la propia notificación."
+          }
+        }
+      }
+    },
+    "Automations": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatizaciones"
+          }
+        }
+      }
+    },
+    "Couldn't answer Ada": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo responder a Ada"
+          }
+        }
+      }
+    },
+    "Deny": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechazar"
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listo"
+          }
+        }
+      }
+    },
+    "Finished jobs": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabajos terminados"
+          }
+        }
+      }
+    },
+    "Get a notification when Ada needs your approval or finishes a job.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recibe una notificación cuando Ada necesite tu aprobación o termine un trabajo."
+          }
+        }
+      }
+    },
+    "Not approved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se aprobó"
+          }
+        }
+      }
+    },
+    "Not denied": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se rechazó"
+          }
+        }
+      }
+    },
+    "Not now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no"
+          }
+        }
+      }
+    },
+    "Not while that chat is open on this iPhone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No mientras ese chat esté abierto en este iPhone."
+          }
+        }
+      }
+    },
+    "Notifications": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notificaciones"
+          }
+        }
+      }
+    },
+    "Notifications are off for Ada in iPhone Settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las notificaciones de Ada están desactivadas en Ajustes del iPhone."
+          }
+        }
+      }
+    },
+    "Off shows only \"Ada replied\" or \"Ada needs your approval\".": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivado, solo muestra «Ada respondió» o «Ada necesita tu aprobación»."
+          }
+        }
+      }
+    },
+    "Open Ada and sign in, then answer the request in the chat.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre Ada e inicia sesión, y luego responde la solicitud en el chat."
+          }
+        }
+      }
+    },
+    "Open Settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Ajustes"
+          }
+        }
+      }
+    },
+    "Replies": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Respuestas"
+          }
+        }
+      }
+    },
+    "Send a test notification": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar una notificación de prueba"
+          }
+        }
+      }
+    },
+    "Sent. It can take a few seconds to arrive.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviada. Puede tardar unos segundos en llegar."
+          }
+        }
+      }
+    },
+    "Show previews": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar vistas previas"
+          }
+        }
+      }
+    },
+    "Tell me about": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avísame de"
+          }
+        }
+      }
+    },
+    "This iPhone couldn't get a notification address from Apple. Check that it's online, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este iPhone no pudo obtener una dirección de notificaciones de Apple. Comprueba que tenga conexión e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "This request was already answered or has expired.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta solicitud ya se respondió o caducó."
+          }
+        }
+      }
+    },
+    "Turn on": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar"
+          }
+        }
+      }
+    },
+    "When a scheduled or triggered run ends.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando termina una ejecución programada o activada."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
