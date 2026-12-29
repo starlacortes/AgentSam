@@ -9,6 +9,8 @@ struct AdaIOSApp: App {
 
     init() {
         AdaAppearance.apply()
+        // A Live Activity from an earlier launch has nothing updating it anymore.
+        LiveActivityController.shared.endLeftovers()
         // Siri, Shortcuts, the Action button and Control Center controls open Ada through the same router as links.
         AdaIntentHandoff.handler = { url in
             if let route = AdaLaunchRoute(url: url) { AdaLaunchRouter.shared.request(route) }

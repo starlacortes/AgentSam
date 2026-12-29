@@ -7,6 +7,7 @@ import WidgetKit
 struct AdaWidgetsBundle: WidgetBundle {
     var body: some Widget {
         AdaWidget()
+        AdaLiveActivityWidget()
         if #available(iOS 18.0, *) {
             TalkToAdaControl()
             NewChatControl()

@@ -17,6 +17,8 @@ struct ConversationView: View {
     /// True while the end of the chat is on screen. Streaming text only follows along then,
     /// so someone who scrolled up to read isn't pulled back down.
     @State private var isAtBottom = true
+    /// Puts a long reply on the Lock Screen and Dynamic Island while it runs.
+    @State private var jobActivity: JobLiveActivity
     @State private var voiceAutoOpened = false
 
     private static let bottomID = "chat.bottom"
@@ -36,6 +38,7 @@ struct ConversationView: View {
         self.voiceClosed = voiceClosed
         self.client = client
         _attachmentLibrary = State(initialValue: AttachmentLibrary(conversationID: conversationID, api: client as? any AttachmentFilesAPI))
+        _jobActivity = State(initialValue: JobLiveActivity(conversationID: conversationID, actionsAPI: client as? any AdaActionsAPI))
         _model = State(initialValue: ConversationModel(
             conversationID: conversationID,
             client: client,
@@ -228,7 +231,13 @@ struct ConversationView: View {
                 voiceOpen = true
             }
         }
-        .onDisappear { model.stop() }
+        .onDisappear {
+            model.stop()
+            jobActivity.stop()
+        }
+        .onChange(of: model.conversation, initial: true) { _, conversation in
+            jobActivity.observe(conversation)
+        }
         // Notifications about the chat on screen stay quiet; its own card or reply is in view.
         .onAppear { PushNotifications.shared.chatAppeared(model.conversationID) }
         .onDisappear { PushNotifications.shared.chatDisappeared(model.conversationID) }

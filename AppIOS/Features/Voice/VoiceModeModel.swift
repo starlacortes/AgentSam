@@ -40,6 +40,8 @@ final class VoiceModeModel {
     /// An approval Ada is waiting on. Voice mode asks out loud and listens for a clear yes or no.
     private(set) var pendingAction: ActionRequest?
     private(set) var decidingAction = false
+    /// When the current turn was sent, for the Live Activity's timer.
+    private(set) var turnStartedAt = Date()
     /// True while the next thing they say answers the approval instead of being sent to Ada.
     private(set) var awaitingDecision = false
 
@@ -441,6 +443,7 @@ final class VoiceModeModel {
         said = text
         transcript = ""
         error = nil
+        turnStartedAt = Date()
         phase = .thinking
         VoiceHaptics.sent()
         defer {
@@ -578,7 +581,12 @@ final class VoiceModeModel {
     }
     #endif
 
-    static func currentActivity(of message: ConversationMessage) -> String? {
+    /// What the Lock Screen Live Activity shows for voice mode right now; nil before the first turn.
+    var liveActivityState: AdaActivityAttributes.ContentState? {
+        LiveActivityFeed.voice(phase: phase, rest: rest, failed: error != nil, activity: activity, approval: pendingAction, since: turnStartedAt)
+    }
+
+    nonisolated static func currentActivity(of message: ConversationMessage) -> String? {
         message.steps?.last(where: { $0.state == "working" })?.label
             ?? message.activity.last(where: { $0.state != "done" })?.summary
     }
