@@ -179,6 +179,12 @@ func accessRoutes(_ api: RoutesBuilder, ctx: ServerContext) {
         return try req.json(await ctx.access.audit.entries(ownerID: owner))
     }
 
+    // Open approval requests across every chat, newest first: the iPhone widget and "What's waiting?" read this.
+    api.get("actions", "pending") { req async throws -> Response in
+        let owner = try req.requirePrincipal().conversationOwnerID
+        return try req.json(await ctx.access.actions.pending(ownerID: owner, limit: 20))
+    }
+
     api.get("conversations", ":id", "actions") { req async throws -> Response in
         let conversation = try await conversation(req)
         return try req.json(await ctx.access.actions.list(ownerID: conversation.ownerID, conversationID: conversation.id))

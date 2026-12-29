@@ -6,6 +6,8 @@ enum ChatListRoute: Hashable {
     case newChat(project: String, token: UUID = UUID())
     /// Talk to Ada: a new chat that opens straight into voice mode.
     case voiceChat(project: String, token: UUID = UUID())
+    /// Ask Ada from Siri or Shortcuts: a new chat that sends the question as soon as it opens.
+    case ask(project: String, question: String, token: UUID = UUID())
     case archived
 }
 
@@ -123,6 +125,20 @@ struct ConversationListView: View {
                         replyCompleted: { await model.refresh() },
                         openChat: { path.append($0) }
                     )
+                case .ask(let project, let question, _):
+                    NewChatView(
+                        projectName: project,
+                        projects: projects.map(\.name),
+                        client: client,
+                        question: question,
+                        authenticationFailed: { appModel.authenticationFailed() },
+                        started: { conversation in
+                            model.upsert(conversation.summary)
+                            opened(conversation.id)
+                        },
+                        replyCompleted: { await model.refresh() },
+                        openChat: { path.append($0) }
+                    )
                 case .voiceChat(let project, _):
                     VoiceChatLaunchView(
                         projectName: project,
@@ -149,6 +165,7 @@ struct ConversationListView: View {
                 model.setAuthenticationFailedHandler { appModel.authenticationFailed() }
                 router.connected(hasIncomingShare: appModel.incomingShare != nil)
                 await model.refresh()
+                await AdaWidgetSync.refresh(using: client)
             }
             .onChange(of: network.isOnline) { _, online in
                 if online { Task { await model.refresh() } }
@@ -478,15 +495,16 @@ struct ConversationListView: View {
         guard router.pending != nil, router.asksForStartScreen == false else { return }
         let instant = router.pendingIsLaunch
         guard let route = router.take() else { return }
-        let destination: ChatListRoute = switch route {
-        case .voice: .voiceChat(project: "Personal")
-        case .newChat: .newChat(project: "Personal")
-        }
         var transaction = Transaction()
         transaction.disablesAnimations = instant
         withTransaction(transaction) {
             path = NavigationPath()
-            path.append(destination)
+            switch route {
+            case .voice: path.append(ChatListRoute.voiceChat(project: "Personal"))
+            case .newChat: path.append(ChatListRoute.newChat(project: "Personal"))
+            case .ask(let question): path.append(ChatListRoute.ask(project: "Personal", question: question))
+            case .conversation(let id): path.append(id)
+            }
         }
     }
 
@@ -502,6 +520,7 @@ struct ConversationListView: View {
 
     private func refresh() async {
         await model.refresh()
+        await AdaWidgetSync.refresh(using: client)
         // What the person just read counts as read, even if the reply finished a moment later.
         if let lastOpened, let chat = model.conversations.first(where: { $0.id == lastOpened }), !chat.running {
             library.markSeen(lastOpened, at: max(Date(), chat.updatedAt))

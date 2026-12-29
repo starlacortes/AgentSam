@@ -6,6 +6,8 @@ struct NewChatView: View {
     @Environment(NetworkMonitor.self) private var network
     @State private var model: NewChatModel
     @State private var managingCards = false
+    /// A question from Siri or Shortcuts ("Ask Ada"), sent once as the screen opens.
+    @State private var question: String?
 
     let client: any AdaAPIClientProtocol
     let projects: [String]
@@ -19,6 +21,7 @@ struct NewChatView: View {
         projectName: String,
         projects: [String],
         client: any AdaAPIClientProtocol,
+        question: String? = nil,
         authenticationFailed: @escaping () -> Void,
         started: @escaping (Conversation) -> Void,
         replyCompleted: @escaping () async -> Void,
@@ -30,6 +33,7 @@ struct NewChatView: View {
         self.started = started
         self.replyCompleted = replyCompleted
         self.openChat = openChat
+        _question = State(initialValue: question)
         _model = State(initialValue: NewChatModel(
             projectName: projectName,
             client: client,
@@ -137,7 +141,14 @@ struct NewChatView: View {
         .sensoryFeedback(trigger: model.isSending) { old, new in !old && new ? .impact(weight: .light) : nil }
         .sensoryFeedback(.selection, trigger: model.draft.isEmpty)
         .sensoryFeedback(trigger: model.errorMessage) { old, new in old == nil && new != nil ? .error : nil }
-        .task { await model.load() }
+        .task {
+            if let question = question?.trimmingCharacters(in: .whitespacesAndNewlines), !question.isEmpty {
+                self.question = nil
+                model.draft = question
+                send()
+            }
+            await model.load()
+        }
     }
 
     private var hero: some View {
