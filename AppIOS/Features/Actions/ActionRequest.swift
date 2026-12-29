@@ -42,7 +42,7 @@ extension AdaAPIClient: AdaActionsAPI {
         return try Self.decodeActions(data)
     }
 
-    private static func decodeActions(_ data: Data) throws -> [ActionRequest] {
+    static func decodeActions(_ data: Data) throws -> [ActionRequest] {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
             let text = try decoder.singleValueContainer().decode(String.self)

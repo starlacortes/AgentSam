@@ -179,7 +179,7 @@ final class AppModel {
         }
     }
 
-    private static var allowsLocalHTTP: Bool {
+    static var allowsLocalHTTP: Bool {
         #if DEBUG
         true
         #else

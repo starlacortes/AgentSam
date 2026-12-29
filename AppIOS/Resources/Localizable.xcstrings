@@ -290,6 +290,36 @@
         }
       }
     },
+    "Ada opens a new chat, ready to type." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada abre un chat nuevo, listo para escribir."
+          }
+        }
+      }
+    },
+    "Ada opens listening, ready to talk." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada se abre escuchando, lista para hablar."
+          }
+        }
+      }
+    },
+    "Ada opens your list of chats." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ada abre tu lista de chats."
+          }
+        }
+      }
+    },
     "Ada rejected the request (HTTP %lld)." : {
       "localizations" : {
         "es" : {
@@ -1370,6 +1400,16 @@
         }
       }
     },
+    "How should Ada open?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cómo quieres que se abra Ada?"
+          }
+        }
+      }
+    },
     "In Ada on the web, open Account → App tokens and create a token for this iPhone. You can revoke it there at any time." : {
       "localizations" : {
         "es" : {
@@ -2190,6 +2230,16 @@
         }
       }
     },
+    "Pick what you see each time you open the app." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige lo que ves cada vez que abres la app."
+          }
+        }
+      }
+    },
     "Previous 30 days" : {
       "localizations" : {
         "es" : {
@@ -2326,6 +2376,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Decisiones recientes"
+          }
+        }
+      }
+    },
+    "Recommended" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recomendado"
           }
         }
       }
@@ -2710,6 +2770,26 @@
         }
       }
     },
+    "Start Ada with" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Ada con"
+          }
+        }
+      }
+    },
+    "Start a chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar un chat"
+          }
+        }
+      }
+    },
     "Start a chat in" : {
       "localizations" : {
         "es" : {
@@ -2726,6 +2806,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empezar una conversación"
+          }
+        }
+      }
+    },
+    "Start a voice chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza un chat de voz"
           }
         }
       }
@@ -2760,6 +2850,16 @@
         }
       }
     },
+    "Start talking" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar a hablar"
+          }
+        }
+      }
+    },
     "Start the conversation" : {
       "localizations" : {
         "es" : {
@@ -2776,6 +2876,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empieza con una pregunta"
+          }
+        }
+      }
+    },
+    "Starting voice chat…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciando el chat de voz…"
+          }
+        }
+      }
+    },
+    "Starts a new voice chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia un chat de voz nuevo"
           }
         }
       }
@@ -2856,6 +2976,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hacer foto"
+          }
+        }
+      }
+    },
+    "Talk to Ada" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hablar con Ada"
           }
         }
       }
@@ -3180,6 +3310,16 @@
         }
       }
     },
+    "Voice chat" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat de voz"
+          }
+        }
+      }
+    },
     "Waiting for your approval" : {
       "localizations" : {
         "es" : {
@@ -3430,6 +3570,16 @@
         }
       }
     },
+    "You can change this any time in the account menu, under Start Ada with." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes cambiarlo cuando quieras en el menú de la cuenta, en Abrir Ada con."
+          }
+        }
+      }
+    },
     "You get a private address. Anything that sends a POST to it starts a run, with the request body attached. Keep the address secret." : {
       "localizations" : {
         "es" : {
@@ -3526,6 +3676,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu asistente, estés donde estés."
+          }
+        }
+      }
+    },
+    "Your chats" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus chats"
           }
         }
       }

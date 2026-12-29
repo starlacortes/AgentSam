@@ -3,7 +3,7 @@ import Foundation
 
 /// The Lock Screen and Dynamic Island Live Activity: what Ada is doing in one chat, during voice mode
 /// or while she works on a longer job. Compiled into the app (which starts and updates it) and the
-/// AdaWidgets extension (which draws it). Only short status text goes in here, never message content.
+/// AdaWidgets extension (which draws it, AppWidgets/AdaLiveActivityWidget.swift). Only short status text goes in here, never message content.
 struct AdaActivityAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable, Sendable {
         enum Phase: String, Codable, Hashable, Sendable {

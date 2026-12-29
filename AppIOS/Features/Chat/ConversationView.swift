@@ -5,6 +5,10 @@ struct ConversationView: View {
     @Environment(NetworkMonitor.self) private var network
     @State private var model: ConversationModel
     @State private var voiceOpen = false
+    /// Opened from Talk to Ada: voice mode comes up as soon as the chat has loaded.
+    private let opensVoice: Bool
+    /// Voice mode closed; true when the chat is still empty, so a voice chat nobody spoke in can go.
+    private let voiceClosed: ((Bool) -> Void)?
     /// Photos and files on the chat's messages, and Quick Look for them.
     @State private var attachmentLibrary: AttachmentLibrary
     @State private var dropTargeted = false
@@ -15,6 +19,7 @@ struct ConversationView: View {
     @State private var isAtBottom = true
     /// Puts a long reply on the Lock Screen and Dynamic Island while it runs.
     @State private var jobActivity: JobLiveActivity
+    @State private var voiceAutoOpened = false
 
     private static let bottomID = "chat.bottom"
 
@@ -24,9 +29,13 @@ struct ConversationView: View {
         authenticationFailed: @escaping () -> Void,
         replyCompleted: @escaping () async -> Void,
         share: IncomingShare? = nil,
-        shareSent: @escaping (String) -> Void = { _ in }
+        shareSent: @escaping (String) -> Void = { _ in },
+        opensVoice: Bool = false,
+        voiceClosed: ((Bool) -> Void)? = nil
     ) {
         voiceAPI = client as? any AdaVoiceAPI
+        self.opensVoice = opensVoice
+        self.voiceClosed = voiceClosed
         self.client = client
         _attachmentLibrary = State(initialValue: AttachmentLibrary(conversationID: conversationID, api: client as? any AttachmentFilesAPI))
         _jobActivity = State(initialValue: JobLiveActivity(conversationID: conversationID, actionsAPI: client as? any AdaActionsAPI))
@@ -210,12 +219,18 @@ struct ConversationView: View {
             if online { Task { await model.refresh() } }
         }
         .adaBrowser(client: client, conversationID: model.conversationID, conversation: model.conversation)
-        .fullScreenCover(isPresented: $voiceOpen, onDismiss: { Task { await model.refresh() } }) {
+        .fullScreenCover(isPresented: $voiceOpen, onDismiss: voiceDismissed) {
             if let voiceAPI {
                 VoiceModeView(model: VoiceModeModel(conversationID: model.conversationID, conversation: model.conversation, api: voiceAPI))
             }
         }
-        .task { await model.start() }
+        .task {
+            await model.start()
+            if opensVoice, voiceAPI != nil, model.conversation != nil, !voiceAutoOpened {
+                voiceAutoOpened = true
+                voiceOpen = true
+            }
+        }
         .onDisappear {
             model.stop()
             jobActivity.stop()
@@ -232,6 +247,14 @@ struct ConversationView: View {
             @unknown default:
                 model.didEnterBackground()
             }
+        }
+    }
+
+    private func voiceDismissed() {
+        Task {
+            await model.refresh()
+            // Unknown (the chat didn't load) counts as not empty, so nothing is deleted by mistake.
+            voiceClosed?(model.conversation.map { $0.messages.isEmpty } ?? false)
         }
     }
 

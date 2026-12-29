@@ -2,7 +2,7 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-/// Ada's Live Activity on the Lock Screen and in the Dynamic Island: one glance says whether she is
+/// Ada’s Live Activity on the Lock Screen and in the Dynamic Island: one glance says whether she is
 /// listening, thinking, speaking, working on a step, waiting for your OK, or done.
 struct AdaLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {

@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct AdaIOSApp: App {
+    @UIApplicationDelegateAdaptor(AdaAppDelegate.self) private var appDelegate
     @State private var model = AppModel()
     @State private var network = NetworkMonitor()
 
@@ -9,12 +10,22 @@ struct AdaIOSApp: App {
         AdaAppearance.apply()
         // A Live Activity from an earlier launch has nothing updating it anymore.
         LiveActivityController.shared.endLeftovers()
+        // Siri, Shortcuts, the Action button and Control Center controls open Ada through the same router as links.
+        AdaIntentHandoff.handler = { url in
+            if let route = AdaLaunchRoute(url: url) { AdaLaunchRouter.shared.request(route) }
+        }
         #if DEBUG
         // UI tests start every launch signed out, since a token saved by an earlier test
         // points at a fixture server that has already closed.
         if ProcessInfo.processInfo.arguments.contains("-AdaResetConnection") {
             try? KeychainTokenStore().removeToken()
             UserDefaultsServerURLStore().saveServerURL("")
+            // Tests open the chat list unless they test the first-launch choice itself.
+            if ProcessInfo.processInfo.arguments.contains("-AdaAskStartScreen") {
+                StartScreenStore().reset()
+            } else {
+                StartScreenStore().save(.chats)
+            }
         }
         #endif
     }
@@ -63,21 +74,52 @@ struct RootView: View {
             return nil
         }
         .task {
-            await model.restore()
+            AdaLaunchRouter.installQuickActions()
+            // Shares first, so a share that opened the app wins over the start screen.
             model.checkForShares()
+            takeLinkFromExtension()
+            await model.restore()
         }
-        // The share extension opens Ada with ada-share://share after saving what was shared.
-        .onOpenURL { _ in model.checkForShares() }
+        // The share extension opens Ada with ada-share://share after saving what was shared;
+        // ada-share://voice and ada-share://new open voice chat or a new chat.
+        .onOpenURL { url in
+            if let route = AdaLaunchRoute(url: url) {
+                AdaLaunchRouter.shared.request(route)
+            } else {
+                model.checkForShares()
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
+            // Leaving the app: bring the widget up to date with any approvals answered here.
+            if phase == .background { refreshWidgets() }
             guard phase == .active else { return }
             model.checkForShares()
+            takeLinkFromExtension()
             if case .unreachable = model.state { Task { await model.retryRestore() } }
+            refreshWidgets()
+        }
+        .onChange(of: model.state) { _, state in
+            if case .disconnected = state, !model.hasSavedToken { AdaWidgetSync.signedOut() }
         }
         // Back online after a launch that couldn't reach Ada: try the saved connection again.
         .onChange(of: network.isOnline) { _, online in
             guard online, case .unreachable = model.state else { return }
             Task { await model.retryRestore() }
         }
+    }
+}
+
+extension RootView {
+    /// A Control Center control or the Action button can run in the widget extension, which leaves its link
+    /// in the App Group for the app to open.
+    fileprivate func takeLinkFromExtension() {
+        guard let url = AdaWidgetSync.store?.takeLink(), let route = AdaLaunchRoute(url: url) else { return }
+        AdaLaunchRouter.shared.request(route)
+    }
+
+    fileprivate func refreshWidgets() {
+        guard case .connected = model.state, let client = model.makeAPIClient() else { return }
+        Task { await AdaWidgetSync.refresh(using: client) }
     }
 }
 
