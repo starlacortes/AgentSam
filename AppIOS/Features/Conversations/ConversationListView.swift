@@ -25,6 +25,8 @@ struct ConversationListView: View {
     @State private var newProjectName = ""
     /// The chat last opened, marked read again once the list catches up after it closes.
     @State private var lastOpened: UUID?
+    @State private var showingNotifications = false
+    @State private var push = PushNotifications.shared
 
     let me: Me
     let client: any AdaAPIClientProtocol
@@ -47,6 +49,7 @@ struct ConversationListView: View {
         NavigationStack(path: $path) {
             List {
                 statusSection
+                NotificationsOffer()
                 if searching {
                     searchResults
                 } else if model.conversations.isEmpty, !model.isLoading, model.errorMessage == nil {
@@ -199,6 +202,15 @@ struct ConversationListView: View {
         }
         // On the NavigationStack, not the list, so a share also opens while a chat is on screen.
         .onChange(of: appModel.incomingShare?.id, initial: true) { _, _ in openIncomingShare() }
+        // A tapped notification opens its chat, on top of the list.
+        .onChange(of: push.chatToOpen, initial: true) { _, id in
+            guard let id else { return }
+            push.chatToOpen = nil
+            var fresh = NavigationPath()
+            fresh.append(id)
+            path = fresh
+        }
+        .sheet(isPresented: $showingNotifications) { NotificationSettingsView() }
     }
 
     // MARK: Sections
@@ -356,6 +368,12 @@ struct ConversationListView: View {
                         Label("Archived chats", systemImage: "archivebox")
                     }
                 }
+                Button {
+                    showingNotifications = true
+                } label: {
+                    Label(pushText("Notifications"), systemImage: "bell")
+                }
+                .accessibilityIdentifier("conversations.notifications")
                 Button("Sign out", role: .destructive) { appModel.signOut() }
                     .accessibilityIdentifier("connection.signOut")
             } label: {

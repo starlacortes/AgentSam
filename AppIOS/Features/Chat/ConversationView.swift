@@ -214,6 +214,13 @@ struct ConversationView: View {
         }
         .task { await model.start() }
         .onDisappear { model.stop() }
+        // Notifications about the chat on screen stay quiet; its own card or reply is in view.
+        .onAppear { PushNotifications.shared.chatAppeared(model.conversationID) }
+        .onDisappear { PushNotifications.shared.chatDisappeared(model.conversationID) }
+        // Voice mode covers the chat but is the same conversation.
+        .onChange(of: voiceOpen) { _, open in
+            open ? PushNotifications.shared.chatAppeared(model.conversationID) : PushNotifications.shared.chatDisappeared(model.conversationID)
+        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:

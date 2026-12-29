@@ -55,6 +55,9 @@ struct ServerContext: Sendable {
     let dummyPasswordHash: String
     /// Phone and browser alerts for approval requests.
     let push: WebPushCenter
+    /// iPhone notifications for the native app (approvals, finished jobs, automations and replies).
+    /// Sends nothing until the operator sets an APNs key.
+    let apns: APNsCenter
     /// Ada's live browser on the SSH workstation, when the server operator turned it on.
     let browser: BrowserLink?
     /// The VNC password of the browser's display, handed only to admins who open the live window.
@@ -245,6 +248,7 @@ struct ServerContext: Sendable {
             skills: skills,
             dummyPasswordHash: (try? Bcrypt.hash(Secrets.randomToken())) ?? "",
             push: WebPushCenter(dataDir: store.root, contact: Self.pushContact()),
+            apns: APNsCenter(dataDir: store.root, config: APNsConfig.fromEnvironment()),
             browser: browser,
             browserPassword: browserPassword,
             googleAdsMCP: googleAdsMCP
@@ -261,8 +265,18 @@ struct ServerContext: Sendable {
     /// Sends a phone alert to the owner's devices whenever Ada asks for an approval.
     func startPushAlerts() async {
         let push = self.push
+        let apns = self.apns
         await access.actions.setNotifier { action in
             await push.notify(ownerID: action.ownerID)
+            await apns.send(APNsAlerts.approval(action), ownerID: action.ownerID)
+        }
+        // iPhone alerts when a reply, a job or an automation run ends. Each phone chooses which it wants.
+        await conversations.setFinishListener { conversation, message in
+            guard let alert = APNsAlerts.finished(message, in: conversation) else { return }
+            await apns.send(alert, ownerID: conversation.ownerID)
+        }
+        if await apns.configured {
+            print("APNs: iPhone notifications are on.")
         }
         let conversations = self.conversations
         await access.actions.setChangeListener { conversationID in

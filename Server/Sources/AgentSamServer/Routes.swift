@@ -109,6 +109,7 @@ func routes(_ app: Application, ctx: ServerContext) {
     accessRoutes(api, ctx: ctx)
     machineSafetyRoutes(api, ctx: ctx)
     pushRoutes(api, ctx: ctx)
+    apnsRoutes(api, ctx: ctx)
     promptCardRoutes(api, ctx: ctx)
     mcpRoutes(api, ctx: ctx)
     mcpCatalogRoutes(api, ctx: ctx)
