@@ -158,7 +158,8 @@ final class ChatListUITests: XCTestCase {
     }
 
     func testTalkToAdaOpensVoiceAndAnUnusedChatIsDeleted() throws {
-        let app = launch()
+        // Voice mode opens without the microphone here: the Simulator's audio input can time out and abort the app.
+        let app = launch(extraArguments: ["-AdaVoiceNoAutoListen"])
         let list = app.staticTexts["Fix the onboarding email copy"]
         XCTAssertTrue(list.waitForExistence(timeout: 15))
         dismissSavePasswordSheet(app, timeout: 1)
@@ -198,9 +199,9 @@ final class ChatListUITests: XCTestCase {
 
     // MARK: Helpers
 
-    private func launch(language: String? = nil, askStartScreen: Bool = false) -> XCUIApplication {
+    private func launch(language: String? = nil, askStartScreen: Bool = false, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["-AdaResetConnection", "-AdaResetReadState"]
+        app.launchArguments += ["-AdaResetConnection", "-AdaResetReadState"] + extraArguments
         if askStartScreen { app.launchArguments.append("-AdaAskStartScreen") }
         if let language {
             app.launchArguments += ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "es" ? "es_ES" : "en_US"]

@@ -166,8 +166,9 @@ final class AdaLaunchRouter {
     }
 }
 
-/// Quick actions reach a scene delegate, not SwiftUI, so this small delegate passes them to the router.
-final class AdaAppDelegate: NSObject, UIApplicationDelegate {
+/// Quick actions reach a scene delegate, not SwiftUI, so the app delegate (in PushNotifications.swift)
+/// hands each scene this small delegate, which passes them to the router.
+extension AdaAppDelegate {
     func application(
         _ application: UIApplication,
         configurationForConnecting connectingSceneSession: UISceneSession,

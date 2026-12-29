@@ -129,6 +129,8 @@ final class AppModel {
 
     func signOut() {
         operationID += 1
+        // This iPhone stops getting the account's notifications.
+        if let api = makeAPIClient() as? any AdaPushAPI { PushNotifications.shared.signingOut(api: api) }
         do {
             try tokenStore.removeToken()
             connectedServerURL = nil
