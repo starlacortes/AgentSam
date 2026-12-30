@@ -485,6 +485,10 @@ public actor WorkspaceKnowledgeStore {
             if status.permissions.githubWrite { permissions.append("GitHub branch writes and comments") }
             if status.permissions.adsWrite { permissions.append("Google Ads changes (status, budgets, bids, conversions and other create/update/remove, and applying or dismissing recommendations)") }
             lines.append("- Optional write permissions: \(permissions.isEmpty ? "none" : permissions.joined(separator: ", ")).")
+            if status.permissions.indigoWrite { permissions.append("Indigo changes (create and update jobs, assign workers, create draft quotes with your own prices, edit the saved price list)") }
+            if status.id == .indigo && status.enabled && status.configured && !status.permissions.indigoWrite {
+                lines.append("- Indigo changes are switched off, so only reading is possible. An admin turns them on with \"Allow Indigo changes\" under Settings → Connections → Indigo; each change then still needs the user's approval.")
+            }
             if status.id == .googleads && status.enabled && status.configured && !status.permissions.adsWrite {
                 lines.append("- Google Ads changes are switched off, so only reading is possible. An admin turns them on with \"Allow Google Ads changes\" under Settings → Connections → Google Ads; each change then still needs the user's approval.")
             }

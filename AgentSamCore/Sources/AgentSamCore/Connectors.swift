@@ -10,6 +10,7 @@ public enum ConnectorID: String, Codable, CaseIterable, Hashable, Sendable {
     case googleads
     case cloudflare
     case github
+    case indigo
     case web
 
     public var displayName: String {
@@ -18,6 +19,7 @@ public enum ConnectorID: String, Codable, CaseIterable, Hashable, Sendable {
         case .googleads: "Google Ads"
         case .cloudflare: "Cloudflare"
         case .github: "GitHub"
+        case .indigo: "Indigo"
         case .web: "Web"
         }
     }
@@ -41,6 +43,7 @@ public enum ConnectorID: String, Codable, CaseIterable, Hashable, Sendable {
         case .googleads: "Query your Google Ads accounts with GAQL, read the optimization score and recommendations, with optional changes to campaigns, budgets, bids, ad groups, ads, assets and conversions, and applying or dismissing recommendations (each one approved by you)."
         case .cloudflare: "Inspect Cloudflare zones and DNS, with optional write access."
         case .github: "Read repositories, code, issues, and pull requests on GitHub, with optional write access to a branch."
+        case .indigo: "Read Indigo's jobs, quotes, workers and schedule, with optional changes: create and update jobs, assign workers, create draft quotes, and edit the saved price list (each one approved by you)."
         case .web: "Read public web pages, and search the web with a Brave Search key."
         }
     }
@@ -51,6 +54,7 @@ public enum ConnectorID: String, Codable, CaseIterable, Hashable, Sendable {
         case .cloudflare: [CloudflareConnector.tokenAccount]
         case .github: [GitHubConnector.tokenAccount]
         case .web: [WebConnector.braveKeyAccount]
+        case .indigo: [IndigoConnector.urlAccount, IndigoConnector.tokenAccount, IndigoConnector.writeTokenAccount]
         case .gmail: [GoogleTokenProvider.refreshAccount(for: self), GoogleTokenProvider.cacheAccount(for: self)]
         case .googleads: [
             GoogleTokenProvider.refreshAccount(for: self),
@@ -74,18 +78,21 @@ public struct ConnectorPermissions: Codable, Hashable, Sendable {
     public var githubWrite: Bool
     /// Google Ads: allow changes (status, budgets, and create/update/remove through mutate). Each call still needs approval.
     public var adsWrite: Bool
+    /// Indigo: allow creating and updating jobs, assigning workers and creating draft quotes. Each call still needs approval.
+    public var indigoWrite: Bool
 
-    public init(sendEmail: Bool = false, createDraft: Bool = false, dnsWrite: Bool = false, githubWrite: Bool = false, adsWrite: Bool = false) {
+    public init(sendEmail: Bool = false, createDraft: Bool = false, dnsWrite: Bool = false, githubWrite: Bool = false, adsWrite: Bool = false, indigoWrite: Bool = false) {
         self.sendEmail = sendEmail
         self.createDraft = createDraft
         self.dnsWrite = dnsWrite
         self.githubWrite = githubWrite
         self.adsWrite = adsWrite
+        self.indigoWrite = indigoWrite
     }
 
     /// Every write allowed. Only meaningful as a scope: it is always intersected with the
     /// connector's own toggles, so this means "whatever the user switched on in Connections".
-    public static let all = ConnectorPermissions(sendEmail: true, createDraft: true, dnsWrite: true, githubWrite: true, adsWrite: true)
+    public static let all = ConnectorPermissions(sendEmail: true, createDraft: true, dnsWrite: true, githubWrite: true, adsWrite: true, indigoWrite: true)
 
     /// A permission is granted only when both sides allow it.
     public func intersected(with other: ConnectorPermissions) -> ConnectorPermissions {
@@ -94,7 +101,8 @@ public struct ConnectorPermissions: Codable, Hashable, Sendable {
             createDraft: createDraft && other.createDraft,
             dnsWrite: dnsWrite && other.dnsWrite,
             githubWrite: githubWrite && other.githubWrite,
-            adsWrite: adsWrite && other.adsWrite
+            adsWrite: adsWrite && other.adsWrite,
+            indigoWrite: indigoWrite && other.indigoWrite
         )
     }
 
@@ -106,6 +114,7 @@ public struct ConnectorPermissions: Codable, Hashable, Sendable {
         dnsWrite = try c.decodeIfPresent(Bool.self, forKey: .dnsWrite) ?? false
         githubWrite = try c.decodeIfPresent(Bool.self, forKey: .githubWrite) ?? false
         adsWrite = try c.decodeIfPresent(Bool.self, forKey: .adsWrite) ?? false
+        indigoWrite = try c.decodeIfPresent(Bool.self, forKey: .indigoWrite) ?? false
     }
 }
 
@@ -233,11 +242,14 @@ public struct ConnectorRuntime: Sendable {
     public let keyRing: KeyRing
     public let session: URLSession
     public let google: GoogleOAuth
+    /// The approval (or tool call) this run belongs to, when there is one. Indigo uses it as the idempotency key.
+    public let requestID: String?
 
-    public init(keyRing: KeyRing, session: URLSession, google: GoogleOAuth) {
+    public init(keyRing: KeyRing, session: URLSession, google: GoogleOAuth, requestID: String? = nil) {
         self.keyRing = keyRing
         self.session = session
         self.google = google
+        self.requestID = requestID
     }
 
     public func googleTokens(for id: ConnectorID) -> GoogleTokenProvider {
@@ -263,6 +275,7 @@ public struct ConnectorHub: Sendable {
         GitHubConnector(),
         GmailConnector(),
         GoogleAdsConnector(),
+        IndigoConnector(),
         WebConnector(),
     ]
 
@@ -341,6 +354,7 @@ public struct ConnectorHub: Sendable {
         "googleads_accounts", "googleads_campaigns", "googleads_query", "googleads_validate", "googleads_recommendations",
         "cloudflare_zones", "cloudflare_dns_list",
         "github_repos", "github_read", "github_search", "github_issues", "github_issue",
+        "indigo_snapshot", "indigo_changes", "indigo_preview",
         "web_fetch", "web_search",
     ]
 
@@ -353,6 +367,8 @@ public struct ConnectorHub: Sendable {
             let permissions = scope.map { config.permissions.intersected(with: $0.permissions) } ?? config.permissions
             if let web = provider as? WebConnector {
                 defs += web.toolDefs(keyRing: keyRing).filter { !readOnly || Self.readOnlyToolNames.contains($0.function.name) }
+            } else if let indigo = provider as? IndigoConnector {
+                defs += indigo.toolDefs(permissions: permissions, keyRing: keyRing).filter { !readOnly || Self.readOnlyToolNames.contains($0.function.name) }
             } else {
                 defs += provider.toolDefs(permissions: permissions).filter { !readOnly || Self.readOnlyToolNames.contains($0.function.name) }
             }
@@ -387,6 +403,7 @@ public struct ConnectorHub: Sendable {
             guard decision.hasPrefix("approved:") else { return .failure(decision) }
         }
         let args = AgentTools.arguments(of: call)
+        let runtime = ConnectorRuntime(keyRing: keyRing, session: session, google: google, requestID: call.id)
         return await provider.run(call.function.name, args: args, permissions: permissions, runtime: runtime)
     }
 

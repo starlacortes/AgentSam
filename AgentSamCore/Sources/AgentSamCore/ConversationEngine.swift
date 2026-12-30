@@ -1110,6 +1110,7 @@ public actor ConversationEngine {
                 case .googleads: writes = [("\"Allow Google Ads changes\"", status.permissions.adsWrite)]
                 case .cloudflare: writes = [("DNS writes and cache purge", status.permissions.dnsWrite)]
                 case .github: writes = [("branch writes and comments", status.permissions.githubWrite)]
+                case .indigo: writes = [("\"Allow Indigo changes\"", status.permissions.indigoWrite)]
                 case .web: writes = []
                 }
                 let offOnes = writes.filter { !$0.1 }.map(\.0)

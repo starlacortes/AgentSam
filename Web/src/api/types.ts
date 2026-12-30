@@ -89,9 +89,10 @@ export interface ConnectorPermissions {
   dnsWrite: boolean
   githubWrite: boolean
   adsWrite?: boolean
+  indigoWrite?: boolean
 }
 
-export type ConnectorId = 'gmail' | 'googleads' | 'cloudflare' | 'github' | 'web'
+export type ConnectorId = 'gmail' | 'googleads' | 'cloudflare' | 'github' | 'indigo' | 'web'
 
 export interface ConnectorStatus {
   id: ConnectorId

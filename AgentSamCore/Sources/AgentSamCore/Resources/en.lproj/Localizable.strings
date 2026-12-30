@@ -47,6 +47,7 @@
 "connector.googleads.detail" = "Run read-only GAQL queries against your Google Ads accounts, with optional campaign pause/enable.";
 "connector.cloudflare.detail" = "Inspect Cloudflare zones and DNS, with optional write access.";
 "connector.github.detail" = "Read repositories, code, issues, and pull requests on GitHub, with optional write access to a branch.";
+"connector.indigo.detail" = "Read Indigo's jobs, quotes, workers and schedule, with optional changes to jobs, assignments and draft quotes.";
 
 /* Engine errors */
 "engine.error.noAgents" = "This team has no agents to run.";
