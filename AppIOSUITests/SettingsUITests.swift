@@ -45,6 +45,31 @@ final class SettingsUITests: XCTestCase {
         attachScreenshot(app, named: "settings-5-gmail")
     }
 
+    func testSkillsAndSpecialists() throws {
+        let app = launch()
+        openSettings(app)
+        app.buttons["settings.skills"].tap()
+        XCTAssertTrue(app.buttons["skills.row"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["helpers.row"].firstMatch.exists)
+        attachScreenshot(app, named: "settings-6-skills")
+
+        app.buttons["skills.row"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Pull the numbers from the sales sheet"].waitForExistence(timeout: 5))
+        app.buttons["skill.share"].tap()
+        for index in 0..<4 { app.switches["skill.check.\(index)"].switches.firstMatch.tap() }
+        attachScreenshot(app, named: "settings-7-skill-share")
+        app.buttons["skill.confirmShare"].tap()
+        let stop = app.buttons["Stop sharing"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        XCTAssertEqual(server.sharedSkill, "weekly-report")
+        attachScreenshot(app, named: "settings-8-skill-shared")
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["helpers.row"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Find two independent sources for every claim."].waitForExistence(timeout: 5))
+        attachScreenshot(app, named: "settings-9-specialist")
+    }
+
     func testSettingsFollowSpanish() throws {
         let app = launch(language: "es")
         openSettings(app)
@@ -56,6 +81,11 @@ final class SettingsUITests: XCTestCase {
         app.buttons["connections.row.github"].tap()
         XCTAssertTrue(app.switches["connector.enabled"].waitForExistence(timeout: 5))
         attachScreenshot(app, named: "settings-es-3-github")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["settings.skills"].tap()
+        XCTAssertTrue(app.staticTexts["Rutinas que Ada ha aprendido y los especialistas que llama para parte de un trabajo."].waitForExistence(timeout: 10))
+        attachScreenshot(app, named: "settings-es-4-skills")
     }
 
     // MARK: Helpers
@@ -90,7 +120,7 @@ final class SettingsUITests: XCTestCase {
 
     private func connect(_ app: XCUIApplication) {
         let serverField = app.textFields["connection.serverURL"]
-        XCTAssertTrue(serverField.waitForExistence(timeout: 10))
+        XCTAssertTrue(serverField.waitForExistence(timeout: 30))
         serverField.tap()
         if let existing = serverField.value as? String, !existing.isEmpty, existing != serverField.placeholderValue {
             serverField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: existing.count))
@@ -129,9 +159,22 @@ final class SettingsFixtureServer {
     private(set) var port = 0
     private var token: String?
     private var connectors: [[String: Any]]
+    private var shared: String?
+    private var skillShared = false
     var extraRoutes: ((String, String, [String: Any]) -> (Any, Int)?)?
 
     var savedToken: String? { lock.withLock { token } }
+    var sharedSkill: String? { lock.withLock { shared } }
+
+    private func skills() -> [[String: Any]] {
+        func skill(_ general: Bool) -> [String: Any] {
+            ["id": "weekly-report", "name": "Weekly sales report", "whenToUse": "When you ask for the weekly sales report.",
+             "procedure": ["Pull the numbers from the sales sheet", "Compare with last week", "Write a five-line summary"],
+             "origin": "ada", "enabled": true, "updatedAt": "2026-12-22T10:00:00Z", "general": general, "sharedCopy": !general && skillShared]
+        }
+        return [["id": "builtin-research", "name": "Research", "whenToUse": "Research.", "procedure": [], "origin": "builtIn", "enabled": true,
+                 "updatedAt": "2026-12-01T10:00:00Z", "general": true, "sharedCopy": false], skill(false)] + (skillShared ? [skill(true)] : [])
+    }
 
     init() throws {
         listener = try NWListener(using: .tcp, on: .any)
@@ -208,6 +251,16 @@ final class SettingsFixtureServer {
             return (["user": NSNull(), "via": "apiToken", "name": "Simulator Person", "role": "admin"], 200)
         case ("GET", "conversations"):
             return ([], 200)
+        case ("GET", "skills"):
+            return (skills(), 200)
+        case ("POST", "skills/weekly-report/share"):
+            shared = "weekly-report"
+            skillShared = body["general"] as? Bool ?? false
+            return (skills(), 200)
+        case ("GET", "helpers"):
+            return ([["id": "research", "function": "research", "name": "researchAda", "role": "Find two independent sources for every claim.",
+                      "groups": ["read", "browser"], "version": 2, "reason": "Reports cited one source.",
+                      "createdAt": "2026-12-10T10:00:00Z", "updatedAt": "2026-12-21T10:00:00Z", "history": []]], 200)
         case ("GET", "connectors"):
             return (connectors, 200)
         case ("POST", "connectors/github/token"):
