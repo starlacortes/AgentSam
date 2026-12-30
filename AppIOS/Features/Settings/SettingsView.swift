@@ -7,6 +7,7 @@ enum SettingsRoute: Hashable {
     case skills
     case skill(String)
     case helper(String)
+    case memory
 }
 
 /// Account menu → Settings: the web app's Settings sections that make sense on a phone.
@@ -16,6 +17,7 @@ struct SettingsView: View {
     @State private var path = NavigationPath()
     @State private var connections: ConnectionsModel?
     @State private var skills: SkillsModel?
+    @State private var memory: MemoryModel?
 
     let me: Me
     let client: any AdaAPIClientProtocol
@@ -50,6 +52,12 @@ struct SettingsView: View {
                         }
                         .accessibilityIdentifier("settings.skills")
                     }
+                    if memory != nil {
+                        NavigationLink(value: SettingsRoute.memory) {
+                            row(settingsText("Memory"), detail: settingsText("What Ada remembers about you, and what to forget"), systemImage: "brain")
+                        }
+                        .accessibilityIdentifier("settings.memory")
+                    }
                 }
                 .listRowBackground(AdaTheme.panel)
                 .listRowSeparatorTint(AdaTheme.line)
@@ -77,6 +85,8 @@ struct SettingsView: View {
                     if let skills { SkillDetailView(model: skills, listID: id) }
                 case .helper(let id):
                     if let skills { HelperDetailView(model: skills, helperID: id) }
+                case .memory:
+                    if let memory { MemoryView(model: memory) }
                 }
             }
         }
@@ -90,6 +100,9 @@ struct SettingsView: View {
             }
             if skills == nil, let api = client as? any AdaSkillsAPI {
                 skills = SkillsModel(api: api, canShare: me.role == .admin, authenticationFailed: { appModel.authenticationFailed() })
+            }
+            if memory == nil, let api = client as? any AdaMemoryAPI {
+                memory = MemoryModel(api: api, authenticationFailed: { appModel.authenticationFailed() })
             }
         }
     }

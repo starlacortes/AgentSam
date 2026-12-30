@@ -1,6 +1,26 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ compactions · %@ source exchanges": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ compactaciones · %@ intercambios de origen"
+          }
+        }
+      }
+    },
+    "A short summary shared across your chats.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un resumen breve compartido entre tus chats."
+          }
+        }
+      }
+    },
     "Ada and her specialists may change DNS or purge the cache.": {
       "localizations": {
         "es": {
@@ -221,12 +241,32 @@
         }
       }
     },
+    "Couldn't load memory": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo cargar la memoria"
+          }
+        }
+      }
+    },
     "Couldn't load skills": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "No se pudieron cargar las habilidades"
+          }
+        }
+      }
+    },
+    "Covered topics": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temas tratados"
           }
         }
       }
@@ -331,6 +371,26 @@
         }
       }
     },
+    "Edit": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar"
+          }
+        }
+      }
+    },
+    "Edit this fact": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar este dato"
+          }
+        }
+      }
+    },
     "Everyone's Ada uses this skill.": {
       "localizations": {
         "es": {
@@ -351,12 +411,62 @@
         }
       }
     },
+    "Fact": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dato"
+          }
+        }
+      }
+    },
+    "Facts Ada keeps word for word. Ask her to remember or forget something in any chat, or change the list here. Swipe a fact to edit or remove it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datos que Ada guarda al pie de la letra. Pídele que recuerde u olvide algo en cualquier chat, o cambia la lista aquí. Desliza un dato para editarlo o quitarlo."
+          }
+        }
+      }
+    },
     "Files": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Archivos"
+          }
+        }
+      }
+    },
+    "Forget": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Olvidar"
+          }
+        }
+      }
+    },
+    "Forget anything about…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Olvidar todo sobre…"
+          }
+        }
+      }
+    },
+    "Forgot %@ item(s) about “%@”.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se olvidaron %@ elemento(s) sobre «%@»."
           }
         }
       }
@@ -441,12 +551,32 @@
         }
       }
     },
+    "Loading memory…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargando la memoria…"
+          }
+        }
+      }
+    },
     "Loading skills…": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Cargando habilidades…"
+          }
+        }
+      }
+    },
+    "Memory": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memoria"
           }
         }
       }
@@ -521,12 +651,52 @@
         }
       }
     },
+    "Nothing covered yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay temas tratados."
+          }
+        }
+      }
+    },
+    "Nothing in memory mentions “%@”.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada en la memoria menciona «%@»."
+          }
+        }
+      }
+    },
+    "Nothing yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada todavía."
+          }
+        }
+      }
+    },
     "Off": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Desactivado"
+          }
+        }
+      }
+    },
+    "One line per substantive answer, so Ada can point back to it in a new chat instead of explaining it again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una línea por cada respuesta importante, para que Ada pueda remitirte a ella en un chat nuevo en lugar de explicarla otra vez."
           }
         }
       }
@@ -611,6 +781,46 @@
         }
       }
     },
+    "Remember": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recordar"
+          }
+        }
+      }
+    },
+    "Remembered on request": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recordado a petición"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar"
+          }
+        }
+      }
+    },
+    "Removes every fact, summary line and covered topic that mentions it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quita cada dato, línea del resumen y tema tratado que lo mencione."
+          }
+        }
+      }
+    },
     "Replace the saved token": {
       "localizations": {
         "es": {
@@ -657,6 +867,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ejecutar programas"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar"
           }
         }
       }
@@ -751,6 +971,26 @@
         }
       }
     },
+    "Show all %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar los %@"
+          }
+        }
+      }
+    },
+    "Show what Ada remembers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar lo que Ada recuerda"
+          }
+        }
+      }
+    },
     "Skill": {
       "localizations": {
         "es": {
@@ -767,6 +1007,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Habilidades y especialistas"
+          }
+        }
+      }
+    },
+    "Something Ada should always know": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo que Ada siempre debe saber"
           }
         }
       }
@@ -911,6 +1161,16 @@
         }
       }
     },
+    "Turning it off stops new memories from being recorded. It doesn't delete what's already there.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivarla deja de guardar recuerdos nuevos. No borra lo que ya está guardado."
+          }
+        }
+      }
+    },
     "Update the shared copy": {
       "localizations": {
         "es": {
@@ -971,6 +1231,26 @@
         }
       }
     },
+    "What Ada remembers about you, and what to forget": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que Ada recuerda de ti y lo que debe olvidar"
+          }
+        }
+      }
+    },
+    "What Ada remembers across your chats. Everything here can be changed or forgotten.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que Ada recuerda entre tus chats. Todo aquí se puede cambiar u olvidar."
+          }
+        }
+      }
+    },
     "When Ada learns a better way for a specialist to work, she proposes it on a card in the chat, and it changes only if you approve. Roles apply only to your own Ada.": {
       "localizations": {
         "es": {
@@ -1007,6 +1287,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Por qué cambió"
+          }
+        }
+      }
+    },
+    "Workspace memory": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memoria del espacio de trabajo"
           }
         }
       }
