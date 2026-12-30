@@ -32,6 +32,7 @@ struct ConversationListView: View {
     /// Quick actions, links and the start screen chosen on first launch.
     @State private var router = AdaLaunchRouter.shared
     @State private var showingNotifications = false
+    @State private var showingSettings = false
     @State private var push = PushNotifications.shared
 
     let me: Me
@@ -252,6 +253,7 @@ struct ConversationListView: View {
             path = fresh
         }
         .sheet(isPresented: $showingNotifications) { NotificationSettingsView() }
+        .sheet(isPresented: $showingSettings) { SettingsView(me: me, client: client) }
     }
 
     // MARK: Sections
@@ -425,6 +427,12 @@ struct ConversationListView: View {
                     Label(pushText("Notifications"), systemImage: "bell")
                 }
                 .accessibilityIdentifier("conversations.notifications")
+                Button {
+                    showingSettings = true
+                } label: {
+                    Label(settingsText("Settings"), systemImage: "gearshape")
+                }
+                .accessibilityIdentifier("conversations.settings")
                 Button("Sign out", role: .destructive) { appModel.signOut() }
                     .accessibilityIdentifier("connection.signOut")
             } label: {
