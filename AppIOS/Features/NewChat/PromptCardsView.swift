@@ -124,9 +124,9 @@ struct PromptCardsSheet: View {
                                         .foregroundStyle(AdaTheme.secondaryText)
                                         .lineLimit(2)
                                 }
-                                .padding(.vertical, 4)
+                                .padding(.vertical, AdaSpace.xs)
                             }
-                            .listRowBackground(AdaTheme.panel)
+                            .adaOpenRow()
                             .swipeActions(edge: .trailing) {
                                 Button(role: .destructive) {
                                     Task { await model.deleteCard(card) }
@@ -153,8 +153,7 @@ struct PromptCardsSheet: View {
                     }
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(AdaTheme.background)
+            .adaOpenList()
             .navigationTitle("Prompt cards")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -244,8 +243,7 @@ private struct PromptCardEditor: View {
                 }
                 .listRowBackground(AdaTheme.field)
             }
-            .scrollContentBackground(.hidden)
-            .background(AdaTheme.background)
+            .adaSettingsForm()
             .navigationTitle(draft.cardID == nil ? "New prompt card" : "Edit prompt card")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -36,7 +36,7 @@ struct ComposerView: View {
         .sensoryFeedback(.impact(weight: .light), trigger: tray?.addedCount ?? 0)
         .sensoryFeedback(.error, trigger: tray?.failureCount ?? 0)
         .frame(maxWidth: AdaTheme.readingWidth)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, AdaSpace.m)
         .padding(.top, 8)
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity)

@@ -44,7 +44,7 @@ struct AutomationsListView: View {
                     } icon: {
                         Image(systemName: "hand.raised.fill").foregroundStyle(AdaTheme.gold2)
                     }
-                    .listRowBackground(AdaTheme.gold.opacity(0.12))
+                    .listRowBackground(AdaTheme.gold.opacity(0.10))
                     .accessibilityIdentifier("automations.waiting")
                 }
             }
@@ -55,7 +55,7 @@ struct AutomationsListView: View {
                         editor = AutomationEditorRequest(draft: template?.draft ?? AutomationDraft())
                     }
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                    .listRowInsets(EdgeInsets(top: AdaSpace.xs, leading: AdaSpace.gutter, bottom: AdaSpace.xs, trailing: AdaSpace.gutter))
                 }
             } else {
                 Section {
@@ -63,8 +63,7 @@ struct AutomationsListView: View {
                         NavigationLink(value: AutomationRoute.detail(entry.id)) {
                             AutomationRow(entry: entry, busy: model.busy.contains(entry.id))
                         }
-                        .listRowBackground(AdaTheme.panel)
-                        .listRowSeparatorTint(AdaTheme.line)
+                        .adaOpenRow(vertical: AdaSpace.xs)
                         .accessibilityIdentifier("automation.\(entry.automation.name)")
                         .swipeActions(edge: .leading, allowsFullSwipe: true) {
                             Button {
@@ -93,14 +92,14 @@ struct AutomationsListView: View {
                 } footer: {
                     if !model.entries.isEmpty {
                         Text("Swipe right to run one now, or left to turn it off or delete it.")
-                            .font(.caption)
+                            .font(.footnote)
                             .foregroundStyle(AdaTheme.dim)
+                            .padding(.top, AdaSpace.xs)
                     }
                 }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(AdaTheme.background)
+        .adaOpenList()
         .overlay {
             if !model.hasLoaded, model.isLoading || model.errorMessage == nil, network.isOnline {
                 ProgressView("Loading automations…")

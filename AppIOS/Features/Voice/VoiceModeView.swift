@@ -36,7 +36,7 @@ struct VoiceModeView: View {
                         controls
                     }
                     .frame(maxWidth: .infinity)
-                    Rectangle().fill(AdaTheme.line).frame(width: 1).ignoresSafeArea()
+                    Rectangle().fill(AdaTheme.lineSoft).frame(width: 1).ignoresSafeArea()
                     chatList.frame(width: min(480, geometry.size.width * 0.46))
                 }
             } else {
@@ -107,8 +107,8 @@ struct VoiceModeView: View {
             .accessibilityLabel(model.muted ? t(.unmute) : t(.mute))
             .accessibilityIdentifier("voice.mute")
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 6)
+        .padding(.horizontal, AdaSpace.gutter)
+        .padding(.top, AdaSpace.xs)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
@@ -199,8 +199,8 @@ struct VoiceModeView: View {
                     .accessibilityIdentifier("voice.error")
             }
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 20)
+        .padding(.horizontal, AdaSpace.xl)
+        .padding(.vertical, AdaSpace.l)
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
     }
@@ -238,9 +238,9 @@ struct VoiceModeView: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 12)
+        .padding(.horizontal, AdaSpace.gutter)
+        .padding(.top, AdaSpace.s)
+        .padding(.bottom, AdaSpace.m)
         .frame(maxWidth: 660)
         .frame(maxWidth: .infinity)
     }

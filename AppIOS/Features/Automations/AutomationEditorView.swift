@@ -43,8 +43,7 @@ struct AutomationEditorView: View {
                         .listRowBackground(Color.clear)
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(AdaTheme.background)
+            .adaSettingsForm()
             .navigationTitle(isNew ? String(localized: "New automation") : String(localized: "Edit automation"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

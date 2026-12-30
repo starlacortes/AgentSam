@@ -5,7 +5,7 @@ struct MarkdownView: View {
     private var blocks: [MarkdownBlock] { MarkdownBlockParser.parse(source) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: AdaSpace.blockGap) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 blockView(block)
             }
@@ -19,33 +19,36 @@ struct MarkdownView: View {
         switch block {
         case .paragraph(let text):
             inlineText(text)
+                .lineSpacing(AdaSpace.bodyLineSpacing)
                 .fixedSize(horizontal: false, vertical: true)
         case .heading(let level, let text):
             inlineText(text)
                 .font(headingFont(level))
                 .foregroundStyle(AdaTheme.bright)
-                .padding(.top, level <= 2 ? 4 : 0)
+                .padding(.top, level <= 2 ? AdaSpace.xs : AdaSpace.xxs)
                 .fixedSize(horizontal: false, vertical: true)
         case .bullets(let items):
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text("•")
                             .foregroundStyle(AdaTheme.accent)
                             .accessibilityHidden(true)
                         inlineText(item)
+                            .lineSpacing(AdaSpace.bodyLineSpacing)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
         case .numbered(let items):
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text("\(item.number).")
                             .monospacedDigit()
                             .foregroundStyle(AdaTheme.secondaryText)
                         inlineText(item.text)
+                            .lineSpacing(AdaSpace.bodyLineSpacing)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

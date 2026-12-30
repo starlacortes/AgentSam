@@ -15,11 +15,16 @@ enum AdaTheme {
     static let ink = Color(hex: 0xE9EFE9)
     static let bright = Color(hex: 0xF2F7F2)
     static let secondaryText = Color(hex: 0x93A89A)
-    static let dim = Color(hex: 0x5F7367)
+    /// Quiet text: times, hints, footers. About 5:1 on `background` and `panel`, so it still meets AA.
+    static let dim = Color(hex: 0x748A7C)
 
-    // Lines
-    static let line = Color(red: 148 / 255, green: 190 / 255, blue: 156 / 255).opacity(0.14)
-    static let line2 = Color(red: 148 / 255, green: 190 / 255, blue: 156 / 255).opacity(0.24)
+    // Lines. Kept soft so the layout reads through space, not boxes.
+    private static let lineBase = Color(red: 148 / 255, green: 190 / 255, blue: 156 / 255)
+    /// The faintest hairline: list separators and card edges.
+    static let lineSoft = lineBase.opacity(0.07)
+    static let line = lineBase.opacity(0.10)
+    /// Field borders and the solid fallback for glass, where an edge has to show.
+    static let line2 = lineBase.opacity(0.18)
 
     // Brand
     /// Emerald, used for tint, links and controls. About 11:1 against `background`.
@@ -34,6 +39,26 @@ enum AdaTheme {
 
     /// Widest the reading column gets, so landscape lines stay readable.
     static let readingWidth: CGFloat = 720
+}
+
+/// Ada's spacing scale. Screens use these instead of one-off numbers so the rhythm stays even
+/// and roomy everywhere.
+enum AdaSpace {
+    static let xxs: CGFloat = 4
+    static let xs: CGFloat = 8
+    static let s: CGFloat = 12
+    static let m: CGFloat = 16
+    static let l: CGFloat = 20
+    static let xl: CGFloat = 28
+    static let xxl: CGFloat = 40
+    /// Side margin for screen content and list rows.
+    static let gutter: CGFloat = 20
+    /// Between messages in a chat.
+    static let messageGap: CGFloat = 28
+    /// Between blocks inside a reply (paragraphs, lists, code).
+    static let blockGap: CGFloat = 16
+    /// Extra leading on body text, for an easier reading rhythm.
+    static let bodyLineSpacing: CGFloat = 3
 }
 
 extension Color {
@@ -72,6 +97,8 @@ enum AdaFont {
     static let headline = display(17, relativeTo: .headline)
     /// Small uppercase labels, like the web's mono kicker and sidebar labels.
     static let kicker = Font.system(.caption2, design: .monospaced).weight(.semibold)
+    /// Section labels: the kicker one step larger, so list headings stay easy to read.
+    static let sectionLabel = Font.system(.caption, design: .monospaced).weight(.semibold)
 }
 
 /// The gold "A" mark on a green gradient tile, matching the web's `.logo .mark`.
@@ -131,9 +158,10 @@ struct AdaSectionLabel: View {
 
     var body: some View {
         Text(text.uppercased())
-            .font(AdaFont.kicker)
-            .tracking(1.2)
-            .foregroundStyle(AdaTheme.dim)
+            .font(AdaFont.sectionLabel)
+            .tracking(1.4)
+            .foregroundStyle(AdaTheme.secondaryText)
+            .padding(.top, AdaSpace.xs)
     }
 }
 
@@ -188,9 +216,43 @@ struct AdaFieldBackground: ViewModifier {
 extension View {
     func adaField(focused: Bool) -> some View { modifier(AdaFieldBackground(focused: focused)) }
 
-    /// A panel card: Ada's panel color with a hairline border.
+    /// A panel card: Ada's panel color with the faintest edge. Increase Contrast brings the edge back up.
     func adaCard(cornerRadius: CGFloat = 18) -> some View {
-        background(AdaTheme.panel, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(AdaTheme.line, lineWidth: 1))
+        modifier(AdaCardSurface(cornerRadius: cornerRadius))
+    }
+
+    /// A list row that sits straight on the background with a soft separator: content first, no box.
+    /// Use inside a list styled with `adaOpenList()`.
+    func adaOpenRow(vertical: CGFloat = AdaSpace.xxs) -> some View {
+        listRowBackground(Color.clear)
+            .listRowSeparatorTint(AdaTheme.line)
+            .listRowInsets(EdgeInsets(top: vertical, leading: AdaSpace.gutter, bottom: vertical, trailing: AdaSpace.gutter))
+    }
+
+    /// A full-width list on Ada's background with roomy gaps between sections, for lists of `adaOpenRow`s.
+    func adaOpenList() -> some View {
+        listStyle(.grouped)
+            .listSectionSpacing(AdaSpace.l)
+            .scrollContentBackground(.hidden)
+            .background(AdaTheme.background)
+    }
+
+    /// A settings form: grouped rows on panels, with more air between groups than the system default.
+    func adaSettingsForm() -> some View {
+        listSectionSpacing(AdaSpace.xl)
+            .scrollContentBackground(.hidden)
+            .background(AdaTheme.background)
+    }
+}
+
+private struct AdaCardSurface: ViewModifier {
+    var cornerRadius: CGFloat
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        content
+            .background(AdaTheme.panel, in: shape)
+            .overlay(shape.strokeBorder(contrast == .increased ? AdaTheme.line2 : AdaTheme.lineSoft, lineWidth: 1))
     }
 }

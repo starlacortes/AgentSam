@@ -22,7 +22,7 @@ struct WorkProgressView: View {
             }
 
             if !message.activity.isEmpty {
-                Divider().overlay(AdaTheme.line)
+                Divider().overlay(AdaTheme.lineSoft)
                 ForEach(message.activity) { activity in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Image(systemName: activity.state == "done" ? "checkmark.circle.fill" : "circle.dashed")
@@ -45,7 +45,7 @@ struct WorkProgressView: View {
                 }
             }
         }
-        .padding(14)
+        .padding(AdaSpace.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .adaCard(cornerRadius: 14)
         .accessibilityIdentifier("chat.progress")

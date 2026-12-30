@@ -38,19 +38,14 @@ struct MessageView: View {
             .foregroundStyle(AdaTheme.ink)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 15)
-            .padding(.vertical, 11)
+            .lineSpacing(AdaSpace.bodyLineSpacing)
+            .padding(.horizontal, AdaSpace.m)
+            .padding(.vertical, AdaSpace.s)
+            // A soft fill and no outline: the bubble reads by color, not by a box.
             .background(AdaTheme.userBubble, in: UnevenRoundedRectangle(
-                topLeadingRadius: 16, bottomLeadingRadius: 16, bottomTrailingRadius: 5, topTrailingRadius: 16,
+                topLeadingRadius: 20, bottomLeadingRadius: 20, bottomTrailingRadius: 6, topTrailingRadius: 20,
                 style: .continuous
             ))
-            .overlay(
-                UnevenRoundedRectangle(
-                    topLeadingRadius: 16, bottomLeadingRadius: 16, bottomTrailingRadius: 5, topTrailingRadius: 16,
-                    style: .continuous
-                )
-                .strokeBorder(AdaTheme.line2.opacity(0.7), lineWidth: 1)
-            )
     }
 
     /// The message text, or the answers to a choice card drawn as a compact list.
@@ -64,12 +59,12 @@ struct MessageView: View {
     }
 
     private var assistantMessage: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: AdaSpace.s) {
             // At accessibility text sizes the avatar column would squeeze the reply; give the text the full width.
             if !dynamicTypeSize.isAccessibilitySize {
                 AdaAvatar()
             }
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: AdaSpace.s) {
                 switch message.status {
                 case .running:
                     WorkProgressView(message: message)
@@ -78,7 +73,7 @@ struct MessageView: View {
                           systemImage: "exclamationmark.circle")
                         .foregroundStyle(AdaTheme.danger)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(12)
+                        .padding(AdaSpace.s)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(AdaTheme.danger.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 case .complete:

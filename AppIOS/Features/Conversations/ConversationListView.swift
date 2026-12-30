@@ -81,8 +81,7 @@ struct ConversationListView: View {
                 }
                 placesSection
             }
-            .scrollContentBackground(.hidden)
-            .background(AdaTheme.background)
+            .adaOpenList()
             .animation(.default, value: model.conversations)
             .animation(.easeOut(duration: 0.2), value: projectFilter)
             .overlay {
@@ -321,8 +320,7 @@ struct ConversationListView: View {
                     NavigationLink(value: conversation.id) {
                         ChatRow(conversation: conversation, query: query, archived: true)
                     }
-                    .listRowBackground(AdaTheme.panel)
-                    .listRowSeparatorTint(AdaTheme.line)
+                    .adaOpenRow()
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
                         Button {
                             Task { await library.restore(conversation, into: model) }
@@ -360,7 +358,7 @@ struct ConversationListView: View {
                             .foregroundStyle(AdaTheme.gold2)
                     }
                 }
-                .listRowBackground(AdaTheme.panel)
+                .adaOpenRow(vertical: AdaSpace.xs)
                 .accessibilityIdentifier("chatList.archived")
             }
         }
@@ -371,8 +369,7 @@ struct ConversationListView: View {
         return NavigationLink(value: conversation.id) {
             ChatRow(conversation: conversation, unread: unread, showsProject: projectFilter == nil && projects.count > 1 || !query.isEmpty, query: query)
         }
-        .listRowBackground(AdaTheme.panel)
-        .listRowSeparatorTint(AdaTheme.line)
+        .adaOpenRow()
         .disabled(library.busy.contains(conversation.id))
         .modifier(ChatRowActions(
             canManage: library.canManage,
