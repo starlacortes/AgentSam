@@ -226,6 +226,8 @@ extension View {
     func adaOpenRow(vertical: CGFloat = AdaSpace.xxs) -> some View {
         listRowBackground(Color.clear)
             .listRowSeparatorTint(AdaTheme.line)
+            // No full-width rules above and below each group; the section label and space mark it.
+            .listSectionSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: vertical, leading: AdaSpace.gutter, bottom: vertical, trailing: AdaSpace.gutter))
     }
 
