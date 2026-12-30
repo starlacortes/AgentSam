@@ -40,6 +40,9 @@ final class SettingsUITests: XCTestCase {
         attachScreenshot(app, named: "settings-4-token-saved")
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Connections"].waitForExistence(timeout: 5))
+        // Let the pop finish, or the tap can land mid-animation and be lost.
+        Thread.sleep(forTimeInterval: 1)
         app.buttons["connections.row.gmail"].tap()
         XCTAssertTrue(app.staticTexts["Send email"].waitForExistence(timeout: 5))
         attachScreenshot(app, named: "settings-5-gmail")
@@ -70,6 +73,28 @@ final class SettingsUITests: XCTestCase {
         attachScreenshot(app, named: "settings-9-specialist")
     }
 
+    func testMemoryRememberAndForget() throws {
+        let app = launch()
+        openSettings(app)
+        app.buttons["settings.memory"].tap()
+        XCTAssertTrue(app.staticTexts["My dog is called Luna."].waitForExistence(timeout: 10))
+        attachScreenshot(app, named: "settings-10-memory")
+
+        let field = app.textFields["memory.newFact"]
+        field.tap()
+        field.typeText("I work from Madrid.")
+        app.buttons["memory.remember"].tap()
+        XCTAssertTrue(app.staticTexts["I work from Madrid."].waitForExistence(timeout: 5))
+
+        let forget = app.textFields["memory.forgetField"]
+        forget.tap()
+        forget.typeText("Luna")
+        app.buttons["memory.forget"].tap()
+        XCTAssertTrue(app.staticTexts["memory.forgetNote"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["My dog is called Luna."].exists)
+        attachScreenshot(app, named: "settings-11-memory-forgot")
+    }
+
     func testSettingsFollowSpanish() throws {
         let app = launch(language: "es")
         openSettings(app)
@@ -86,6 +111,10 @@ final class SettingsUITests: XCTestCase {
         app.buttons["settings.skills"].tap()
         XCTAssertTrue(app.staticTexts["Rutinas que Ada ha aprendido y los especialistas que llama para parte de un trabajo."].waitForExistence(timeout: 10))
         attachScreenshot(app, named: "settings-es-4-skills")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["settings.memory"].tap()
+        XCTAssertTrue(app.staticTexts["Recordado a petición".uppercased()].waitForExistence(timeout: 10) || app.staticTexts["Recordado a petición"].exists)
+        attachScreenshot(app, named: "settings-es-5-memory")
     }
 
     // MARK: Helpers
@@ -161,6 +190,11 @@ final class SettingsFixtureServer {
     private var connectors: [[String: Any]]
     private var shared: String?
     private var skillShared = false
+    private var pins: [[String: Any]] = [["id": "6F9619FF-8B86-D011-B42D-00C04FC964FF", "text": "My dog is called Luna.", "createdAt": "2026-12-20T10:00:00Z", "origin": "ada"]]
+
+    private func memoryState() -> [String: Any] {
+        ["enabled": true, "markdown": "- Prefers short answers.\n- Works on the spring launch.", "sources": [], "compactionCount": 3, "pendingEntries": 0, "pinned": pins]
+    }
     var extraRoutes: ((String, String, [String: Any]) -> (Any, Int)?)?
 
     var savedToken: String? { lock.withLock { token } }
@@ -257,6 +291,19 @@ final class SettingsFixtureServer {
             shared = "weekly-report"
             skillShared = body["general"] as? Bool ?? false
             return (skills(), 200)
+        case ("GET", "workspace/memory"):
+            return (memoryState(), 200)
+        case ("POST", "workspace/memory/pinned"):
+            pins.append(["id": UUID().uuidString, "text": body["text"] as? String ?? "", "createdAt": "2026-12-30T10:00:00Z", "origin": "person"])
+            return (memoryState(), 201)
+        case ("POST", "workspace/memory/forget"):
+            let about = (body["about"] as? String ?? "").lowercased()
+            let before = pins.count
+            pins.removeAll { ($0["text"] as? String ?? "").lowercased().contains(about) }
+            return (["result": ["pinnedRemoved": before - pins.count, "summaryLinesRemoved": 0, "pendingRemoved": 0, "indexRemoved": 0], "memory": memoryState()], 200)
+        case ("GET", "workspace/coverage"):
+            return ([["id": UUID().uuidString, "topic": "Spring launch venues", "facts": "Shortlisted three.", "keywords": [], "conversationID": UUID().uuidString,
+                      "conversationTitle": "Plan the spring launch", "messageID": UUID().uuidString, "createdAt": "2026-12-28T10:00:00Z"]], 200)
         case ("GET", "helpers"):
             return ([["id": "research", "function": "research", "name": "researchAda", "role": "Find two independent sources for every claim.",
                       "groups": ["read", "browser"], "version": 2, "reason": "Reports cited one source.",
