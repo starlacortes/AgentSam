@@ -4,6 +4,9 @@ import SwiftUI
 enum SettingsRoute: Hashable {
     case connections
     case connector(String)
+    case skills
+    case skill(String)
+    case helper(String)
 }
 
 /// Account menu → Settings: the web app's Settings sections that make sense on a phone.
@@ -12,6 +15,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var path = NavigationPath()
     @State private var connections: ConnectionsModel?
+    @State private var skills: SkillsModel?
 
     let me: Me
     let client: any AdaAPIClientProtocol
@@ -40,6 +44,12 @@ struct SettingsView: View {
                         }
                         .accessibilityIdentifier("settings.connections")
                     }
+                    if skills != nil {
+                        NavigationLink(value: SettingsRoute.skills) {
+                            row(settingsText("Skills & specialists"), detail: settingsText("Routines Ada learned and the specialists she calls in"), systemImage: "sparkles")
+                        }
+                        .accessibilityIdentifier("settings.skills")
+                    }
                 }
                 .listRowBackground(AdaTheme.panel)
                 .listRowSeparatorTint(AdaTheme.line)
@@ -61,6 +71,12 @@ struct SettingsView: View {
                     if let connections { ConnectionsView(model: connections) }
                 case .connector(let id):
                     if let connections { ConnectorDetailView(model: connections, connectorID: id) }
+                case .skills:
+                    if let skills { SkillsView(model: skills) }
+                case .skill(let id):
+                    if let skills { SkillDetailView(model: skills, listID: id) }
+                case .helper(let id):
+                    if let skills { HelperDetailView(model: skills, helperID: id) }
                 }
             }
         }
@@ -69,8 +85,12 @@ struct SettingsView: View {
         .presentationBackground(AdaTheme.background)
         .accessibilityIdentifier("settings.screen")
         .onAppear {
-            guard connections == nil, let api = client as? any AdaConnectionsAPI else { return }
-            connections = ConnectionsModel(api: api, canEdit: me.role == .admin, authenticationFailed: { appModel.authenticationFailed() })
+            if connections == nil, let api = client as? any AdaConnectionsAPI {
+                connections = ConnectionsModel(api: api, canEdit: me.role == .admin, authenticationFailed: { appModel.authenticationFailed() })
+            }
+            if skills == nil, let api = client as? any AdaSkillsAPI {
+                skills = SkillsModel(api: api, canShare: me.role == .admin, authenticationFailed: { appModel.authenticationFailed() })
+            }
         }
     }
 

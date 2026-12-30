@@ -101,6 +101,16 @@
         }
       }
     },
+    "Ada's specialists": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los especialistas de Ada"
+          }
+        }
+      }
+    },
     "Always": {
       "localizations": {
         "es": {
@@ -111,12 +121,32 @@
         }
       }
     },
+    "Browser": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navegador"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "Changes with approval": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambios con aprobación"
           }
         }
       }
@@ -187,6 +217,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se pudieron cargar las conexiones"
+          }
+        }
+      }
+    },
+    "Couldn't load skills": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron cargar las habilidades"
           }
         }
       }
@@ -291,6 +331,36 @@
         }
       }
     },
+    "Everyone's Ada uses this skill.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La Ada de todos usa esta habilidad."
+          }
+        }
+      }
+    },
+    "Everyone's Ada will use this skill. Check the text above first:": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La Ada de todos usará esta habilidad. Revisa antes el texto de arriba:"
+          }
+        }
+      }
+    },
+    "Files": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archivos"
+          }
+        }
+      }
+    },
     "GitHub token": {
       "localizations": {
         "es": {
@@ -371,6 +441,76 @@
         }
       }
     },
+    "Loading skills…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargando habilidades…"
+          }
+        }
+      }
+    },
+    "No account numbers, keys or passwords": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin números de cuenta, claves ni contraseñas"
+          }
+        }
+      }
+    },
+    "No customer or order details": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin datos de clientes ni pedidos"
+          }
+        }
+      }
+    },
+    "No emails, phone numbers or addresses": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin correos, teléfonos ni direcciones"
+          }
+        }
+      }
+    },
+    "No names of people or companies": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin nombres de personas ni empresas"
+          }
+        }
+      }
+    },
+    "No saved skills yet. In any chat, ask Ada to remember how you like a kind of request done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay habilidades guardadas. En cualquier chat, pídele a Ada que recuerde cómo te gusta que haga un tipo de tarea."
+          }
+        }
+      }
+    },
+    "No saved specialist roles yet. Specialists use their ready roles.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay roles de especialistas guardados. Los especialistas usan sus roles de siempre."
+          }
+        }
+      }
+    },
     "Not connected": {
       "localizations": {
         "es": {
@@ -401,6 +541,16 @@
         }
       }
     },
+    "Only you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo tú"
+          }
+        }
+      }
+    },
     "Optional if already saved": {
       "localizations": {
         "es": {
@@ -417,6 +567,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pega un token"
+          }
+        }
+      }
+    },
+    "Read": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leer"
           }
         }
       }
@@ -461,6 +621,46 @@
         }
       }
     },
+    "Role": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rol"
+          }
+        }
+      }
+    },
+    "Routines Ada has learned, and the specialists she brings in for part of a job.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rutinas que Ada ha aprendido y los especialistas que llama para parte de un trabajo."
+          }
+        }
+      }
+    },
+    "Routines Ada learned and the specialists she calls in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rutinas que Ada aprendió y los especialistas que llama"
+          }
+        }
+      }
+    },
+    "Run programs": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecutar programas"
+          }
+        }
+      }
+    },
     "Save credentials": {
       "localizations": {
         "es": {
@@ -477,6 +677,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Guardar token"
+          }
+        }
+      }
+    },
+    "Saved skills": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Habilidades guardadas"
           }
         }
       }
@@ -501,6 +711,106 @@
         }
       }
     },
+    "Share with everyone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir con todos"
+          }
+        }
+      }
+    },
+    "Share with everyone…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir con todos…"
+          }
+        }
+      }
+    },
+    "Shared with everyone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartida con todos"
+          }
+        }
+      }
+    },
+    "Sharing makes a copy for everyone. Your own stays private.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir crea una copia para todos. La tuya sigue siendo privada."
+          }
+        }
+      }
+    },
+    "Skill": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Habilidad"
+          }
+        }
+      }
+    },
+    "Skills & specialists": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Habilidades y especialistas"
+          }
+        }
+      }
+    },
+    "Specialist": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Especialista"
+          }
+        }
+      }
+    },
+    "Status": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estado"
+          }
+        }
+      }
+    },
+    "Steps": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasos"
+          }
+        }
+      }
+    },
+    "Stop sharing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejar de compartir"
+          }
+        }
+      }
+    },
     "Test connection": {
       "localizations": {
         "es": {
@@ -517,6 +827,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "El servidor devolvió una dirección de inicio de sesión no válida."
+          }
+        }
+      }
+    },
+    "This skill is gone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta habilidad ya no existe"
+          }
+        }
+      }
+    },
+    "This specialist is gone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este especialista ya no existe"
+          }
+        }
+      }
+    },
+    "To change a skill, tell Ada in any chat what to do differently.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para cambiar una habilidad, dile a Ada en cualquier chat qué hacer de otra forma."
+          }
+        }
+      }
+    },
+    "To undo a change, ask Ada in any chat.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para deshacer un cambio, pídeselo a Ada en cualquier chat."
           }
         }
       }
@@ -541,12 +891,72 @@
         }
       }
     },
+    "Tools": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herramientas"
+          }
+        }
+      }
+    },
     "Try again": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Intentar de nuevo"
+          }
+        }
+      }
+    },
+    "Update the shared copy": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar la copia compartida"
+          }
+        }
+      }
+    },
+    "Update the shared copy…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizar la copia compartida…"
+          }
+        }
+      }
+    },
+    "Updated": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizado"
+          }
+        }
+      }
+    },
+    "Version": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versión"
+          }
+        }
+      }
+    },
+    "Version %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versión %@"
           }
         }
       }
@@ -561,12 +971,82 @@
         }
       }
     },
+    "When Ada learns a better way for a specialist to work, she proposes it on a card in the chat, and it changes only if you approve. Roles apply only to your own Ada.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando Ada aprende una mejor forma de trabajar para un especialista, te la propone en una tarjeta del chat, y solo cambia si la apruebas. Los roles solo se aplican a tu propia Ada."
+          }
+        }
+      }
+    },
+    "When Ada uses it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuándo la usa Ada"
+          }
+        }
+      }
+    },
+    "Who uses it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién la usa"
+          }
+        }
+      }
+    },
+    "Why it changed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por qué cambió"
+          }
+        }
+      }
+    },
+    "Workstation": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estación de trabajo"
+          }
+        }
+      }
+    },
     "You sign in with Google in a browser sheet. Close it when Google says you're done.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Inicias sesión con Google en una hoja del navegador. Ciérrala cuando Google diga que terminaste."
+          }
+        }
+      }
+    },
+    "Your skills are only yours: other people's Ada doesn't see them. Skills marked shared are used by everyone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus habilidades son solo tuyas: la Ada de otras personas no las ve. Las marcadas como compartidas las usan todos."
+          }
+        }
+      }
+    },
+    "Yours, also shared": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tuya, también compartida"
           }
         }
       }
