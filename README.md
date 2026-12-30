@@ -147,6 +147,7 @@ GreenPT works as an OpenAI-compatible provider with base URL `https://api.greenp
 | `AGENTSAM_BIND_ALL` / `AGENTSAM_HOST` | Bind 0.0.0.0 / custom host | loopback; bind all in the container |
 | `AGENTSAM_KEY_<PROVIDER>` | e.g. `AGENTSAM_KEY_PROVIDER_ANTHROPIC` — used when no file-backed key is saved for the provider | — |
 | `AGENTSAM_MALOON_URL` / `AGENTSAM_MALOON_TOKEN` | Optional Indigo snapshot URL and service token | disabled |
+| `AGENTSAM_MALOON_WRITE_TOKEN` | Optional Indigo write token (same value as `AGENTSAM_INTEGRATION_WRITE_TOKEN` on Indigo). Indigo changes also need "Allow Indigo changes" in Settings → Connections → Indigo, off by default, and each change is approved on a card. Contract: `docs/indigo-write-api.md` | disabled |
 | `AGENTSAM_GOOGLE_CLIENT_ID` / `AGENTSAM_GOOGLE_CLIENT_SECRET` | Google Cloud OAuth client for the Gmail/Google Ads connectors | connectors without Google OAuth |
 | `AGENTSAM_GOOGLE_ADS_API_VERSION` | Google Ads API version for the Ads connector | `v25` |
 | `AGENTSAM_PUSH_CONTACT` | VAPID contact for approval alerts (`mailto:` or `https:`) | `AGENTSAM_WORKSTATION` | Set to `1` to let Ada run approved commands on the machine the server runs on (admins only) | off |
@@ -294,7 +295,7 @@ Get a key from the [Brave Search API](https://brave.com/search/api/) and save it
 
 ```
 GET    /api/connectors                        (status for all connectors)
-PATCH  /api/connectors/:id                    { enabled, permissions: { sendEmail, createDraft, dnsWrite, githubWrite, adsWrite } }
+PATCH  /api/connectors/:id                    { enabled, permissions: { sendEmail, createDraft, dnsWrite, githubWrite, adsWrite, indigoWrite } }
 POST   /api/connectors/:id/test
 POST   /api/connectors/:id/disconnect
 POST   /api/connectors/web/key                { key }  (Brave Search, verified before storing)

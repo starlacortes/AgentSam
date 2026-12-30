@@ -46,6 +46,7 @@
 "connector.googleads.detail" = "Ejecuta consultas GAQL de solo lectura contra tus cuentas de Google Ads, con la opción de pausar o activar campañas.";
 "connector.cloudflare.detail" = "Inspecciona las zonas y el DNS de Cloudflare, con acceso de escritura opcional.";
 "connector.github.detail" = "Lee repositorios, código, issues y pull requests en GitHub, con acceso de escritura opcional a una rama.";
+"connector.indigo.detail" = "Lee los trabajos, cotizaciones, trabajadores y horarios de Indigo, con cambios opcionales en trabajos, asignaciones y borradores de cotización.";
 
 /* Engine errors */
 "engine.error.noAgents" = "Este equipo no tiene agentes para ejecutar.";

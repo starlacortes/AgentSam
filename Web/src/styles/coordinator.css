@@ -181,6 +181,7 @@
 .co-connector-logo { width: 33px; height: 33px; display: grid; place-items: center; border: 1px solid var(--line2); border-radius: 9px; background: var(--panel); color: var(--ink); font-weight: 700; font-size: 12px; }
 .co-connector-logo.gmail { color: #eaa093; }
 .co-connector-logo.googleads { color: #a6c9ef; }
+.co-connector-logo.indigo { color: #a7a3f0; }
 .co-connector-logo.cloudflare { color: #e8bd77; }
 .co-connector-logo.github { color: #c9d1d9; }
 .co-switch { position: relative; width: 34px; height: 20px; margin-left: auto; padding: 0; border: 1px solid var(--line2); border-radius: 99px; background: #26342b; transition: .18s; flex: none; }
