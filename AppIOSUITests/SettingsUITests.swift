@@ -61,7 +61,10 @@ final class SettingsUITests: XCTestCase {
         app.buttons["skill.share"].tap()
         for index in 0..<4 { app.switches["skill.check.\(index)"].switches.firstMatch.tap() }
         attachScreenshot(app, named: "settings-7-skill-share")
-        app.buttons["skill.confirmShare"].tap()
+        // The form is long; bring the confirm button on screen before tapping it.
+        let confirm = app.buttons["skill.confirmShare"]
+        for _ in 0..<4 where !(confirm.exists && confirm.isHittable) { app.swipeUp() }
+        confirm.tap()
         let stop = app.buttons["Stop sharing"]
         XCTAssertTrue(stop.waitForExistence(timeout: 5))
         XCTAssertEqual(server.sharedSkill, "weekly-report")

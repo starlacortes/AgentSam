@@ -19,8 +19,8 @@ struct ProjectFilterBar: View {
                     .accessibilityIdentifier("chatList.project.\(project.name)")
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 6)
+            .padding(.horizontal, AdaSpace.gutter)
+            .padding(.vertical, AdaSpace.xs)
         }
         .scrollClipDisabled()
         .sensoryFeedback(.selection, trigger: selection)

@@ -55,7 +55,7 @@ struct ConversationView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 20) {
+                LazyVStack(alignment: .leading, spacing: AdaSpace.messageGap) {
                     if model.isLoading, messages.isEmpty {
                         ProgressView("Loading conversation…")
                             .foregroundStyle(AdaTheme.secondaryText)
@@ -96,7 +96,8 @@ struct ConversationView: View {
                         .onAppear { isAtBottom = true }
                         .onDisappear { isAtBottom = false }
                 }
-                .padding(16)
+                .padding(.horizontal, AdaSpace.gutter)
+                .padding(.top, AdaSpace.l)
                 .frame(maxWidth: AdaTheme.readingWidth)
                 .frame(maxWidth: .infinity)
             }
@@ -117,8 +118,8 @@ struct ConversationView: View {
             .overlay(alignment: .bottomTrailing) {
                 if !isAtBottom, !messages.isEmpty {
                     JumpToLatestButton { scrollToBottom(proxy, animated: true, force: true) }
-                        .padding(.trailing, 16)
-                        .padding(.bottom, 12)
+                        .padding(.trailing, AdaSpace.gutter)
+                        .padding(.bottom, AdaSpace.s)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }

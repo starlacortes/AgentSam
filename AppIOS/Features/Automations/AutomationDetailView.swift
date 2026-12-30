@@ -51,7 +51,7 @@ struct AutomationDetailView: View {
         let automation = entry.automation
         let busy = model.busy.contains(entry.id)
         return ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: AdaSpace.xl) {
                 header(entry)
                 actions(entry, busy: busy)
                 if !network.isOnline {
@@ -70,8 +70,8 @@ struct AutomationDetailView: View {
                 runs(entry)
                 deleteButton(entry)
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 16)
+            .padding(.horizontal, AdaSpace.gutter)
+            .padding(.vertical, AdaSpace.l)
             .frame(maxWidth: AdaTheme.readingWidth)
             .frame(maxWidth: .infinity)
         }
@@ -204,7 +204,7 @@ struct AutomationDetailView: View {
                 .foregroundStyle(AdaTheme.ink)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-            Divider().overlay(AdaTheme.line)
+            Divider().overlay(AdaTheme.lineSoft)
             fact(symbol: "folder", title: String(localized: "Where"), value: AutomationWording.workspace(entry) + (entry.chat?.archived == true ? " · " + String(localized: "archived") : ""))
             fact(symbol: "brain", title: String(localized: "Sees"), value: automation.workspace == .own
                  ? String(localized: "Its own files, the project’s shared files, your memory and connections")
@@ -217,8 +217,7 @@ struct AutomationDetailView: View {
                 .accessibilityIdentifier("automation.openChat")
             }
         }
-        .padding(16)
-        .adaCard()
+        // Sits straight on the background, like a reply: the facts read as content, not a box.
     }
 
     private func fact(symbol: String, title: String, value: String) -> some View {

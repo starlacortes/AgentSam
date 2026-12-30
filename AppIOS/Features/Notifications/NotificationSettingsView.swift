@@ -92,8 +92,7 @@ struct NotificationSettingsView: View {
                     .listRowBackground(Color.clear)
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(AdaTheme.background)
+            .adaSettingsForm()
             .navigationTitle(pushText("Notifications"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -81,8 +81,7 @@ struct FilesBrowserView: View {
                     }
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(AdaTheme.background)
+            .adaOpenList()
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text("Search files"))
             .refreshable { await load() }
             .navigationTitle("Files")
@@ -187,8 +186,7 @@ struct FilesBrowserView: View {
                 .accessibilityIdentifier("files.attach")
             }
         }
-        .listRowBackground(AdaTheme.panel)
-        .listRowSeparatorTint(AdaTheme.line)
+        .adaOpenRow()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("files.row")
     }

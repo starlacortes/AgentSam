@@ -17,10 +17,10 @@ struct ChatRow: View {
     private var time: String { ChatGrouping.shortTime(conversation.updatedAt) }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        HStack(alignment: .firstTextBaseline, spacing: AdaSpace.s) {
             statusMark
                 .frame(width: markColumn)
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 6) {
                 if typeSize.isAccessibilitySize {
                     titleText
                     timeText
@@ -34,7 +34,7 @@ struct ChatRow: View {
                 detailLine
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, AdaSpace.s)
         .contentShape(Rectangle())
     }
 
@@ -74,7 +74,7 @@ struct ChatRow: View {
     private var timeText: some View {
         Text(time)
             .font(.footnote.monospacedDigit())
-            .foregroundStyle(unread ? AdaTheme.gold2 : AdaTheme.dim)
+            .foregroundStyle(unread ? AdaTheme.gold2 : AdaTheme.secondaryText)
             .lineLimit(1)
             .layoutPriority(1)
             .accessibilityLabel(Text("Updated \(conversation.updatedAt.formatted(.relative(presentation: .named)))"))

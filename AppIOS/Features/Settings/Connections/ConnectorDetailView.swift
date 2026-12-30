@@ -22,8 +22,7 @@ struct ConnectorDetailView: View {
                 ContentUnavailableView(settingsText("Connection not found"), systemImage: "powerplug")
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(AdaTheme.background)
+        .adaSettingsForm()
         .navigationTitle(Text(model.connector(id: connectorID)?.name ?? settingsText("Connections")))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $signIn, onDismiss: {

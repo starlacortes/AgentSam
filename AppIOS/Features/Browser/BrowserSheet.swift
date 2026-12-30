@@ -14,7 +14,7 @@ struct BrowserSheet: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: AdaSpace.l) {
                 header
                 BrowserStatusStrip(glance: model.glance)
                 if let countdown = model.countdown {
@@ -36,9 +36,9 @@ struct BrowserSheet: View {
                 controls
                 footer
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
-            .padding(.bottom, 24)
+            .padding(.horizontal, AdaSpace.gutter)
+            .padding(.top, AdaSpace.m)
+            .padding(.bottom, AdaSpace.xl)
             .frame(maxWidth: AdaTheme.readingWidth)
             .frame(maxWidth: .infinity)
         }

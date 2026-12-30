@@ -57,7 +57,7 @@ struct NewChatView: View {
 
     private var empty: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: AdaSpace.xl) {
                 hero
                 if let digest = model.digest {
                     ContextDigestCard(
@@ -81,9 +81,9 @@ struct NewChatView: View {
                     .transition(.opacity)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 24)
+            .padding(.horizontal, AdaSpace.gutter)
+            .padding(.top, AdaSpace.m)
+            .padding(.bottom, AdaSpace.xl)
             .frame(maxWidth: AdaTheme.readingWidth)
             .frame(maxWidth: .infinity)
             .animation(.easeOut(duration: 0.25), value: model.digest)

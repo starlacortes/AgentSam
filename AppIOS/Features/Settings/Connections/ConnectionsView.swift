@@ -59,8 +59,7 @@ struct ConnectionsView: View {
             }
         }
         .listSectionSpacing(20)
-        .scrollContentBackground(.hidden)
-        .background(AdaTheme.background)
+        .adaSettingsForm()
         .navigationTitle(Text(settingsText("Connections")))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.refresh() }

@@ -48,8 +48,7 @@ struct MemoryView: View {
                 .listRowBackground(Color.clear)
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(AdaTheme.background)
+        .adaSettingsForm()
         .navigationTitle(Text(settingsText("Memory")))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.refresh() }

@@ -17,7 +17,7 @@ struct ArchivedChatsView: View {
                     .font(.footnote)
                     .foregroundStyle(AdaTheme.secondaryText)
             }
-            .listRowBackground(AdaTheme.panel)
+            .adaOpenRow(vertical: AdaSpace.xs)
 
             if let error = library.archivedError {
                 Section {
@@ -57,8 +57,7 @@ struct ArchivedChatsView: View {
                             }
                             .accessibilityElement(children: .combine)
                         }
-                        .listRowBackground(AdaTheme.panel)
-                        .listRowSeparatorTint(AdaTheme.line)
+                        .adaOpenRow()
                         .swipeActions(edge: .leading, allowsFullSwipe: true) {
                             Button {
                                 Task { await library.restore(conversation, into: list) }
@@ -98,8 +97,7 @@ struct ArchivedChatsView: View {
                 }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(AdaTheme.background)
+        .adaOpenList()
         .overlay {
             if library.isLoadingArchived, !library.archivedLoaded {
                 ProgressView("Loading archived chats…")
