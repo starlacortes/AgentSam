@@ -62,7 +62,7 @@ final class SpeakableTextTests: XCTestCase {
 
 final class TurnDetectorTests: XCTestCase {
     func testFinishesAfterQuietFollowingSpeech() {
-        var detector = TurnDetector()
+        var detector = TurnDetector(silence: 0.8)
         var time = 0.0
         func feed(_ level: Double, for seconds: Double) -> TurnDetector.State {
             var state = TurnDetector.State.listening
@@ -90,6 +90,41 @@ final class TurnDetectorTests: XCTestCase {
         }
         XCTAssertEqual(state, .noSpeech)
         XCTAssertEqual(time, 8, accuracy: 0.1)
+    }
+
+    private func quietAfterSpeech(_ detector: inout TurnDetector) -> TimeInterval? {
+        var time = 0.0
+        for _ in 0..<25 { _ = detector.feed(0.01, at: time); time += 0.02 }
+        for _ in 0..<50 { _ = detector.feed(0.6, at: time); time += 0.02 }
+        let stopped = time
+        while time < stopped + 10 {
+            if detector.feed(0.01, at: time) == .finished { return time - stopped }
+            time += 0.02
+        }
+        return nil
+    }
+
+    func testTheDefaultPauseWaitsLongerThanTheOldOne() throws {
+        var detector = TurnDetector()
+        let waited = try XCTUnwrap(quietAfterSpeech(&detector))
+        XCTAssertEqual(waited, VoicePause.medium.seconds, accuracy: 0.1)
+        XCTAssertGreaterThan(waited, 1.2)
+    }
+
+    func testALongPauseWaitsLonger() throws {
+        var detector = TurnDetector(silence: VoicePause.long.seconds)
+        XCTAssertEqual(try XCTUnwrap(quietAfterSpeech(&detector)), 2.5, accuracy: 0.1)
+    }
+
+    func testHoldToTalkNeverEndsOnSilence() {
+        var detector = TurnDetector(handsFree: false)
+        XCTAssertNil(quietAfterSpeech(&detector))
+        var quiet = TurnDetector(handsFree: false)
+        var time = 0.0
+        while time < 20 {
+            XCTAssertEqual(quiet.feed(0.01, at: time), .listening)
+            time += 0.05
+        }
     }
 
     func testAClickIsNotSpeech() {
@@ -137,6 +172,36 @@ final class VoiceModeModelTests: XCTestCase {
         await model.submit("Hello")
         XCTAssertEqual(model.error, .errorReply)
         XCTAssertEqual(model.orbState, .error)
+        model.close()
+    }
+
+    func testPreferencesAreSavedAndDefaultToAMediumPause() {
+        let defaults = UserDefaults(suiteName: "voice-prefs-\(UUID().uuidString)")!
+        let first = VoicePreferences(defaults: defaults)
+        XCTAssertEqual(first.pause, .medium)
+        XCTAssertFalse(first.holdToTalk)
+        first.pause = .long
+        first.holdToTalk = true
+        let again = VoicePreferences(defaults: defaults)
+        XCTAssertEqual(again.pause, .long)
+        XCTAssertTrue(again.holdToTalk)
+    }
+
+    func testHoldToTalkDoesNotOpenTheMicrophoneOnItsOwn() async {
+        let id = UUID()
+        let api = FakeVoiceAPI(conversationID: id)
+        let defaults = UserDefaults(suiteName: "voice-hold-\(UUID().uuidString)")!
+        let preferences = VoicePreferences(defaults: defaults)
+        preferences.holdToTalk = true
+        let model = VoiceModeModel(conversationID: id, conversation: nil, api: api, language: .english, preferences: preferences, autoListen: true)
+        model.toggleMute()
+        await model.start()
+        XCTAssertEqual(model.phase, .idle)
+        XCTAssertEqual(model.hint, .hintHoldStart)
+        XCTAssertEqual(model.orbLabel, .orbHold)
+        // Letting go without a press does nothing.
+        model.pressEnded()
+        XCTAssertEqual(model.phase, .idle)
         model.close()
     }
 

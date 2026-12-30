@@ -9,7 +9,7 @@ import Observation
 final class VoiceModeModel {
     enum Phase: Equatable { case idle, listening, thinking, speaking }
     /// Why the orb is idle, which decides the hint under it.
-    enum Rest: Equatable { case start, replied, noSpeech }
+    enum Rest: Equatable { case start, replied, noSpeech, holdTip }
 
     /// While Ada works without saying anything, wait this long before a short acknowledgement.
     static let ackAfter: TimeInterval = 1.0
@@ -20,6 +20,8 @@ final class VoiceModeModel {
     static let maxProgressCues = 2
     /// A short pause between Ada going quiet and the microphone opening, so her voice isn't recorded.
     static let micAfterSpeech: Duration = .milliseconds(200)
+    /// With hold to talk, a press shorter than this is a tap, not a message: nothing is sent.
+    static let shortestHold: TimeInterval = 0.35
 
     private(set) var phase: Phase = .idle
     private(set) var rest: Rest = .start
@@ -47,6 +49,11 @@ final class VoiceModeModel {
 
     let conversationID: UUID
     let language: AppLanguage
+    /// How long a pause ends their turn, and whether they hold to talk.
+    let preferences: VoicePreferences
+    /// True while their finger is on the orb or the talk button, with hold to talk on.
+    private(set) var holding = false
+    private var holdStartedAt = Date()
     private let api: any AdaVoiceAPI
     private let actionsAPI: (any AdaActionsAPI)?
     private let conversationChanged: (Conversation) -> Void
@@ -63,13 +70,14 @@ final class VoiceModeModel {
     /// What Ada said for the last reply, piece by piece, so Replay can read it the same way.
     private var spoken: [String] = []
 
-    init(conversationID: UUID, conversation: Conversation?, api: any AdaVoiceAPI, actionsAPI: (any AdaActionsAPI)? = nil, language: AppLanguage = .preferred, autoListen: Bool = true, conversationChanged: @escaping (Conversation) -> Void = { _ in }) {
+    init(conversationID: UUID, conversation: Conversation?, api: any AdaVoiceAPI, actionsAPI: (any AdaActionsAPI)? = nil, language: AppLanguage = .preferred, preferences: VoicePreferences? = nil, autoListen: Bool = true, conversationChanged: @escaping (Conversation) -> Void = { _ in }) {
         self.autoListen = autoListen
         self.conversationID = conversationID
         self.conversation = conversation
         self.api = api
         self.actionsAPI = actionsAPI ?? (api as? any AdaActionsAPI)
         self.language = language
+        self.preferences = preferences ?? VoicePreferences()
         self.conversationChanged = conversationChanged
         speaker.fetchAudio = { [api, conversationID] text, language in
             try await api.speech(for: text, conversationID: conversationID, language: language)
@@ -79,7 +87,7 @@ final class VoiceModeModel {
             if speaking { self.closeMic() }
             self.phase = speaking ? .speaking : (self.sending || self.decidingAction ? .thinking : .idle)
             // Ada just asked "Should I go ahead?": listen for the answer.
-            if !speaking, self.awaitingDecision, !self.sending, !self.muted { self.listenAfterSpeech() }
+            if !speaking, self.awaitingDecision, !self.sending, !self.muted, !self.holdToTalk { self.listenAfterSpeech() }
         }
         speaker.onSentence = { [weak self] line in self?.speakingLine = line }
         listener.onTranscript = { [weak self] text in
@@ -90,6 +98,7 @@ final class VoiceModeModel {
     }
 
     private var serverListens: Bool { setup?.stt != nil }
+    var holdToTalk: Bool { preferences.holdToTalk }
     private var serverSpeaks: Bool { setup?.tts != nil }
 
     /// How loud things are right now (the microphone while listening, Ada while speaking), 0 to 1.
@@ -109,7 +118,8 @@ final class VoiceModeModel {
         setup = (try? await api.voiceSetup()) ?? VoiceSetupInfo.none
         // An approval already waiting shows right away, without Ada saying it again.
         await checkActions(announce: false)
-        guard active, autoListen, !autoListened else { return }
+        // Hold to talk waits for a press instead of opening the microphone.
+        guard active, autoListen, !autoListened, !holdToTalk else { return }
         autoListened = true
         if phase == .idle, transcript.isEmpty { await openMic() }
     }
@@ -151,11 +161,49 @@ final class VoiceModeModel {
         }
     }
 
+    /// Hold to talk: a finger goes down on the orb or the talk button. Opens the microphone, cutting
+    /// Ada off if she is talking; while she is still writing the reply it only stops her voice.
+    func pressBegan() {
+        guard holdToTalk, !holding else { return }
+        autoListened = true
+        holding = true
+        holdStartedAt = Date()
+        if phase == .listening || micTask != nil { return }
+        if sending || decidingAction { return hush() }
+        let wasSpeaking = speaker.speaking
+        speaker.stop()
+        guard wasSpeaking else {
+            Task { await openMic() }
+            return
+        }
+        phase = .listening
+        micTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.micAfterSpeech)
+            guard let self, !Task.isCancelled else { return }
+            self.micTask = nil
+            if self.active, !self.sending, self.holding { await self.openMic() }
+        }
+    }
+
+    /// Hold to talk: the finger lifts. Sends what was said, unless it was only a tap.
+    func pressEnded() {
+        guard holding else { return }
+        holding = false
+        guard phase == .listening else { return }
+        if micTask != nil || !listener.isRunning || Date().timeIntervalSince(holdStartedAt) < Self.shortestHold {
+            stopListening()
+            rest = .holdTip
+            return
+        }
+        listener.finish()
+    }
+
     var orbLabel: VoiceText {
+        if holdToTalk, phase != .listening, phase != .speaking { return .orbHold }
         switch phase {
-        case .listening: .orbFinish
-        case .speaking: sending ? .orbStopSpeaking : .orbStopAndTalk
-        default: .orbStart
+        case .listening: return .orbFinish
+        case .speaking: return sending ? .orbStopSpeaking : .orbStopAndTalk
+        default: return .orbStart
         }
     }
 
@@ -196,10 +244,12 @@ final class VoiceModeModel {
     var hint: VoiceText? {
         if awaitingDecision, phase == .listening || phase == .idle { return .askHint }
         switch phase {
-        case .listening: return .hintListening
+        case .listening: return holdToTalk ? .hintHoldListening : .hintListening
         case .idle:
             if !canListen { return .hintKeyboardOnly }
+            if holdToTalk { return rest == .holdTip ? .hintHoldTip : .hintHoldStart }
             switch rest {
+            case .holdTip: return .hintStart
             case .replied: return .hintReplied
             case .noSpeech: return .hintNoSpeech
             case .start: return .hintStart
@@ -279,7 +329,12 @@ final class VoiceModeModel {
         }
         guard active, !speaker.speaking, !sending else { return }
         do {
-            try listener.start(language: language, record: serverListens, onDevice: onDevice)
+            // Released while the microphone was still opening (or the permission prompt was up).
+            if holdToTalk, !holding {
+                phase = .idle
+                return
+            }
+            try listener.start(language: language, record: serverListens, onDevice: onDevice, silence: preferences.pause.seconds, handsFree: !holdToTalk)
             canListen = true
             phase = .listening
             VoiceHaptics.listening()

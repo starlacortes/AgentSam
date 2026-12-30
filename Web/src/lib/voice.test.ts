@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { browserSpeechPieces, createTurnDetector, pickRecordingType, Speaker, speakWithBrowser } from './voice'
+import { browserSpeechPieces, createTurnDetector, loadVoicePrefs, pickRecordingType, saveVoicePrefs, SILENCE_MS, Speaker, speakWithBrowser, VOICE_PAUSES } from './voice'
 
 describe('pickRecordingType', () => {
   it('prefers WebM/Opus where the browser has it', () => {
@@ -48,6 +48,22 @@ describe('createTurnDetector', () => {
     expect(frames(detect, talking(0.5), 320, 700)).toBe('listening')
     expect(frames(detect, 0.02, 720, 1500)).toBe('listening')
     expect(frames(detect, 0.02, 1520, 1760)).toBe('finished')
+  })
+
+  it('waits a medium pause by default, longer than the old 0.8 seconds', () => {
+    expect(SILENCE_MS).toBe(VOICE_PAUSES.medium)
+    const detect = createTurnDetector({ threshold: 0.1 })
+    frames(detect, 0.01, 0, 300)
+    frames(detect, talking(0.5), 320, 700)
+    expect(frames(detect, 0.02, 720, 720 + 1300)).toBe('listening')
+    expect(frames(detect, 0.02, 2040, 2400)).toBe('finished')
+  })
+
+  it('never ends on its own with hold to talk', () => {
+    const detect = createTurnDetector({ threshold: 0.1, noSpeechMs: 3000, handsFree: false })
+    frames(detect, 0.01, 0, 300)
+    frames(detect, talking(0.5), 320, 700)
+    expect(frames(detect, 0.02, 720, 20_000)).toBe('listening')
   })
 
   it('hears a quick answer said the moment the microphone opens', () => {
@@ -296,5 +312,17 @@ describe('browser voice for long replies', () => {
     await Promise.resolve()
     expect(done).toBe(true)
     vi.unstubAllGlobals()
+  })
+})
+
+describe('voice preferences', () => {
+  it('default to a medium pause and tap to talk, and are saved', () => {
+    const store = new Map<string, string>()
+    const storage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => void store.set(key, value) }
+    expect(loadVoicePrefs(storage)).toEqual({ pause: 'medium', holdToTalk: false })
+    saveVoicePrefs({ pause: 'long', holdToTalk: true }, storage)
+    expect(loadVoicePrefs(storage)).toEqual({ pause: 'long', holdToTalk: true })
+    store.set('ada.voice.pause', 'forever')
+    expect(loadVoicePrefs(storage).pause).toBe('medium')
   })
 })

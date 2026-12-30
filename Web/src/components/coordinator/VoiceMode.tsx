@@ -5,7 +5,7 @@ import type { VoiceInfo } from '../../api/chatTypes'
 import type { ChoiceReply } from '../../api/types'
 import { replyLanguage, takeSpeakable } from '../../lib/coordinator'
 import { markVoice } from '../../lib/voiceTiming'
-import { canRecord, MIN_RECORDING_MS, Speaker, useRecorder } from '../../lib/voice'
+import { canRecord, loadVoicePrefs, MIN_RECORDING_MS, saveVoicePrefs, Speaker, useRecorder, VOICE_PAUSES, type VoicePause, type VoicePrefs } from '../../lib/voice'
 import { Icon } from './Icon'
 import { useDialogA11y } from './Overlay'
 
@@ -92,7 +92,10 @@ export function progressCue(lang: 'en' | 'es', activity: string | null): string 
 }
 
 /** Why the orb is idle, which decides the hint under it. */
-type Rest = 'start' | 'replied' | 'no-speech'
+type Rest = 'start' | 'replied' | 'no-speech' | 'hold-tip'
+
+/** With hold to talk, a press shorter than this is a tap, not a message: nothing is sent. */
+export const SHORTEST_HOLD_MS = 350
 
 function prefersReducedMotion(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -178,6 +181,19 @@ export function VoiceMode({ onSend, onTranscribe, onClose, activity = null, tran
   /** What Ada said for the last reply, piece by piece, so Replay can read it again the same way. */
   const spoken = useRef<SpokenPiece[]>([])
   const [canReplay, setCanReplay] = useState(false)
+  /** How long a pause ends their turn, and hold to talk, saved in this browser. */
+  const [prefs, setPrefsState] = useState<VoicePrefs>(() => loadVoicePrefs())
+  const prefsNow = useRef(prefs)
+  prefsNow.current = prefs
+  const setPrefs = (next: VoicePrefs) => {
+    setPrefsState(next)
+    saveVoicePrefs(next)
+  }
+  const holdToTalk = prefs.holdToTalk
+  /** While a finger or the mouse button is down on the orb, with hold to talk on, and since when. */
+  const holding = useRef<number | null>(null)
+  /** Ends browser recognition once they have been quiet for their chosen pause. */
+  const pauseTimer = useRef<number | null>(null)
   if (!speaker.current) {
     speaker.current = new Speaker(lang === 'es' ? 'es-ES' : 'en-US')
     speaker.current.onChange = (speaking) => {
@@ -221,9 +237,15 @@ export function VoiceMode({ onSend, onTranscribe, onClose, activity = null, tran
     setError(t(message))
   })
 
+  const clearPauseTimer = () => {
+    if (pauseTimer.current !== null) window.clearTimeout(pauseTimer.current)
+    pauseTimer.current = null
+  }
+
   const stopListening = (discard: boolean) => {
     if (micTimer.current !== null) window.clearTimeout(micTimer.current)
     micTimer.current = null
+    clearPauseTimer()
     submitOnEnd.current = !discard
     recorder.stop()
     const current = recognition.current
@@ -288,6 +310,8 @@ export function VoiceMode({ onSend, onTranscribe, onClose, activity = null, tran
   useEffect(() => {
     if (!voiceReady || autoListened.current) return
     autoListened.current = true
+    // Hold to talk waits for a press instead of opening the microphone.
+    if (prefsNow.current.holdToTalk) return
     // Skip it if they already started: tapped the orb, typed, or sent something while it loaded.
     if (supported && phase === 'idle' && !transcript) startListening.current()
     // Only voiceReady should trigger this; phase and transcript are read as they are at that moment.
@@ -444,16 +468,40 @@ export function VoiceMode({ onSend, onTranscribe, onClose, activity = null, tran
     }, MIC_AFTER_SPEECH_MS)
   }
 
+  /** Hold to talk: pressed on the orb. Opens the microphone, cutting Ada off if she is talking. */
+  const pressBegan = () => {
+    if (holding.current !== null) return
+    holding.current = Date.now()
+    if (phase === 'listening' || micTimer.current !== null) return
+    listen()
+  }
+
+  /** Hold to talk: let go. Sends what was said, unless it was only a tap. */
+  const pressEnded = () => {
+    const since = holding.current
+    if (since === null) return
+    holding.current = null
+    if (phase !== 'listening' && micTimer.current === null && recorder.state === 'idle' && !recognition.current) return
+    if (micTimer.current !== null || recorder.state === 'starting' || Date.now() - since < SHORTEST_HOLD_MS) {
+      stopListening(true)
+      setRest('hold-tip')
+      return
+    }
+    if (serverListening) recorder.stop()
+    else recognition.current?.stop()
+  }
+
   const openMic = () => {
     // Never record over Ada (a reply or a Replay), over a message on its way, or twice at once.
     if (speaker.current?.speaking || sending.current || recognition.current || recorder.state !== 'idle') return
     setError(null)
     setResponse('')
     setTranscript('')
+    const { pause, holdToTalk: hold } = prefsNow.current
     if (serverListening) {
       submitOnEnd.current = true
       setPhase('listening')
-      void recorder.start()
+      void recorder.start({ silenceMs: VOICE_PAUSES[pause], handsFree: !hold })
       return
     }
     const Constructor = speechRecognition()
@@ -464,13 +512,20 @@ export function VoiceMode({ onSend, onTranscribe, onClose, activity = null, tran
     heard.current = ''
     submitOnEnd.current = true
     const next = new Constructor()
-    next.continuous = false
+    // Continuous, so the browser doesn't end the turn at its own (short) pause: Ada waits for the
+    // pause they chose after the last words heard, or, with hold to talk, until they let go.
+    next.continuous = true
     next.interimResults = true
     next.lang = lang === 'es' ? 'es-ES' : 'en-US'
     next.onresult = (event) => {
       const text = Array.from({ length: event.results.length }, (_, index) => event.results[index]?.[0].transcript ?? '').join(' ').trim()
       heard.current = text
       setTranscript(text)
+      clearPauseTimer()
+      if (!hold && text) pauseTimer.current = window.setTimeout(() => {
+        pauseTimer.current = null
+        if (recognition.current === next) next.stop()
+      }, VOICE_PAUSES[pause])
     }
     next.onerror = (event) => {
       submitOnEnd.current = false
@@ -481,6 +536,7 @@ export function VoiceMode({ onSend, onTranscribe, onClose, activity = null, tran
       else setError(t('I couldn’t hear that. Check microphone access, or type your message instead.'))
     }
     next.onend = () => {
+      clearPauseTimer()
       recognition.current = null
       if (!active.current) return
       setPhase('idle')
@@ -544,11 +600,11 @@ export function VoiceMode({ onSend, onTranscribe, onClose, activity = null, tran
   const label = phase === 'listening' ? t('Listening…') : phase === 'thinking' ? t('Thinking…') : phase === 'speaking' ? t('Speaking') : orbState === 'error' ? t('Something went wrong') : t('Ready')
   const heading = phase === 'listening' ? t('I’m listening') : phase === 'thinking' ? t('Finding your answer') : phase === 'speaking' ? sending.current && !canReplay ? t('Finding your answer') : t('Here’s what I found') : rest === 'replied' ? t('Anything else?') : t('What can I help with?')
   const hint = phase === 'listening'
-    ? t('Speak naturally. I’ll send your message when you finish.')
+    ? holdToTalk ? t('Let go when you’re done and I’ll send it.') : t('Speak naturally. I’ll send your message when you finish.')
     : phase === 'idle'
-      ? !supported ? t('Use the keyboard below.') : rest === 'replied' ? t('Tap the orb to reply.') : rest === 'no-speech' ? t('I stopped listening. Tap the orb when you’re ready.') : t('Tap the orb to talk, or use the keyboard below.')
+      ? !supported ? t('Use the keyboard below.') : holdToTalk ? rest === 'hold-tip' ? t('Keep holding while you talk, then let go to send.') : t('Press and hold the orb to talk. Let go to send.') : rest === 'replied' ? t('Tap the orb to reply.') : rest === 'no-speech' ? t('I stopped listening. Tap the orb when you’re ready.') : t('Tap the orb to talk, or use the keyboard below.')
       : ''
-  const orbLabel = phase === 'listening' ? t('Finish speaking') : phase === 'speaking' ? sending.current ? t('Stop speaking') : t('Stop Ada and talk') : t('Start listening')
+  const orbLabel = holdToTalk && phase !== 'listening' && phase !== 'speaking' ? t('Hold to talk') : phase === 'listening' ? t('Finish speaking') : phase === 'speaking' ? sending.current ? t('Stop speaking') : t('Stop Ada and talk') : t('Start listening')
   const showReplay = canReplay && speechOutput && phase !== 'thinking'
   const chat = conversation?.(chatHandlers) ?? null
   return <div className={`co-voice ${chat ? 'with-chat' : ''} ${docked ? 'docked' : ''}`} ref={root} role={docked ? 'region' : 'dialog'} aria-modal={docked ? undefined : true} aria-labelledby="co-voice-title">
@@ -556,7 +612,15 @@ export function VoiceMode({ onSend, onTranscribe, onClose, activity = null, tran
     <div className="co-voice-body">
     <main className="co-voice-stage">
       <span className={`co-voice-state ${orbState}`} aria-live="polite"><i aria-hidden="true" />{label}</span>
-      <button ref={orb} className={`co-voice-orb ${orbState}`} onClick={listen} disabled={phase === 'thinking' || recorder.state === 'starting'} aria-label={orbLabel}><b className="co-orb-glow" aria-hidden="true" /><b className="co-orb-core" aria-hidden="true" /><span>A</span><i /><i /><i /><b className="co-orb-bars" aria-hidden="true"><i /><i /><i /><i /><i /></b><b className="co-orb-arc" aria-hidden="true" /><b className="co-orb-ripple" aria-hidden="true" /><b className="co-orb-ripple late" aria-hidden="true" /></button>
+      <button ref={orb} className={`co-voice-orb ${orbState}${holdToTalk ? ' hold' : ''}`} onClick={(event) => {
+        // With hold to talk the pointer handlers do the work; a click from the keyboard (detail 0) still toggles.
+        if (holdToTalk && event.detail !== 0) return
+        listen()
+      }} onPointerDown={holdToTalk ? (event) => {
+        if (event.button !== 0) return
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+        pressBegan()
+      } : undefined} onPointerUp={holdToTalk ? pressEnded : undefined} onPointerCancel={holdToTalk ? pressEnded : undefined} onContextMenu={holdToTalk ? (event) => event.preventDefault() : undefined} disabled={phase === 'thinking' || recorder.state === 'starting'} aria-label={orbLabel}><b className="co-orb-glow" aria-hidden="true" /><b className="co-orb-core" aria-hidden="true" /><span>A</span><i /><i /><i /><b className="co-orb-bars" aria-hidden="true"><i /><i /><i /><i /><i /></b><b className="co-orb-arc" aria-hidden="true" /><b className="co-orb-ripple" aria-hidden="true" /><b className="co-orb-ripple late" aria-hidden="true" /></button>
       <div className={`co-voice-status ${working ? 'on' : ''}`} role="status" aria-live="polite">{working ? <><i aria-hidden="true" /><span key={working}>{working}</span></> : null}</div>
       <h1>{heading}</h1>
       {said && !chat && phase !== 'listening' ? <p className="co-voice-said"><b>{t('You')}</b>{said}</p> : null}
@@ -572,6 +636,12 @@ export function VoiceMode({ onSend, onTranscribe, onClose, activity = null, tran
     <footer className="co-voice-controls">
       <form onSubmit={sendForm}><Icon name="keyboard" size={17} /><input ref={keyboard} autoComplete="off" value={transcript} onFocus={typing} onChange={(event) => { typing(); setTranscript(event.target.value) }} aria-label={t('Message Ada with your keyboard')} placeholder={t('Type a message to Ada…')} maxLength={20000} /><button className="co-icon-button" type="submit" aria-label={t('Send message')} disabled={phase === 'thinking' || !transcript.trim()}><Icon name="arrow" size={17} /></button></form>
       <div className="co-voice-buttons"><button className="co-secondary-button" disabled={!speechOutput} aria-pressed={muted} onClick={toggleMute}><Icon name="mic" size={15} />{muted ? t('Unmute Ada') : t('Mute Ada')}</button>{phase === 'listening' ? <button className="co-secondary-button" onClick={listen}><Icon name="stop" size={13} />{t('Finish speaking')}</button> : null}<button className="co-secondary-button" onClick={close}>{t('Return to chat')}</button></div>
+      <div className="co-voice-prefs"><label>{t('Wait after I stop talking')}<select value={prefs.pause} onChange={(event) => setPrefs({ ...prefs, pause: event.target.value as VoicePause })}><option value="short">{t('Short pause')}</option><option value="medium">{t('Medium pause')}</option><option value="long">{t('Long pause')}</option></select></label><label><input type="checkbox" checked={holdToTalk} onChange={(event) => {
+        const hold = event.target.checked
+        // Switching modes mid-turn would leave the microphone on the old rules: close it first.
+        if (phase === 'listening') stopListening(true)
+        setPrefs({ ...prefs, holdToTalk: hold })
+      }} />{t('Hold to talk')}</label></div>
     </footer>
   </div>
 }
