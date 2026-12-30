@@ -89,8 +89,7 @@ struct SkillsView: View {
             }
         }
         .listSectionSpacing(20)
-        .scrollContentBackground(.hidden)
-        .background(AdaTheme.background)
+        .adaSettingsForm()
         .navigationTitle(Text(settingsText("Skills & specialists")))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.refresh() }
@@ -150,8 +149,7 @@ struct SkillDetailView: View {
                 ContentUnavailableView(settingsText("This skill is gone"), systemImage: "sparkles")
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(AdaTheme.background)
+        .adaSettingsForm()
         .navigationTitle(Text(model.skill(listID: listID)?.name ?? settingsText("Skill")))
         .navigationBarTitleDisplayMode(.inline)
         .sensoryFeedback(.success, trigger: model.successCount)
@@ -303,8 +301,7 @@ struct HelperDetailView: View {
                 ContentUnavailableView(settingsText("This specialist is gone"), systemImage: "person.crop.circle")
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(AdaTheme.background)
+        .adaSettingsForm()
         .navigationTitle(Text(model.helper(id: helperID)?.name ?? settingsText("Specialist")))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("helper.detail")
