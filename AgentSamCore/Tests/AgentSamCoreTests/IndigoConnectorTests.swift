@@ -23,7 +23,7 @@ final class FakeIndigoProtocol: URLProtocol {
         let data = FakeMCPProtocol.body(of: request)
         let body = (try? JSONDecoder().decode(JSONValue.self, from: data))?.objectValue ?? [:]
         let reply: (Int, String) = Self.lock.withLock {
-            Self.seen.append(Seen(method: request.httpMethod ?? "GET", path: request.url?.path ?? "", query: request.url?.query, headers: request.allHTTPHeaderFields ?? [:], body: body))
+            Self.seen.append(Seen(method: request.httpMethod ?? "GET", path: request.url?.path ?? "", query: request.url?.query, headers: Dictionary((request.allHTTPHeaderFields ?? [:]).map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { a, _ in a }), body: body))
             return Self.replies.isEmpty ? (500, "{}") : Self.replies.removeFirst()
         }
         let response = HTTPURLResponse(url: request.url!, statusCode: reply.0, httpVersion: nil, headerFields: ["Content-Type": "application/json"])!
@@ -110,9 +110,9 @@ final class IndigoConnectorTests: XCTestCase {
         let request = try XCTUnwrap(FakeIndigoProtocol.seen.first)
         XCTAssertEqual(request.method, "POST")
         XCTAssertEqual(request.path, "/api/integrations/agentsam/jobs/assign")
-        XCTAssertEqual(request.headers["Authorization"], "Bearer write-token")
-        XCTAssertEqual(request.headers["Idempotency-Key"], "6F1C2D3E-0000-4000-8000-000000000001")
-        XCTAssertEqual(request.headers["X-AgentSam-Approval"], "6F1C2D3E-0000-4000-8000-000000000001")
+        XCTAssertEqual(request.headers["authorization"], "Bearer write-token")
+        XCTAssertEqual(request.headers["idempotency-key"], "6F1C2D3E-0000-4000-8000-000000000001")
+        XCTAssertEqual(request.headers["x-agentsam-approval"], "6F1C2D3E-0000-4000-8000-000000000001")
         XCTAssertEqual(request.body, [
             "jobId": .string("j1"), "workerId": .string("w1"),
             "expectedUpdatedAt": .string("2027-01-04T15:00:00.123Z"), "reason": .string("Covers Ana's clean"),
@@ -129,8 +129,8 @@ final class IndigoConnectorTests: XCTestCase {
         XCTAssertEqual(request.path, "/api/integrations/agentsam/jobs/update")
         XCTAssertEqual(request.body["dryRun"], .bool(true))
         XCTAssertEqual(request.body["scheduledDate"], .string("2027-01-05T09:00"))
-        XCTAssertNil(request.headers["Idempotency-Key"])
-        XCTAssertEqual(request.headers["Authorization"], "Bearer write-token")
+        XCTAssertNil(request.headers["idempotency-key"])
+        XCTAssertEqual(request.headers["authorization"], "Bearer write-token")
     }
 
     func testBadArgumentsAreRefusedBeforeIndigoIsCalled() async throws {
@@ -216,7 +216,7 @@ final class IndigoConnectorTests: XCTestCase {
         XCTAssertTrue(outcome.succeeded, outcome.resultText)
         XCTAssertTrue(outcome.resultText.contains("\"j1\""))
         XCTAssertFalse(outcome.resultText.contains("Maloon"))
-        XCTAssertEqual(FakeIndigoProtocol.seen.first?.headers["Authorization"], "Bearer read-token")
+        XCTAssertEqual(FakeIndigoProtocol.seen.first?.headers["authorization"], "Bearer read-token")
         XCTAssertEqual(FakeIndigoProtocol.seen.first?.path, "/api/integrations/agentsam/snapshot")
     }
 
