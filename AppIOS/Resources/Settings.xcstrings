@@ -1,0 +1,576 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Ada and her specialists may change DNS or purge the cache.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ada y sus especialistas pueden cambiar el DNS o purgar la caché."
+          }
+        }
+      }
+    },
+    "Ada and her specialists may change campaigns, budgets, bids, ads and conversions. You approve each change before it runs.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ada y sus especialistas pueden cambiar campañas, presupuestos, pujas, anuncios y conversiones. Tú apruebas cada cambio antes de que se haga."
+          }
+        }
+      }
+    },
+    "Ada and her specialists may commit to a working branch (never the default branch) and comment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ada y sus especialistas pueden hacer commits en una rama de trabajo (nunca en la rama principal) y comentar."
+          }
+        }
+      }
+    },
+    "Ada and her specialists may prepare drafts, never auto-send.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ada y sus especialistas pueden preparar borradores, sin enviarlos nunca solos."
+          }
+        }
+      }
+    },
+    "Ada and her specialists may send when you explicitly ask.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ada y sus especialistas pueden enviar cuando tú lo pidas expresamente."
+          }
+        }
+      }
+    },
+    "Ada asks for your one-use approval before she sends, changes or posts anything through a connection. Reading needs no approval.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ada te pide una aprobación de un solo uso antes de enviar, cambiar o publicar algo a través de una conexión. Leer no necesita aprobación."
+          }
+        }
+      }
+    },
+    "Ada can always read code, issues and pull requests.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ada siempre puede leer código, issues y pull requests."
+          }
+        }
+      }
+    },
+    "Ada can search and read messages in chat.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ada puede buscar y leer mensajes en el chat."
+          }
+        }
+      }
+    },
+    "Ada checks it, then keeps it in the server's protected key store. It isn't shown again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ada lo comprueba y lo guarda en el almacén protegido de claves del servidor. No se vuelve a mostrar."
+          }
+        }
+      }
+    },
+    "Ada will lose access.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ada perderá el acceso."
+          }
+        }
+      }
+    },
+    "Always": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siempre"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "Check your connection, then try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa tu conexión e inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Cloudflare API token": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token de API de Cloudflare"
+          }
+        }
+      }
+    },
+    "Connect %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar %@"
+          }
+        }
+      }
+    },
+    "Connected": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectado"
+          }
+        }
+      }
+    },
+    "Connection not found": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontró la conexión"
+          }
+        }
+      }
+    },
+    "Connections": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conexiones"
+          }
+        }
+      }
+    },
+    "Couldn't load connections": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron cargar las conexiones"
+          }
+        }
+      }
+    },
+    "Create drafts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crear borradores"
+          }
+        }
+      }
+    },
+    "Credentials": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credenciales"
+          }
+        }
+      }
+    },
+    "Credentials saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credenciales guardadas."
+          }
+        }
+      }
+    },
+    "Customer ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID de cliente"
+          }
+        }
+      }
+    },
+    "DNS writes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambios de DNS"
+          }
+        }
+      }
+    },
+    "Developer token": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token de desarrollador"
+          }
+        }
+      }
+    },
+    "Disconnect": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconectar"
+          }
+        }
+      }
+    },
+    "Disconnect %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Desconectar %@?"
+          }
+        }
+      }
+    },
+    "Disconnected. Ada no longer has access.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desconectado. Ada ya no tiene acceso."
+          }
+        }
+      }
+    },
+    "Done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listo"
+          }
+        }
+      }
+    },
+    "GitHub token": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token de GitHub"
+          }
+        }
+      }
+    },
+    "GitHub writes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambios en GitHub"
+          }
+        }
+      }
+    },
+    "Give Ada access to the services you choose.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dale a Ada acceso a los servicios que elijas."
+          }
+        }
+      }
+    },
+    "Gmail, GitHub, Google Ads and the web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gmail, GitHub, Google Ads y la web"
+          }
+        }
+      }
+    },
+    "Google Ads changes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambios en Google Ads"
+          }
+        }
+      }
+    },
+    "Google sign-in needs to be set up on the server first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero hay que configurar el inicio de sesión de Google en el servidor."
+          }
+        }
+      }
+    },
+    "Let Ada use it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejar que Ada lo use"
+          }
+        }
+      }
+    },
+    "Loading connections…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cargando conexiones…"
+          }
+        }
+      }
+    },
+    "Not connected": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No conectado"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactivado"
+          }
+        }
+      }
+    },
+    "Only an admin can change connections.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo un administrador puede cambiar las conexiones."
+          }
+        }
+      }
+    },
+    "Optional if already saved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opcional si ya está guardado"
+          }
+        }
+      }
+    },
+    "Paste a token": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega un token"
+          }
+        }
+      }
+    },
+    "Read repositories": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leer repositorios"
+          }
+        }
+      }
+    },
+    "Read your inbox": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leer tu bandeja de entrada"
+          }
+        }
+      }
+    },
+    "Reconnect %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver a conectar %@"
+          }
+        }
+      }
+    },
+    "Replace the saved token": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reemplazar el token guardado"
+          }
+        }
+      }
+    },
+    "Save credentials": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar credenciales"
+          }
+        }
+      }
+    },
+    "Save token": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar token"
+          }
+        }
+      }
+    },
+    "Send email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar correos"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes"
+          }
+        }
+      }
+    },
+    "Test connection": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probar conexión"
+          }
+        }
+      }
+    },
+    "The server returned an invalid sign-in address.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El servidor devolvió una dirección de inicio de sesión no válida."
+          }
+        }
+      }
+    },
+    "Token": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token"
+          }
+        }
+      }
+    },
+    "Token saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token guardado."
+          }
+        }
+      }
+    },
+    "Try again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intentar de nuevo"
+          }
+        }
+      }
+    },
+    "What Ada may do": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que Ada puede hacer"
+          }
+        }
+      }
+    },
+    "You sign in with Google in a browser sheet. Close it when Google says you're done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicias sesión con Google en una hoja del navegador. Ciérrala cuando Google diga que terminaste."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
