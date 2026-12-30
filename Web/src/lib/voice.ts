@@ -25,8 +25,11 @@ export const MAX_RECORDING_MS = 120_000
 
 /** Mic level (0–1) above which we count the user as speaking, in a quiet room. */
 export const SPEECH_LEVEL = 0.12
+/** How long Ada waits, once someone goes quiet, before she takes it that they've finished. The iPhone app uses the same values. */
+export const VOICE_PAUSES = { short: 800, medium: 1500, long: 2500 } as const
+export type VoicePause = keyof typeof VOICE_PAUSES
 /** How long the user must stay quiet, after speaking, before the recording ends on its own. */
-export const SILENCE_MS = 800
+export const SILENCE_MS: number = VOICE_PAUSES.medium
 /** How long Ada waits for the first words before she stops listening on her own. */
 export const NO_SPEECH_MS = 8000
 /** Sound has to last this long to count as talking, so a tap on the desk or a click doesn't. */
@@ -39,6 +42,37 @@ const FLOOR_WINDOW_MS = 3000
 /** Which share of recent frames counts as the room's background: the quieter fifth. */
 const FLOOR_PERCENTILE = 0.2
 
+/** The person's voice mode choices, kept in this browser: how long a pause ends their turn, and hold to talk. */
+export interface VoicePrefs {
+  pause: VoicePause
+  holdToTalk: boolean
+}
+
+const PAUSE_KEY = 'ada.voice.pause'
+const HOLD_KEY = 'ada.voice.holdToTalk'
+
+export function loadVoicePrefs(storage: Pick<Storage, 'getItem'> | null = safeStorage()): VoicePrefs {
+  let pause: VoicePause = 'medium'
+  let holdToTalk = false
+  try {
+    const saved = storage?.getItem(PAUSE_KEY)
+    if (saved && saved in VOICE_PAUSES) pause = saved as VoicePause
+    holdToTalk = storage?.getItem(HOLD_KEY) === '1'
+  } catch { /* private window */ }
+  return { pause, holdToTalk }
+}
+
+export function saveVoicePrefs(prefs: VoicePrefs, storage: Pick<Storage, 'setItem'> | null = safeStorage()) {
+  try {
+    storage?.setItem(PAUSE_KEY, prefs.pause)
+    storage?.setItem(HOLD_KEY, prefs.holdToTalk ? '1' : '0')
+  } catch { /* private window */ }
+}
+
+function safeStorage(): Storage | null {
+  try { return typeof window === 'undefined' ? null : window.localStorage } catch { return null }
+}
+
 /** Why a recording ended: they finished talking, never started, it was tapped off, or it hit the length cap. */
 export type RecordingEnd = 'silence' | 'no-speech' | 'manual' | 'limit'
 
@@ -46,9 +80,10 @@ export type RecordingEnd = 'silence' | 'no-speech' | 'manual' | 'limit'
  * Decides when someone has finished their turn. Returns 'listening' while they may still talk,
  * 'finished' once they have been quiet for `silenceMs` after speaking, and 'no-speech' when nothing
  * was said for `noSpeechMs`. The speech threshold rises with a noisy room's background level, so a
- * café or a fan doesn't keep the microphone open forever.
+ * café or a fan doesn't keep the microphone open forever. With `handsFree` off (hold to talk) it
+ * always says 'listening': letting go ends the turn.
  */
-export function createTurnDetector({ silenceMs = SILENCE_MS, threshold = SPEECH_LEVEL, noSpeechMs = NO_SPEECH_MS, minVoicedMs = MIN_VOICED_MS } = {}) {
+export function createTurnDetector({ silenceMs = SILENCE_MS, threshold = SPEECH_LEVEL, noSpeechMs = NO_SPEECH_MS, minVoicedMs = MIN_VOICED_MS, handsFree = true } = {}) {
   let startedAt: number | null = null
   let previous: number | null = null
   /** Recent levels, for the room's background level. */
@@ -89,6 +124,7 @@ export function createTurnDetector({ silenceMs = SILENCE_MS, threshold = SPEECH_
       if (run >= (lastVoice === null ? minVoicedMs : minVoicedMs / 2)) lastVoice = now
       if (lastVoice === null && early && level < threshold && level <= early.quietest / 2) lastVoice = early.end
     }
+    if (!handsFree) return 'listening'
     if (lastVoice !== null) return now - lastVoice >= silenceMs ? 'finished' : 'listening'
     return now - startedAt >= noSpeechMs ? 'no-speech' : 'listening'
   }
@@ -149,8 +185,12 @@ export function useRecorder(onDone: (audio: Blob, durationMs: number, ended: Rec
     }
   }, [])
 
-  const start = useCallback(async () => {
+  /** How the next recording ends: after a pause of `silenceMs`, or, with `handsFree` off, only when stopped. */
+  const turnOptions = useRef<{ silenceMs?: number; handsFree?: boolean }>({})
+
+  const start = useCallback(async (options: { silenceMs?: number; handsFree?: boolean } = {}) => {
     if (state !== 'idle') return
+    turnOptions.current = options
     cancelStart.current = false
     setState('starting')
     try {
@@ -210,7 +250,7 @@ export function useRecorder(onDone: (audio: Blob, durationMs: number, ended: Rec
       analyser.fftSize = 512
       ctx.createMediaStreamSource(media).connect(analyser)
       const samples = new Uint8Array(analyser.fftSize)
-      const turn = createTurnDetector()
+      const turn = createTurnDetector(turnOptions.current)
       const tick = () => {
         analyser.getByteTimeDomainData(samples)
         let peak = 0

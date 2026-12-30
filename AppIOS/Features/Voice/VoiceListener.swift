@@ -3,15 +3,22 @@ import Speech
 
 /// Decides when someone has finished their turn, like the web's `createTurnDetector`: quiet for
 /// `silence` after speaking ends the turn, and nothing said for `noSpeech` closes the microphone.
-/// The speech threshold rises with a noisy room's background level.
+/// The speech threshold rises with a noisy room's background level. With `handsFree` off (hold to
+/// talk) only the length cap ends the turn: letting go does the rest.
 struct TurnDetector {
     enum State: Equatable { case listening, finished, noSpeech }
 
-    var silence: TimeInterval = 0.8
+    var silence: TimeInterval = VoicePause.medium.seconds
     var threshold: Double = 0.12
     var noSpeech: TimeInterval = 8
     var minVoiced: TimeInterval = 0.12
     var maxLength: TimeInterval = 120
+    var handsFree = true
+
+    init(silence: TimeInterval = VoicePause.medium.seconds, handsFree: Bool = true) {
+        self.silence = silence
+        self.handsFree = handsFree
+    }
 
     private var startedAt: TimeInterval?
     private var previous: TimeInterval?
@@ -26,14 +33,16 @@ struct TurnDetector {
         previous = now
         recent.append((now, level))
         recent.removeAll { now - $0.at > 3 }
-        if now - start >= maxLength { return lastVoice == nil ? .noSpeech : .finished }
+        if now - start >= maxLength { return lastVoice == nil && handsFree ? .noSpeech : .finished }
+        guard handsFree else { return .listening }
         // Learn the room for a moment before listening for words.
         guard now - start >= 0.3 else { return .listening }
         let sorted = recent.map(\.level).sorted()
         let floor = sorted[Int(Double(sorted.count - 1) * 0.2)]
         let loud = level >= max(threshold, floor * 1.8 + 0.04)
         run = loud ? run + step : 0
-        if run >= minVoiced { lastVoice = now }
+        // Once they have spoken, a shorter stretch keeps the turn going (a word after a pause).
+        if run >= (lastVoice == nil ? minVoiced : minVoiced / 2) { lastVoice = now }
         if let lastVoice {
             return now - lastVoice >= silence ? .finished : .listening
         }
@@ -42,7 +51,8 @@ struct TurnDetector {
 }
 
 /// The microphone while Ada listens. Records to a file for the server's transcription, and, when the
-/// server has none, transcribes on the iPhone instead. Ends on its own once the person stops talking.
+/// server has none, transcribes on the iPhone instead. Ends on its own once the person stops talking,
+/// unless they hold to talk.
 @MainActor
 final class VoiceListener {
     enum End {
@@ -80,12 +90,13 @@ final class VoiceListener {
     }
 
     /// Opens the microphone. `record` keeps a file for the server; `onDevice` transcribes on the iPhone.
-    func start(language: AppLanguage, record: Bool, onDevice: Bool) throws {
+    /// `silence` is how long a pause ends the turn; with `handsFree` off, only `finish()` ends it.
+    func start(language: AppLanguage, record: Bool, onDevice: Bool, silence: TimeInterval = VoicePause.medium.seconds, handsFree: Bool = true) throws {
         guard !isRunning else { return }
         ending = false
         heard = ""
         level = 0
-        detector = TurnDetector()
+        detector = TurnDetector(silence: silence, handsFree: handsFree)
         startedAt = Date()
         try VoiceAudioSession.activate()
 

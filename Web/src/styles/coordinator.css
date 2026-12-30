@@ -280,6 +280,12 @@
 .co-voice-controls form .co-send-button, .co-voice-controls form button[type='submit'] { color: var(--em); }
 .co-voice-buttons { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
 .co-voice-buttons > button { font-size: 10px; }
+.co-voice-prefs { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; color: var(--dim); font-size: 10px; }
+.co-voice-prefs label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.co-voice-prefs select { padding: 3px 6px; border: 1px solid var(--line2); border-radius: 8px; background: var(--panel2); color: var(--ink); font-size: 10px; }
+.co-voice-prefs input[type='checkbox'] { accent-color: var(--em); }
+/* Hold to talk: no text selection or callout while a finger stays on the orb. */
+.co-voice-orb.hold { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 /* The stage and, once there is a conversation, the chat beside it (below it on phones). */
 .co-voice-body { flex: 1; min-height: 0; display: flex; }
 .co-voice-body > .co-voice-stage { flex: 1; }

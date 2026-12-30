@@ -99,6 +99,7 @@ struct VoiceModeView: View {
             Spacer()
             StatePill(state: model.orbState, label: t(model.stateLabel))
             Spacer()
+            settingsMenu
             Button(action: model.toggleMute) {
                 Image(systemName: model.muted ? "speaker.slash.fill" : "speaker.wave.2.fill").font(.body)
             }
@@ -111,6 +112,25 @@ struct VoiceModeView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
+    /// How long Ada waits after they stop talking, and hold to talk, saved on the iPhone.
+    private var settingsMenu: some View {
+        @Bindable var preferences = model.preferences
+        return Menu {
+            Picker(t(.pauseHeading), selection: $preferences.pause) {
+                ForEach(VoicePause.allCases) { pause in
+                    Text(t(pause.label)).tag(pause)
+                }
+            }
+            .pickerStyle(.inline)
+            Toggle(t(.holdToTalk), isOn: $preferences.holdToTalk)
+        } label: {
+            Image(systemName: "slider.horizontal.3").font(.body)
+        }
+        .buttonStyle(RoundControlStyle(size: 44))
+        .accessibilityLabel(t(.settings))
+        .accessibilityIdentifier("voice.settings")
+    }
+
     // MARK: - Stage
 
     private func stage(orbSize: CGFloat) -> some View {
@@ -121,6 +141,7 @@ struct VoiceModeView: View {
                     .contentShape(Circle())
             }
             .buttonStyle(OrbButtonStyle())
+            .holdToTalk(model)
             .disabled(model.orbDisabled)
             .accessibilityLabel(t(model.orbLabel))
             .accessibilityValue(t(model.stateLabel))
@@ -230,14 +251,18 @@ struct VoiceModeView: View {
         case .listening: ("arrow.up", .finishAndSend)
         case .speaking: ("stop.fill", .orbStopSpeaking)
         case .thinking: ("stop.fill", .orbStopSpeaking)
-        case .idle: ("mic.fill", .startTalking)
+        case .idle: ("mic.fill", model.holdToTalk ? .orbHold : .startTalking)
         }
         return Button {
-            model.phase == .speaking ? model.hush() : model.orbTapped()
+            // With hold to talk a finger is caught by the press gesture; this runs for VoiceOver and Switch Control.
+            model.phase == .speaking && !model.holdToTalk ? model.hush() : model.orbTapped()
         } label: {
             Image(systemName: icon).font(.title2.weight(.bold))
         }
         .buttonStyle(MainControlStyle(listening: model.phase == .listening))
+        .scaleEffect(model.holding ? 1.08 : 1)
+        .animation(.easeOut(duration: 0.15), value: model.holding)
+        .holdToTalk(model)
         .disabled(model.phase == .thinking)
         .accessibilityLabel(t(label))
         .accessibilityIdentifier("voice.main")
@@ -520,6 +545,28 @@ private struct VoiceChipStyle: ButtonStyle {
             .background(AdaTheme.accent.opacity(configuration.isPressed ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(AdaTheme.line2, lineWidth: 1))
     }
+}
+
+/// Hold to talk: press to open the microphone, let go to send. A cancelled touch (a call coming in,
+/// a system gesture) counts as letting go. Off, the button underneath works as a tap.
+private struct HoldToTalkGesture: ViewModifier {
+    let model: VoiceModeModel
+    @GestureState private var pressing = false
+
+    func body(content: Content) -> some View {
+        if model.holdToTalk {
+            content
+                .highPriorityGesture(DragGesture(minimumDistance: 0).updating($pressing) { _, state, _ in state = true })
+                .onChange(of: pressing) { _, down in down ? model.pressBegan() : model.pressEnded() }
+                .accessibilityHint(VoiceText.hintHoldStart.text(model.language))
+        } else {
+            content
+        }
+    }
+}
+
+private extension View {
+    func holdToTalk(_ model: VoiceModeModel) -> some View { modifier(HoldToTalkGesture(model: model)) }
 }
 
 /// Light taps for the moments you can't see: the microphone opening, a message going, something failing.

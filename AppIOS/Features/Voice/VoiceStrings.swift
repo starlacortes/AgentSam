@@ -17,6 +17,8 @@ enum VoiceText: String, CaseIterable {
     case approveOnce, deny, approvalRunsOnce, approvalCard
     case statusWaiting, statusRunning, statusDone, statusDenied, statusExpired, statusFailed, statusAutomatic
     case askHeading, askHint, askUnclear, approvedSpoken, deniedSpoken, chat, typeInstead, finishAndSend, startTalking, captionYou, captionAda
+    case settings, pauseHeading, pauseShort, pauseMedium, pauseLong, holdToTalk
+    case orbHold, hintHoldStart, hintHoldListening, hintHoldTip
 
     func text(_ language: AppLanguage = .preferred) -> String {
         let pair = Self.table[self] ?? ("", "")
@@ -86,6 +88,16 @@ enum VoiceText: String, CaseIterable {
         .startTalking: ("Talk", "Hablar"),
         .captionYou: ("You", "Tú"),
         .captionAda: ("Ada", "Ada"),
+        .settings: ("Voice settings", "Ajustes de voz"),
+        .pauseHeading: ("Wait after I stop talking", "Esperar cuando dejo de hablar"),
+        .pauseShort: ("Short pause", "Pausa corta"),
+        .pauseMedium: ("Medium pause", "Pausa media"),
+        .pauseLong: ("Long pause", "Pausa larga"),
+        .holdToTalk: ("Hold to talk", "Mantener para hablar"),
+        .orbHold: ("Hold to talk", "Mantén pulsado para hablar"),
+        .hintHoldStart: ("Press and hold the orb to talk. Let go to send.", "Mantén pulsado el orbe para hablar. Suelta para enviar."),
+        .hintHoldListening: ("Let go when you’re done and I’ll send it.", "Suelta cuando termines y lo enviaré."),
+        .hintHoldTip: ("Keep holding while you talk, then let go to send.", "Mantén pulsado mientras hablas y suelta para enviar."),
     ]
 
     private static let fallbackAcks: [AppLanguage: [String]] = [
