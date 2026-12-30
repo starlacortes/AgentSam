@@ -63,8 +63,7 @@ struct SettingsView: View {
                 .listRowSeparatorTint(AdaTheme.line)
             }
             .listSectionSpacing(20)
-            .scrollContentBackground(.hidden)
-            .background(AdaTheme.background)
+            .adaSettingsForm()
             .navigationTitle(Text(settingsText("Settings")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
