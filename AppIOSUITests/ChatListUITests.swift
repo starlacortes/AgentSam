@@ -109,8 +109,9 @@ final class ChatListUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.staticTexts["Fix the onboarding email copy"].waitForExistence(timeout: 15))
         app.buttons["conversations.new"].tap()
-        XCTAssertTrue(app.staticTexts["Where we left off"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Weekly jobs summary"].exists || app.staticTexts["Weekly jobs summary"].exists)
+        // A new chat is only Ada's question, one line from "Where we left off", and the composer.
+        XCTAssertTrue(app.descendants(matching: .any)["newChat.digest"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Weekly jobs summary"].exists, "Prompt cards wait behind the toolbar button")
         attachScreenshot(app, named: "chatlist-9-new-chat")
 
         // Leaving without sending saves nothing.
@@ -123,8 +124,12 @@ final class ChatListUITests: XCTestCase {
         XCTAssertEqual(server.counts.created, 0)
 
         app.buttons["conversations.new"].tap()
+        let cards = app.buttons["newChat.promptCards"]
+        XCTAssertTrue(cards.waitForExistence(timeout: 10))
+        cards.tap()
         let card = app.staticTexts["Weekly jobs summary"]
         XCTAssertTrue(card.waitForExistence(timeout: 10))
+        attachScreenshot(app, named: "chatlist-10-prompt-cards")
         card.tap()
         let send = app.buttons["chat.send"]
         XCTAssertTrue(send.waitForExistence(timeout: 5))
@@ -145,7 +150,7 @@ final class ChatListUITests: XCTestCase {
         XCTAssertTrue(app.buttons["startScreen.newChat"].isSelected)
         attachScreenshot(app, named: "launch-2-choice-new-chat")
         app.buttons["startScreen.continue"].tap()
-        XCTAssertTrue(app.staticTexts["Where we left off"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["newChat.digest"].waitForExistence(timeout: 10))
         attachScreenshot(app, named: "launch-3-opened-new-chat")
     }
 
@@ -190,11 +195,13 @@ final class ChatListUITests: XCTestCase {
         attachScreenshot(app, named: "chatlist-es-1-list")
 
         app.buttons["conversations.new"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["newChat.digest"].waitForExistence(timeout: 10))
+        attachScreenshot(app, named: "chatlist-es-2-new-chat")
+        // The whole digest opens in a sheet from that line.
+        app.buttons["digest.open"].tap()
         XCTAssertTrue(app.staticTexts["Donde lo dejamos"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["PENDIENTES"].exists)
-        attachScreenshot(app, named: "chatlist-es-2-new-chat")
-        app.swipeUp()
-        attachScreenshot(app, named: "chatlist-es-3-cards")
+        attachScreenshot(app, named: "chatlist-es-3-digest")
     }
 
     // MARK: Helpers
