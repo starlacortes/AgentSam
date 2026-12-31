@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent } from 'react'
 import { useDialogs } from '../ConfirmDialog'
 import { Link, NavLink } from 'react-router-dom'
 import type { ConversationSummary } from '../../api/types'
@@ -22,12 +22,14 @@ interface Props {
   /** The chat just archived, offered for a quick undo. */
   archivedNotice?: { id: string; title: string } | null
   onUndoArchive?: () => void
+  /** Getting started, folded into one row above the footer links until it is done or hidden. */
+  setup?: ReactNode
 }
 
 /** Swipe left at least this far (px) on a phone to reveal a chat's archive button. */
 const SWIPE_REVEAL = 36
 
-export function CoordinatorSidebar({ conversations, selectedID, open, onClose, onSelect, onNew, pendingProject, onArchive, onShowArchived, archivedNotice, onUndoArchive }: Props) {
+export function CoordinatorSidebar({ conversations, selectedID, open, onClose, onSelect, onNew, pendingProject, onArchive, onShowArchived, archivedNotice, onUndoArchive, setup }: Props) {
   const { t } = useI18n()
   const { me } = useAuth()
   const dialogs = useDialogs()
@@ -103,6 +105,7 @@ export function CoordinatorSidebar({ conversations, selectedID, open, onClose, o
 </section>
       </div>
       <div className="co-sidebar-foot">
+        {setup}
         {/* Everything that isn't a chat lives in four places: automations, past work, archived chats, and Settings. */}
         <NavLink to="/automations" className={({ isActive }) => `co-side-item ${isActive ? 'active' : ''}`} onClick={onClose}><Icon name="refresh" size={15} /><span>{t('Automations')}</span></NavLink>
         <NavLink to="/missions" className={({ isActive }) => `co-side-item ${isActive ? 'active' : ''}`} onClick={onClose}><Icon name="activity" size={15} /><span>{t('History')}</span></NavLink>

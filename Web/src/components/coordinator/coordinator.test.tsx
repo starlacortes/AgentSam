@@ -37,8 +37,6 @@ describe('no team setup in chat', () => {
     const handlers = { onUpdated: vi.fn(), onRetry: vi.fn(), onEdit: vi.fn(), onQuickReply: vi.fn(), onOpenCanvas: vi.fn(), onStarter: vi.fn() }
     renderUI(<ConversationMessages conversation={null} busy={false} handlers={handlers} actions={[]} onActions={vi.fn()} />)
     expect(screen.queryByText(/team/i)).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Teach Ada a routine/ }))
-    expect(handlers.onStarter).toHaveBeenCalledWith('Whenever I ask for ')
     cleanup()
     renderUI(<ConversationMessages conversation={conversation(message)} busy={false} handlers={handlers} actions={[]} onActions={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'Approve team' })).toBeNull()

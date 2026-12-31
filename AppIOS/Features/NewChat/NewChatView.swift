@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// A new chat before its first message: where we left off, prompt cards, and which project it goes in.
+/// A new chat before its first message: just Ada's question and the composer, with one quiet line
+/// from "Where we left off". The full digest opens in a sheet, prompt cards from the toolbar.
 /// Nothing is saved until Send; then the screen turns into the chat itself.
 struct NewChatView: View {
     @Environment(NetworkMonitor.self) private var network
     @State private var model: NewChatModel
     @State private var managingCards = false
+    @State private var showingDigest = false
     /// A question from Siri or Shortcuts ("Ask Ada"), sent once as the screen opens.
     @State private var question: String?
 
@@ -57,37 +59,24 @@ struct NewChatView: View {
 
     private var empty: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: AdaSpace.xl) {
+            // Centred in the space above the composer, like the web's new chat.
+            VStack(spacing: AdaSpace.m) {
                 hero
                 if let digest = model.digest {
-                    ContextDigestCard(
+                    DigestLine(
                         digest: digest,
-                        busy: model.digestBusy,
                         starter: { model.useStarter($0) },
-                        openChat: openChat,
-                        closeLoop: { item in Task { await model.closeLoop(item) } },
-                        removeDecision: { item in Task { await model.removeDecision(item) } }
-                    )
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-                }
-                if model.cardsLoaded {
-                    PromptCardStack(
-                        cards: model.shownCards,
-                        total: model.cards.count,
-                        canManage: client is any ChatListAPI,
-                        use: { model.useStarter($0) },
-                        manage: { managingCards = true }
+                        open: { showingDigest = true }
                     )
                     .transition(.opacity)
                 }
             }
             .padding(.horizontal, AdaSpace.gutter)
-            .padding(.top, AdaSpace.m)
-            .padding(.bottom, AdaSpace.xl)
+            .padding(.vertical, AdaSpace.xl)
             .frame(maxWidth: AdaTheme.readingWidth)
             .frame(maxWidth: .infinity)
+            .containerRelativeFrame(.vertical, alignment: .center) { height, _ in height * 0.85 }
             .animation(.easeOut(duration: 0.25), value: model.digest)
-            .animation(.easeOut(duration: 0.25), value: model.cardsLoaded)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(AdaTheme.background)
@@ -116,6 +105,16 @@ struct NewChatView: View {
                 }
                 .accessibilityIdentifier("newChat.project")
             }
+            if client is any ChatListAPI {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { managingCards = true } label: {
+                        Image(systemName: "sparkles.rectangle.stack")
+                            .accessibilityLabel(Text("Prompt cards"))
+                    }
+                    .accessibilityHint(Text("Your saved prompts"))
+                    .accessibilityIdentifier("newChat.promptCards")
+                }
+            }
         }
         .adaBottomBar {
             VStack(spacing: 0) {
@@ -137,6 +136,24 @@ struct NewChatView: View {
         }
         .sheet(isPresented: $managingCards) {
             PromptCardsSheet(model: model) { model.useStarter($0) }
+        }
+        .sheet(isPresented: $showingDigest) {
+            if let digest = model.digest {
+                DigestSheet(
+                    digest: digest,
+                    busy: model.digestBusy,
+                    starter: { text in
+                        showingDigest = false
+                        model.useStarter(text)
+                    },
+                    openChat: { id in
+                        showingDigest = false
+                        openChat(id)
+                    },
+                    closeLoop: { item in Task { await model.closeLoop(item) } },
+                    removeDecision: { item in Task { await model.removeDecision(item) } }
+                )
+            }
         }
         .sensoryFeedback(trigger: model.isSending) { old, new in !old && new ? .impact(weight: .light) : nil }
         .sensoryFeedback(.selection, trigger: model.draft.isEmpty)

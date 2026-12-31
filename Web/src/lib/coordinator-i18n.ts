@@ -1,6 +1,11 @@
 export const coordinatorSpanish: Record<string, string> = {
   // Where we left off (context digest) and covered topics
   'Where we left off': 'Donde lo dejamos',
+  'Last time': 'La última vez',
+  '1 open loop': '1 pendiente',
+  '{count} open loops': '{count} pendientes',
+  'From earlier chats': 'De chats anteriores',
+  'Ada starts every new chat knowing this, so you never have to repeat it.': 'Ada empieza cada chat nuevo sabiendo esto, así que nunca tienes que repetirlo.',
   'Updated {date}': 'Actualizado el {date}',
   'Active projects': 'Proyectos activos',
   'Ask where things stand': 'Preguntar cómo va',
@@ -715,7 +720,7 @@ export const coordinatorSpanish: Record<string, string> = {
   'Use prompt card {title}': 'Usar la tarjeta {title}',
   'Edit prompt card': 'Editar tarjeta',
   'Delete prompt card': 'Eliminar tarjeta',
-  'No prompt cards yet. Save a prompt you use often, and it will wait for you on the new chat screen.': 'Aún no tienes tarjetas. Guarda una instrucción que uses a menudo y te esperará en la pantalla de chat nuevo.',
+  'No prompt cards yet. Save a prompt you use often, and it will wait for you in the + menu beside the message box.': 'Aún no tienes tarjetas. Guarda una instrucción que uses a menudo y te esperará en el menú + junto al cuadro de mensaje.',
   'New prompt card': 'Nueva tarjeta',
   'Title (optional)': 'Título (opcional)',
   'Weekly summary': 'Resumen semanal',

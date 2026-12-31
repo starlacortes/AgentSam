@@ -7,71 +7,49 @@ enum AutomationRoute: Hashable {
 }
 
 extension View {
-    /// Adds the Automations button to the chat list's toolbar and its screens to the navigation stack.
+    /// Adds the Automations screens to the chat list's navigation stack. The way in is a row beside
+    /// Archived chats and an item in the account menu, not a toolbar button, so the opening screen stays calm.
     /// Opening a chat from an automation pushes the chat list's own chat screen.
-    func automationsEntry(client: any AdaAPIClientProtocol) -> some View {
-        modifier(AutomationsEntry(client: client))
+    func automationsScreens(model: AutomationsModel?) -> some View {
+        navigationDestination(for: AutomationRoute.self) { route in
+            if let model {
+                switch route {
+                case .list: AutomationsListView(model: model)
+                case .detail(let id): AutomationDetailView(model: model, automationID: id)
+                }
+            }
+        }
     }
 }
 
-private struct AutomationsEntry: ViewModifier {
-    @Environment(AppModel.self) private var appModel
-    @Environment(NetworkMonitor.self) private var network
-    @State private var model: AutomationsModel?
-    let client: any AdaAPIClientProtocol
-
-    func body(content: Content) -> some View {
-        content
-            .toolbar {
-                if model != nil {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        NavigationLink(value: AutomationRoute.list) {
-                            AutomationsToolbarIcon(waiting: model?.waitingApprovals ?? 0, running: model?.anyRunning ?? false)
-                        }
-                        .accessibilityIdentifier("conversations.automations")
-                    }
-                }
-            }
-            .navigationDestination(for: AutomationRoute.self) { route in
-                if let model {
-                    switch route {
-                    case .list: AutomationsListView(model: model)
-                    case .detail(let id): AutomationDetailView(model: model, automationID: id)
-                    }
-                }
-            }
-            .task {
-                guard model == nil, let api = client as? any AdaAutomationsAPI else { return }
-                let made = AutomationsModel(api: api, authenticationFailed: { appModel.authenticationFailed() })
-                model = made
-                // A quiet look, so the button can show a dot when a run waits for an approval.
-                await made.refresh(quiet: true)
-            }
-            .onChange(of: network.isOnline) { _, online in
-                if online, let model { Task { await model.refresh(quiet: true) } }
-            }
-    }
-}
-
-/// The toolbar symbol, with a gold dot while an automatic run waits for an approval.
-private struct AutomationsToolbarIcon: View {
-    let waiting: Int
-    let running: Bool
+/// The Automations row in the chat list's places, with how many runs wait for an approval.
+struct AutomationsPlaceRow: View {
+    let model: AutomationsModel
 
     var body: some View {
-        Image(systemName: "clock.arrow.2.circlepath")
-            .overlay(alignment: .topTrailing) {
-                if waiting > 0 {
-                    Circle()
-                        .fill(AdaTheme.gold2)
-                        .frame(width: 9, height: 9)
-                        .overlay(Circle().strokeBorder(AdaTheme.background, lineWidth: 1.5))
-                        .offset(x: 4, y: -3)
+        NavigationLink(value: AutomationRoute.list) {
+            Label {
+                HStack {
+                    Text("Automations")
+                        .foregroundStyle(AdaTheme.ink)
+                    Spacer()
+                    if model.waitingApprovals > 0 {
+                        Text("\(model.waitingApprovals) waiting")
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(AdaTheme.gold2)
+                    } else if model.anyRunning {
+                        Text("Running")
+                            .font(.subheadline)
+                            .foregroundStyle(AdaTheme.dim)
+                    }
                 }
+            } icon: {
+                Image(systemName: "clock.arrow.2.circlepath")
+                    .foregroundStyle(AdaTheme.gold2)
             }
-            .accessibilityLabel(Text("Automations"))
-            .accessibilityValue(waiting > 0
-                ? Text("\(waiting) waiting for your approval")
-                : (running ? Text("Running") : Text(verbatim: "")))
+        }
+        .accessibilityValue(model.waitingApprovals > 0
+            ? Text("\(model.waitingApprovals) waiting for your approval")
+            : (model.anyRunning ? Text("Running") : Text(verbatim: "")))
     }
 }

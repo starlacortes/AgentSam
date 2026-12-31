@@ -141,6 +141,26 @@
         }
       }
     },
+    "%lld open loops" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld pendientes"
+          }
+        }
+      }
+    },
+    "%lld waiting" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld en espera"
+          }
+        }
+      }
+    },
     "%lld waiting for your approval" : {
       "localizations" : {
         "es" : {
@@ -153,6 +173,16 @@
     },
     "%lld." : {
       "shouldTranslate" : false
+    },
+    "1 open loop" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 pendiente"
+          }
+        }
+      }
     },
     "1 year" : {
       "localizations" : {
@@ -1620,6 +1650,16 @@
         }
       }
     },
+    "Last time: **%@** · %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La última vez: **%@** · %@"
+          }
+        }
+      }
+    },
     "Let Ada work while you don't" : {
       "localizations" : {
         "es" : {
@@ -2580,12 +2620,12 @@
         }
       }
     },
-    "Save prompts you use often. They show on every new chat, here and on the web." : {
+    "Save prompts you use often. Open them from the cards button on a new chat, or the + menu on the web." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda las instrucciones que usas a menudo. Aparecen en cada chat nuevo, aquí y en la web."
+            "value" : "Guarda instrucciones que uses a menudo. Ábrelas con el botón de tarjetas en un chat nuevo, o desde el menú + en la web."
           }
         }
       }
@@ -2746,6 +2786,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muestra una vista previa."
+          }
+        }
+      }
+    },
+    "Shows where we left off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra donde lo dejamos"
           }
         }
       }
@@ -3696,6 +3746,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tus tarjetas"
+          }
+        }
+      }
+    },
+    "Your saved prompts" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus instrucciones guardadas"
           }
         }
       }

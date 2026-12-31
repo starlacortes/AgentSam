@@ -60,7 +60,7 @@ struct ContextDigestCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .adaCard(cornerRadius: 20)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("newChat.digest")
+        .accessibilityIdentifier("digest.card")
     }
 
     private var header: some View {
@@ -210,5 +210,100 @@ private struct DigestChipStyle: ButtonStyle {
             .frame(minHeight: 36)
             .background(AdaTheme.accent.opacity(configuration.isPressed ? 0.18 : 0.08), in: Capsule())
             .overlay(Capsule().strokeBorder(AdaTheme.accent.opacity(0.3), lineWidth: 1))
+    }
+}
+
+/// The one line a new chat keeps from "Where we left off": what you were last working on, with Continue,
+/// and a quiet way into the whole digest. Busy accounts no longer get a wall of loops on a new chat.
+struct DigestLine: View {
+    let digest: ContextDigest
+    let starter: (String) -> Void
+    let open: () -> Void
+
+    private var last: (project: String, topic: String)? {
+        guard let project = digest.projects.first, let topic = project.lastTopic, !topic.isEmpty else { return nil }
+        return (project.name, topic)
+    }
+
+    private var openTitle: String {
+        switch digest.openLoops.count {
+        case 0: String(localized: "Where we left off")
+        case 1: String(localized: "1 open loop")
+        default: String(localized: "\(digest.openLoops.count) open loops")
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if let last {
+                Text("Last time: **\(last.project)** · \(last.topic)")
+                    .font(.subheadline)
+                    .foregroundStyle(AdaTheme.secondaryText)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 16) {
+                if let last {
+                    Button {
+                        starter(String(localized: "Where are we with \(last.project)?"))
+                    } label: {
+                        Label("Continue", systemImage: "arrow.turn.down.right")
+                    }
+                    .buttonStyle(AdaSecondaryButtonStyle())
+                    .accessibilityIdentifier("digest.continue")
+                }
+                Button(action: open) {
+                    Text(openTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AdaTheme.accent2)
+                        .frame(minHeight: 44)
+                }
+                .accessibilityHint(Text("Shows where we left off"))
+                .accessibilityIdentifier("digest.open")
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("newChat.digest")
+    }
+}
+
+/// The whole digest, opened from the new chat's line. Picking something up closes it and fills the message box.
+struct DigestSheet: View {
+    let digest: ContextDigest
+    let busy: UUID?
+    let starter: (String) -> Void
+    let openChat: (UUID) -> Void
+    let closeLoop: (ContextDigest.Item) -> Void
+    let removeDecision: (ContextDigest.Item) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                ContextDigestCard(
+                    digest: digest,
+                    busy: busy,
+                    starter: starter,
+                    openChat: openChat,
+                    closeLoop: closeLoop,
+                    removeDecision: removeDecision
+                )
+                .padding(.horizontal, AdaSpace.gutter)
+                .padding(.vertical, AdaSpace.m)
+                .frame(maxWidth: AdaTheme.readingWidth)
+                .frame(maxWidth: .infinity)
+            }
+            .adaSheetContentBackground()
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .adaSheetBackground()
     }
 }
