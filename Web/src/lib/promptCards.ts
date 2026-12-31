@@ -8,9 +8,6 @@ export interface PromptCard {
   createdAt: string
 }
 
-/** The most cards the empty chat shows; the rest are a tap away in the prompt cards list. */
-export const EMPTY_CHAT_CARDS = 6
-
 export const listPromptCards = () => api<PromptCard[]>('prompt-cards')
 
 export const savePromptCard = (card: { id?: string; title: string; text: string }) =>

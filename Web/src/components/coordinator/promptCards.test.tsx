@@ -12,22 +12,13 @@ const handlers = () => ({ onUpdated: vi.fn(), onRetry: vi.fn(), onEdit: vi.fn(),
 describe('prompt cards', () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
-  it('shows saved cards on the empty chat in place of the starters', () => {
-    const actions = handlers()
-    render(<MemoryRouter><I18nProvider><ConversationMessages conversation={null} handlers={actions} promptCards={[card('1', 'Weekly report', 'Summarize this week')]} /></I18nProvider></MemoryRouter>)
-    expect(screen.queryByText('Build a web page')).toBeNull()
-    fireEvent.click(screen.getByText('Weekly report'))
-    expect(actions.onStarter).toHaveBeenCalledWith('Summarize this week')
-    fireEvent.click(screen.getByRole('button', { name: 'Edit prompt cards' }))
-    expect(actions.onPromptCards).toHaveBeenCalled()
-  })
-
-  it('keeps the built-in starters until a card is saved', () => {
+  it('keeps the empty chat a plain chat: no starters and no prompt cards on it', () => {
     const actions = handlers()
     render(<MemoryRouter><I18nProvider><ConversationMessages conversation={null} handlers={actions} /></I18nProvider></MemoryRouter>)
-    expect(screen.getByText('Build a web page')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Save your own prompt cards' }))
-    expect(actions.onPromptCards).toHaveBeenCalled()
+    expect(screen.getByRole('heading', { name: 'What can Ada help with?' })).toBeTruthy()
+    expect(screen.queryByText('Build a web page')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Save your own prompt cards' })).toBeNull()
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 
   it('saves a new card, uses one, and deletes one', async () => {

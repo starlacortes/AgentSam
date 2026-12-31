@@ -85,7 +85,7 @@ export function PromptCardsModal({ cards, draft, onChange, onUse, onClose }: { c
               <button type="button" className="co-icon-button" aria-label={t('Delete prompt card')} title={t('Delete prompt card')} disabled={saving} onClick={() => void remove(card)}><Icon name="trash" size={14} /></button>
             </div>
           </li>)}
-        </ul> : <p className="co-schedule-note">{t('No prompt cards yet. Save a prompt you use often, and it will wait for you on the new chat screen.')}</p>}
+        </ul> : <p className="co-schedule-note">{t('No prompt cards yet. Save a prompt you use often, and it will wait for you in the + menu beside the message box.')}</p>}
       </div>
       <form className="co-schedule-body co-automation-triggers" onSubmit={(event) => void submit(event)}>
         <h3 className="co-automation-heading">{editing ? t('Edit prompt card') : t('New prompt card')}</h3>

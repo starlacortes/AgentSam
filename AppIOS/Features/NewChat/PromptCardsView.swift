@@ -1,87 +1,5 @@
 import SwiftUI
 
-/// The cards on a new chat: the person's saved prompts, or three starters until they save some.
-/// A tap puts the text in the composer; nothing is sent until they tap Send.
-struct PromptCardStack: View {
-    let cards: [PromptCard]
-    let total: Int
-    let canManage: Bool
-    let use: (String) -> Void
-    let manage: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            AdaSectionLabel(text: cards.isEmpty ? String(localized: "Try one") : String(localized: "Your prompt cards"))
-                .accessibilityAddTraits(.isHeader)
-            if cards.isEmpty {
-                card(icon: "sparkles", title: String(localized: "Start with a question"), detail: String(localized: "Get a direct, concise answer."), text: String(localized: "What can you help me accomplish?"))
-                card(icon: "macwindow", title: String(localized: "Build a web page"), detail: String(localized: "Ada builds it and shows you a live preview."), text: String(localized: "Build me a simple landing page for "))
-                card(icon: "repeat", title: String(localized: "Teach Ada a routine"), detail: String(localized: "She remembers the steps and follows them next time."), text: String(localized: "Whenever I ask for "))
-            } else {
-                ForEach(cards) { prompt in
-                    card(icon: "sparkles", title: prompt.title.isEmpty ? prompt.text : prompt.title, detail: prompt.text, text: prompt.text)
-                }
-            }
-            if canManage {
-                Button(action: manage) {
-                    Label(manageTitle, systemImage: cards.isEmpty ? "plus" : "square.and.pencil")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AdaTheme.accent2)
-                        .frame(minHeight: 44)
-                }
-                .accessibilityIdentifier("newChat.manageCards")
-            }
-        }
-    }
-
-    private var manageTitle: String {
-        if total > cards.count { return String(localized: "All \(total) prompt cards") }
-        return cards.isEmpty ? String(localized: "Save your own prompt cards") : String(localized: "Edit prompt cards")
-    }
-
-    private func card(icon: String, title: String, detail: String, text: String) -> some View {
-        Button { use(text) } label: {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: icon)
-                    .font(.title3)
-                    .foregroundStyle(AdaTheme.accent)
-                    .frame(width: 28)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(AdaTheme.bright)
-                        .lineLimit(2)
-                    if detail != title {
-                        Text(detail)
-                            .font(.subheadline)
-                            .foregroundStyle(AdaTheme.secondaryText)
-                            .lineLimit(3)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .multilineTextAlignment(.leading)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .adaCard(cornerRadius: 16)
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        }
-        .buttonStyle(PressableCardStyle())
-        .accessibilityHint(Text("Puts this in the message box"))
-        .accessibilityIdentifier("newChat.card")
-    }
-}
-
-private struct PressableCardStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .opacity(configuration.isPressed ? 0.85 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-    }
-}
-
 /// Lists, adds, edits and deletes prompt cards. They are saved on the server, so they follow the
 /// person to the web app too.
 struct PromptCardsSheet: View {
@@ -100,7 +18,7 @@ struct PromptCardsSheet: View {
                             .font(AdaFont.title3)
                             .foregroundStyle(AdaTheme.bright)
                     } description: {
-                        Text("Save prompts you use often. They show on every new chat, here and on the web.")
+                        Text("Save prompts you use often. Open them from the cards button on a new chat, or the + menu on the web.")
                             .foregroundStyle(AdaTheme.secondaryText)
                     } actions: {
                         Button("Add a prompt card") { editing = PromptCardDraft() }

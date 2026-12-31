@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { useDialogs } from '../components/ConfirmDialog'
-import { GettingStarted, type SetupStep } from '../components/coordinator/GettingStarted'
-import { ContextDigest, digestIsEmpty } from '../components/coordinator/ContextDigest'
+import { SidebarSetup, type SetupStep } from '../components/coordinator/GettingStarted'
+import { DigestLine, DigestModal, digestIsEmpty } from '../components/coordinator/ContextDigest'
 import { currentSubscription, pushSupported } from '../lib/push'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, errorMessage, uploadPhoto, uploadProjectFile } from '../api/client'
@@ -128,7 +128,7 @@ export function CoordinatorPage() {
   const mounted = useRef(true)
   const running = shouldPoll(conversation)
   const hasProvider = providers.some((provider) => provider.hasKey)
-  // Getting started: three steps on the empty chat, until they are done or the person hides them.
+  // Getting started: three steps folded into the sidebar, until they are done or the person hides them.
   const [alertsOn, setAlertsOn] = useState<boolean | null>(null)
   const [setupHidden, setSetupHidden] = useState(() => readStored(SETUP_HIDDEN_KEY) === 'yes')
   useEffect(() => {
@@ -145,6 +145,7 @@ export function CoordinatorPage() {
   const hideSetup = () => { setSetupHidden(true); writeStored(SETUP_HIDDEN_KEY, 'yes') }
   // Where we left off: fetched fresh each time a new chat opens, the same digest Ada starts it with.
   const [digest, setDigest] = useState<Digest | null>(null)
+  const [digestOpen, setDigestOpen] = useState(false)
   useEffect(() => {
     if (!emptyChat) return
     let live = true
@@ -791,7 +792,7 @@ export function CoordinatorPage() {
   // While Ada's browser is open it is the main area, with the chat beside it; the preview panel waits behind it.
   const showCanvas = canvas && !browserOpen
   return <div className={`co-app ${showCanvas ? 'with-canvas' : ''} ${browserOpen ? 'with-browser' : ''} ${browserOpen && browserFull ? 'browser-full' : ''}`} style={showCanvas ? { ['--co-canvas-width' as string]: `${clampCanvasWidth(canvasWidth)}px` } : undefined}>
-    <CoordinatorSidebar conversations={conversations} selectedID={conversation?.id ?? null} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onSelect={(chatID) => navigate(`/chats/${chatID}`)} onNew={newChat} pendingProject={conversation ? null : projectName} onArchive={(chatID) => void archiveChat(chatID)} onShowArchived={showArchived} archivedNotice={archivedNotice} onUndoArchive={() => void undoArchive()} />
+    <CoordinatorSidebar conversations={conversations} selectedID={conversation?.id ?? null} open={sidebarOpen} onClose={() => setSidebarOpen(false)} onSelect={(chatID) => navigate(`/chats/${chatID}`)} onNew={newChat} pendingProject={conversation ? null : projectName} onArchive={(chatID) => void archiveChat(chatID)} onShowArchived={showArchived} archivedNotice={archivedNotice} onUndoArchive={() => void undoArchive()} setup={showSetup ? <SidebarSetup steps={setupSteps} onDismiss={hideSetup} onNavigate={() => setSidebarOpen(false)} /> : null} />
     <main className="co-main">
       <header className="co-chat-header">
         <button className="co-icon-button co-menu-button" aria-label={t('Open workspace sidebar')} onClick={() => setSidebarOpen(true)}><Icon name="menu" /></button>
@@ -807,10 +808,10 @@ export function CoordinatorPage() {
       </header>
       <AgentWorkroom conversation={conversation} />
       <div className="co-chat-body">
-        {loading && id ? <div className="co-loading"><Spinner /></div> : <ConversationMessages conversation={conversation} busy={sending || running} handlers={handlers} actions={actions} onActions={setActions} promptCards={promptCards} setup={showSetup ? <GettingStarted steps={setupSteps} onDismiss={hideSetup} /> : null} digest={!loading && digest && !digestIsEmpty(digest) ? <ContextDigest digest={digest} onChange={setDigest} onStarter={handlers.onStarter} onOpenChat={(chatID) => navigate(`/chats/${chatID}`)} /> : null} />}
+        {loading && id ? <div className="co-loading"><Spinner /></div> : <ConversationMessages conversation={conversation} busy={sending || running} handlers={handlers} actions={actions} onActions={setActions} digest={!loading && digest && !digestIsEmpty(digest) ? <DigestLine digest={digest} onStarter={handlers.onStarter} onOpen={() => setDigestOpen(true)} /> : null} />}
       </div>
       <div className="co-composer-wrap">
-        {!hasProvider && !loading && !(showSetup && emptyChat) ? <div className="co-provider-notice"><Icon name="info" size={16} /><p>{t('Add a model provider and API key before chatting with Ada.')}</p>{isAdmin ? <Link to="/settings/providers">{t('Set up providers')} →</Link> : null}</div> : null}
+        {!hasProvider && !loading ? <div className="co-provider-notice"><Icon name="info" size={16} /><p>{t('Add a model provider and API key before chatting with Ada.')}</p>{isAdmin ? <Link to="/settings/providers">{t('Set up providers')} →</Link> : null}</div> : null}
         <ErrorBanner message={error} />
         <form className={`co-composer ${dragging ? 'dragging' : ''}`} onSubmit={submit} onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragging(true) } }} onDragLeave={() => setDragging(false)} onDrop={drop}>
           <input ref={uploadInput} type="file" multiple hidden aria-label={t('Choose files to attach')} onChange={(event) => { const files = [...(event.currentTarget.files ?? [])]; event.currentTarget.value = ''; void upload(files) }} />
@@ -843,6 +844,7 @@ export function CoordinatorPage() {
       void archiveNow(chatID)
     }} /> : null}
     {archivedOpen ? <ArchivedChats settings={archiveSettings} onSettings={setArchiveSettings} onRestored={restored} onClose={() => setArchivedOpen(false)} onOpen={(chatID) => { setArchivedOpen(false); navigate(`/chats/${chatID}`) }} /> : null}
+    {digestOpen && digest ? <DigestModal digest={digest} onChange={setDigest} onStarter={handlers.onStarter} onOpenChat={(chatID) => navigate(`/chats/${chatID}`)} onClose={() => setDigestOpen(false)} /> : null}
     {promptCardsOpen ? <PromptCardsModal cards={promptCards} draft={promptCardsOpen.draft} onChange={setPromptCards} onUse={(text) => { setPromptCardsOpen(null); prompt(text) }} onClose={() => setPromptCardsOpen(null)} /> : null}
     {guide && (!guide.completed || searchParams.get('guide') === '1') ? <Guide onFinish={finishGuide} /> : null}
     {voiceOpen ? <VoiceMode docked={browserOpen} onSend={sendMessage} onTranscribe={transcribeVoice} onClose={() => setVoiceOpen(false)} activity={liveActivity} transcript={conversation && (conversation.messages.length || actions.length) ? (voice) => <ConversationMessages conversation={conversation} busy={sending || running} actions={actions} onActions={setActions} readAloud={false} handlers={{

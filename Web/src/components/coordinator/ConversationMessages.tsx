@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { EMPTY_CHAT_CARDS, type PromptCard } from '../../lib/promptCards'
 import { Link } from 'react-router-dom'
 import { api, errorMessage } from '../../api/client'
 import type { AgentActionRequest, ChoiceReply, Conversation, ConversationMessage, MissionDetail } from '../../api/types'
@@ -225,7 +224,7 @@ function Message({ conversationID, message, latest, busy, handlers, retry, readA
   </article>
 }
 
-export function ConversationMessages({ conversation, busy = false, handlers, actions = [], onActions = () => {}, promptCards = [], readAloud = true, setup = null, digest = null }: { conversation: Conversation | null; busy?: boolean; handlers: MessageHandlers; actions?: AgentActionRequest[]; onActions?: (actions: AgentActionRequest[]) => void; /** The person's saved prompts, shown on the empty chat in place of the built-in starters. */ promptCards?: PromptCard[]; /** False in voice mode, which reads replies itself: a second speaker would talk over Ada and into the microphone. */ readAloud?: boolean; /** The getting-started checklist, shown under the starters on the empty chat. */ setup?: ReactNode; /** "Where we left off", shown above the starters on the empty chat. */ digest?: ReactNode }) {
+export function ConversationMessages({ conversation, busy = false, handlers, actions = [], onActions = () => {}, readAloud = true, digest = null }: { conversation: Conversation | null; busy?: boolean; handlers: MessageHandlers; actions?: AgentActionRequest[]; onActions?: (actions: AgentActionRequest[]) => void; /** False in voice mode, which reads replies itself: a second speaker would talk over Ada and into the microphone. */ readAloud?: boolean; /** One quiet line under the heading of the empty chat: last time, and a way into "Where we left off". */ digest?: ReactNode }) {
   const { t } = useI18n()
   const box = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
@@ -245,13 +244,9 @@ export function ConversationMessages({ conversation, busy = false, handlers, act
     observer.observe(element)
     return () => observer.disconnect()
   }, [hasMessages])
-  if (!conversation || (!conversation.messages.length && !actions.length)) return <div className="co-messages" ref={box}><div className="co-empty-chat"><span className="co-empty-orb">A</span><h1>{t('What can Ada help with?')}</h1>{digest ?? <p>{t('Ask directly, or describe the outcome you need. Ada brings in specialists behind the scenes only when it helps.')}</p>}<div className="co-starters">
-    {promptCards.length ? promptCards.slice(0, EMPTY_CHAT_CARDS).map((card) => <button key={card.id} className="co-prompt-card" onClick={() => handlers.onStarter(card.text)}><Icon name="spark" /><b>{card.title}</b><span>{card.text}</span></button>) : <>
-      <button onClick={() => handlers.onStarter(t('What can you help me accomplish?'))}><Icon name="spark" /><b>{t('Start with a question')}</b><span>{t('Get a direct, concise answer.')}</span></button>
-      <button onClick={() => handlers.onStarter(t('Build me a simple landing page for '))}><Icon name="monitor" /><b>{t('Build a web page')}</b><span>{t('Preview it live beside the chat as it takes shape.')}</span></button>
-      <button onClick={() => handlers.onStarter(t('Whenever I ask for '))}><Icon name="plus" /><b>{t('Teach Ada a routine')}</b><span>{t('She remembers the steps and follows them next time.')}</span></button>
-    </>}
-  </div>{handlers.onPromptCards ? <button type="button" className="co-text-button co-prompt-manage" onClick={() => handlers.onPromptCards?.()}><Icon name={promptCards.length ? 'edit' : 'plus'} size={12} />{promptCards.length > EMPTY_CHAT_CARDS ? t('All {count} prompt cards', { count: String(promptCards.length) }) : promptCards.length ? t('Edit prompt cards') : t('Save your own prompt cards')}</button> : null}{setup}</div></div>
+  // The empty chat is only a chat: Ada's mark, one question, the composer. Prompt cards are in the
+  // composer's + menu, getting started is in the sidebar, and the full "Where we left off" opens from its line.
+  if (!conversation || (!conversation.messages.length && !actions.length)) return <div className="co-messages" ref={box}><div className="co-empty-chat"><span className="co-empty-orb">A</span><h1>{t('What can Ada help with?')}</h1>{digest ?? <p>{t('Ask directly, or describe the outcome you need. Ada brings in specialists behind the scenes only when it helps.')}</p>}</div></div>
   const lastAssistant = conversation.messages.reduce((found, message, index) => message.role === 'assistant' ? index : found, -1)
   const placed = placeActions(conversation.messages, actions.slice(0, 10))
   const lastIndex = conversation.messages.length - 1

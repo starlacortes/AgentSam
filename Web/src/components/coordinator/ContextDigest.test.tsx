@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { api } from '../../api/client'
 import type { ContextDigest as Digest } from '../../api/types'
 import { I18nProvider } from '../../i18n'
-import { ContextDigest, digestIsEmpty } from './ContextDigest'
+import { ContextDigest, DigestLine, DigestModal, digestIsEmpty } from './ContextDigest'
 
 vi.mock('../../api/client', async (importOriginal) => ({ ...await importOriginal<typeof import('../../api/client')>(), api: vi.fn() }))
 
@@ -70,5 +70,38 @@ describe('where we left off', () => {
     expect(digestIsEmpty({ ...digest, enabled: false })).toBe(true)
     expect(digestIsEmpty({ enabled: true, projects: [], decisions: [], openLoops: [] })).toBe(true)
     expect(digestIsEmpty(digest)).toBe(false)
+  })
+})
+
+describe('the empty chat line', () => {
+  const withTopic: Digest = { ...digest, projects: [{ name: 'Google Ads', lastActive: '2026-11-30T10:00:00Z', answers: 3, lastTopic: 'Spring budget' }] }
+
+  it('keeps only last time and a count of open loops on the new chat', () => {
+    const onStarter = vi.fn()
+    const onOpen = vi.fn()
+    render(<I18nProvider><DigestLine digest={withTopic} onStarter={onStarter} onOpen={onOpen} /></I18nProvider>)
+    expect(screen.getByText(/Spring budget/)).toBeTruthy()
+    expect(screen.queryByText('Check results on Friday')).toBeNull()
+    expect(screen.queryByText('Keep display paused')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(onStarter).toHaveBeenCalledWith('Where are we with Google Ads?')
+    fireEvent.click(screen.getByRole('button', { name: '4 open loops' }))
+    expect(onOpen).toHaveBeenCalled()
+  })
+
+  it('offers where we left off when there are no loops or topic', () => {
+    render(<I18nProvider><DigestLine digest={{ ...digest, openLoops: [] }} onStarter={vi.fn()} onOpen={vi.fn()} /></I18nProvider>)
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Where we left off' })).toBeTruthy()
+  })
+
+  it('opens the full digest in a dialog that closes when something is picked up', () => {
+    const onStarter = vi.fn()
+    const onClose = vi.fn()
+    render(<I18nProvider><DigestModal digest={digest} onChange={vi.fn()} onStarter={onStarter} onOpenChat={vi.fn()} onClose={onClose} /></I18nProvider>)
+    expect(screen.getByRole('dialog', { name: 'Where we left off' })).toBeTruthy()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Pick up' })[0]!)
+    expect(onClose).toHaveBeenCalled()
+    expect(onStarter).toHaveBeenCalledWith('Let’s pick up: Check results on Friday')
   })
 })

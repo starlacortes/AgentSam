@@ -34,6 +34,8 @@ struct ConversationListView: View {
     @State private var showingNotifications = false
     @State private var showingSettings = false
     @State private var push = PushNotifications.shared
+    /// Automations, for the places row and the account menu; nil when the server has none.
+    @State private var automations: AutomationsModel?
 
     let me: Me
     let client: any AdaAPIClientProtocol
@@ -56,7 +58,6 @@ struct ConversationListView: View {
         NavigationStack(path: $path) {
             List {
                 statusSection
-                NotificationsOffer()
                 if searching {
                     searchResults
                 } else if model.conversations.isEmpty, !model.isLoading, model.errorMessage == nil {
@@ -93,7 +94,7 @@ struct ConversationListView: View {
             .overlay(alignment: .bottom) { noticeToast }
             .animation(.spring(duration: 0.3), value: library.notice)
             .navigationTitle("Ada")
-            .automationsEntry(client: client)
+            .automationsScreens(model: automations)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text("Search chats"))
             .toolbar { toolbar }
             .navigationDestination(for: UUID.self) { id in
@@ -166,9 +167,10 @@ struct ConversationListView: View {
                 router.connected(hasIncomingShare: appModel.incomingShare != nil)
                 await model.refresh()
                 await AdaWidgetSync.refresh(using: client)
+                await loadAutomations()
             }
             .onChange(of: network.isOnline) { _, online in
-                if online { Task { await model.refresh() } }
+                if online { Task { await model.refresh(); await automations?.refresh(quiet: true) } }
             }
             .onChange(of: library.notice) { _, notice in
                 if let notice { AccessibilityNotification.Announcement(notice.message).post() }
@@ -336,9 +338,20 @@ struct ConversationListView: View {
         }
     }
 
-    /// Places beside the chats. More can join this section, one row each.
+    /// Places beside the chats: automations and archived chats, one row each, then the one-time
+    /// notifications offer. They sit under the chats so the opening screen starts with your chats.
     @ViewBuilder
     private var placesSection: some View {
+        if !searching, let automations {
+            Section {
+                AutomationsPlaceRow(model: automations)
+                    .adaOpenRow(vertical: AdaSpace.xs)
+                    .accessibilityIdentifier("conversations.automations")
+            }
+        }
+        if !searching {
+            NotificationsOffer()
+        }
         if library.canManage, !searching {
             Section {
                 NavigationLink(value: ChatListRoute.archived) {
@@ -401,6 +414,14 @@ struct ConversationListView: View {
             Menu {
                 LabeledContent("Account", value: me.name)
                 LabeledContent("Role", value: me.role.displayName)
+                if automations != nil {
+                    Button {
+                        path.append(AutomationRoute.list)
+                    } label: {
+                        Label("Automations", systemImage: "clock.arrow.2.circlepath")
+                    }
+                    .accessibilityIdentifier("conversations.menuAutomations")
+                }
                 if library.canManage {
                     Button {
                         path.append(ChatListRoute.archived)
@@ -433,8 +454,19 @@ struct ConversationListView: View {
                 Button("Sign out", role: .destructive) { appModel.signOut() }
                     .accessibilityIdentifier("connection.signOut")
             } label: {
+                // A gold dot while an automatic run waits for an approval; the Automations row says how many.
                 Image(systemName: "person.circle")
+                    .overlay(alignment: .topTrailing) {
+                        if (automations?.waitingApprovals ?? 0) > 0 {
+                            Circle()
+                                .fill(AdaTheme.gold2)
+                                .frame(width: 9, height: 9)
+                                .overlay(Circle().strokeBorder(AdaTheme.background, lineWidth: 1.5))
+                                .offset(x: 3, y: -2)
+                        }
+                    }
                     .accessibilityLabel("Account")
+                    .accessibilityValue((automations?.waitingApprovals ?? 0) > 0 ? Text("An automatic run is waiting for your approval.") : Text(verbatim: ""))
             }
             .accessibilityIdentifier("conversations.account")
         }
@@ -523,7 +555,16 @@ struct ConversationListView: View {
         library.markSeen(id)
     }
 
+    /// A quiet look, so the Automations row and the account button can show runs waiting for an approval.
+    private func loadAutomations() async {
+        if automations == nil, let api = client as? any AdaAutomationsAPI {
+            automations = AutomationsModel(api: api, authenticationFailed: { appModel.authenticationFailed() })
+        }
+        await automations?.refresh(quiet: true)
+    }
+
     private func refresh() async {
+        await automations?.refresh(quiet: true)
         await model.refresh()
         await AdaWidgetSync.refresh(using: client)
         // What the person just read counts as read, even if the reply finished a moment later.

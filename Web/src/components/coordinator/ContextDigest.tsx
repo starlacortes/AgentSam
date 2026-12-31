@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { api, errorMessage } from '../../api/client'
 import type { ContextDigest as Digest, DigestItem } from '../../api/types'
 import { useI18n } from '../../i18n'
 import { Icon } from './Icon'
+import { useDialogA11y } from './Overlay'
 
 const SHOWN = 3
 
@@ -10,9 +11,46 @@ export function digestIsEmpty(digest: Digest | null): boolean {
   return !digest || !digest.enabled || (!digest.projects.length && !digest.decisions.length && !digest.openLoops.length)
 }
 
-/** "Where we left off" on the empty chat: active projects, open loops and recent decisions from
- *  earlier chats. Ada starts every new chat with the same digest, so nothing has to be repeated. */
-export function ContextDigest({ digest, onChange, onStarter, onOpenChat }: { digest: Digest; onChange: (digest: Digest) => void; onStarter: (text: string) => void; onOpenChat: (id: string) => void }) {
+/** The one line the empty chat keeps from the digest: what you were last working on, with Continue,
+ *  and a quiet way into the full "Where we left off". Busy accounts no longer get a wall of loops on a new chat. */
+export function DigestLine({ digest, onStarter, onOpen }: { digest: Digest; onStarter: (text: string) => void; onOpen: () => void }) {
+  const { t } = useI18n()
+  const project = digest.projects[0]
+  const loops = digest.openLoops.length
+  return <p className="co-digest-line">
+    {project?.lastTopic ? <span className="co-digest-line-text">{t('Last time')}: <b>{project.name}</b>{` · ${project.lastTopic}`}</span> : null}
+    {project?.lastTopic ? <button type="button" className="co-digest-action" onClick={() => onStarter(t('Where are we with {name}?', { name: project.name }))}>{t('Continue')}</button> : null}
+    <button type="button" className="co-text-button co-digest-open" onClick={onOpen}>{loops === 1 ? t('1 open loop') : loops ? t('{count} open loops', { count: String(loops) }) : t('Where we left off')}</button>
+  </p>
+}
+
+/** The full digest, opened from the empty chat's line. Picking something up closes it and fills the composer. */
+export function DigestModal({ digest, onChange, onStarter, onOpenChat, onClose }: { digest: Digest; onChange: (digest: Digest) => void; onStarter: (text: string) => void; onOpenChat: (id: string) => void; onClose: () => void }) {
+  const { t } = useI18n()
+  const root = useRef<HTMLDivElement>(null)
+  useDialogA11y(root, onClose)
+  return <div className="co-modal-overlay" onClick={onClose}>
+    <div className="co-modal co-schedule-modal co-digest-modal" ref={root} role="dialog" aria-modal="true" aria-labelledby="co-digest-title" onClick={(event) => event.stopPropagation()}>
+      <div className="co-drawer-head">
+        <Icon name="activity" size={22} />
+        <div>
+          <span className="co-kicker">{t('From earlier chats')}</span>
+          <h2 id="co-digest-title">{t('Where we left off')}</h2>
+          <p>{t('Ada starts every new chat knowing this, so you never have to repeat it.')}</p>
+        </div>
+        <button className="co-icon-button" aria-label={t('Close')} onClick={onClose}><Icon name="close" /></button>
+      </div>
+      <div className="co-schedule-body">
+        <ContextDigest bare digest={digest} onChange={onChange} onStarter={(text) => { onClose(); onStarter(text) }} onOpenChat={(id) => { onClose(); onOpenChat(id) }} />
+      </div>
+    </div>
+  </div>
+}
+
+/** "Where we left off": active projects, open loops and recent decisions from earlier chats.
+ *  Ada starts every new chat with the same digest, so nothing has to be repeated. `bare` drops the
+ *  card's own heading, for when a dialog already names it. */
+export function ContextDigest({ digest, onChange, onStarter, onOpenChat, bare = false }: { digest: Digest; onChange: (digest: Digest) => void; onStarter: (text: string) => void; onOpenChat: (id: string) => void; bare?: boolean }) {
   const { t, lang } = useI18n()
   const [all, setAll] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
@@ -31,8 +69,8 @@ export function ContextDigest({ digest, onChange, onStarter, onOpenChat }: { dig
     {item.conversationID && item.conversationTitle ? <> · <button type="button" className="co-digest-link" onClick={() => onOpenChat(item.conversationID!)}>{item.conversationTitle}</button></> : null}
   </small>
 
-  return <section className="co-digest" aria-label={t('Where we left off')}>
-    <header><b>{t('Where we left off')}</b>{digest.updatedAt ? <span>{t('Updated {date}', { date: day(digest.updatedAt) })}</span> : <span />}</header>
+  return <section className={`co-digest ${bare ? 'bare' : ''}`} aria-label={t('Where we left off')}>
+    {bare ? null : <header><b>{t('Where we left off')}</b>{digest.updatedAt ? <span>{t('Updated {date}', { date: day(digest.updatedAt) })}</span> : <span />}</header>}
     {digest.projects[0]?.lastTopic ? <p className="co-digest-last">
       <span>{t('Last time you were working on')} <b>{digest.projects[0].name}</b>{`: ${digest.projects[0].lastTopic}`}</span>
       <button type="button" className="co-digest-action" onClick={() => onStarter(t('Where are we with {name}?', { name: digest.projects[0]!.name }))}>{t('Continue')}</button>
